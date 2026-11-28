@@ -1,3 +1,7 @@
+import {showInventoryWork} from './InventoryWorkSheet.js';
+import {showInventoryHelp} from './InventoryHelp.js';
+import {canManageWork} from '../util/StaffWorkApi.js';
+import {ensureWorkInputStyles} from '../util/WorkFormFeedback.js';
 import { sheetCloseButton } from '../ui/sheetClose.js';
 import { italianUI as itUI } from '../i18n.js';
 import { t } from '../i18n.js';
@@ -67,18 +71,11 @@ export function showInventoryMenu(item) {
     </div>
     <div class="sheet-gap-8"></div>
 
-    <div class="sheet-item" id="imAssign">
-      <div class="sheet-item-icon">
-        <svg class="sheet-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-          <circle cx="9" cy="7" r="4"/>
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-        </svg>
-      </div>
-      <div class="sheet-item-text"><div class="sheet-item-title">${t("Assign Owner")}</div></div>
-    </div>
-    <div class="sheet-gap-8"></div>
+    ${canManageWork()?`<button type="button" class="sheet-item" id="imWork" style="width:100%;box-sizing:border-box;text-align:start;font:inherit;color:inherit;border:0">
+      <span class="sheet-item-icon"><svg class="sheet-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10l2 2 4-4M9 16h6"/></svg></span>
+      <span class="sheet-item-text"><span class="sheet-item-title" style="display:block">${t('Assign work')}</span><span class="sheet-item-subtitle" style="display:block">${t('Describe an inventory job and send it to Staff Work')}</span></span>
+    </button><div class="sheet-gap-8"></div>`:''}
+
 
     <div class="sheet-item" id="imReorder">
       <div class="sheet-item-icon">
@@ -117,6 +114,11 @@ export function showInventoryMenu(item) {
     </div>
     <div class="sheet-gap-8"></div>
 
+    <button type="button" class="sheet-item" id="imHelp" style="width:100%;box-sizing:border-box;text-align:start;font:inherit;color:inherit;border:0">
+      <span class="sheet-item-icon"><svg class="sheet-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 .5c0 1.5-2.5 2-2.5 3.5M12 17h.01"/></svg></span>
+      <span class="sheet-item-text"><span class="sheet-item-title" style="display:block">${t('Help')}</span><span class="sheet-item-subtitle" style="display:block">${t('Stock jobs and manager review')}</span></span>
+    </button><div class="sheet-gap-8"></div>
+
     <div class="sheet-item sheet-item--danger" id="imDelete">
       <div class="sheet-item-icon">
         <svg class="sheet-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -144,6 +146,8 @@ export function showInventoryMenu(item) {
   backdrop.addEventListener('click', close);
   sheet.querySelector('[data-sheet-close]').addEventListener('click', close);
 
+  sheet.querySelector('#imWork')?.addEventListener('click',()=>{close();setTimeout(()=>showInventoryWork(item),250);});
+  sheet.querySelector('#imHelp').addEventListener('click',()=>{close();setTimeout(()=>showInventoryHelp(),250);});
   sheet.querySelector('#imView').addEventListener('click', () => {
     close(); setTimeout(() => showInventoryDetail(item), 250);
   });
@@ -156,9 +160,7 @@ export function showInventoryMenu(item) {
   sheet.querySelector('#imReceive').addEventListener('click', () => {
     close(); setTimeout(() => showReceiveStockSheet(item), 250);
   });
-  sheet.querySelector('#imAssign').addEventListener('click', () => {
-    close(); setTimeout(() => showAssignOwner(item), 250);
-  });
+
   sheet.querySelector('#imReorder').addEventListener('click', () => {
     close(); setTimeout(() => showSetReorderLevel(item), 250);
   });
@@ -173,7 +175,7 @@ export function showInventoryMenu(item) {
   });
 }
 
-/* ---------- Assign Owner ---------- */
+/* ---------- Set responsible person ---------- */
 async function showAssignOwner(item) {
   const clientId = Number(store.activeClientId);
 
@@ -204,9 +206,9 @@ async function showAssignOwner(item) {
 
   sheet.innerHTML = `
     ${sheetCloseButton()}
-    <div class="sheet-title" style="text-align:center;">${t("Assign Owner")}</div>
+    <div class="sheet-title" style="text-align:center;">${t("Set responsible person")}</div>
 
-    <div class="ao-scroll">
+    <p class="work-input-hint">${t("This records responsibility only. Use Assign work to create a Staff Work job and personal alert.")}</p><div class="ao-scroll">
       ${crewNames.length === 0
         ? `<div class="assign-empty">${t("No crew members found.")}<br>${t("Add crew first.")}</div>`
         : crewNames.map(name => `
@@ -308,7 +310,7 @@ async function showSetReorderLevel(item) {
   backdrop.className = 'sheet-backdrop';
 
   const sheet = document.createElement('div');
-  sheet.className = 'sheet';
+  sheet.className = 'sheet work-input-sheet';sheet.style.display='block';ensureWorkInputStyles();
 
   sheet.innerHTML = `
     ${sheetCloseButton()}

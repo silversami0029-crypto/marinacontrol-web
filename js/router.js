@@ -43,7 +43,7 @@ import { mountEquipmentScreen, unmountEquipmentScreen } from './screens/Equipmen
 import { mountInventoryScreen, unmountInventoryScreen } from './screens/InventoryScreen.js';
 import { mountPermissionsScreen, unmountPermissionsScreen } from './screens/PermissionsScreen.js';
 import { mountTaskScreen, unmountTaskScreen } from './screens/TaskScreen.js';
-import { mountFleetScreen } from './screens/FleetScreen.js';
+import { mountFleetScreen, unmountFleetScreen } from './screens/FleetScreen.js';
 import { mountNotificationsScreen } from './screens/NotificationsScreen.js';
 
 initLanguage();
@@ -61,6 +61,7 @@ const yachtToolCleanup = {
   '/crew': unmountCrewManagementScreen,
 };
 const screenCleanup = {
+  '/fleet': unmountFleetScreen,
   '/reports': unmountReportsScreen,
   '/my-inspections': unmountInspectionWorkScreen,
   '/inspection-review': unmountInspectionWorkScreen,

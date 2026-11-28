@@ -1,3 +1,4 @@
+import {onActiveBoatRows} from '../util/BoatLifecycle.js';
 import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/screens/InventoryScreen.js
@@ -11,17 +12,25 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { db } from '../firebase.js';
 
-let unsubscribe = null;
+let unsubscribe = null, stopContext = null, loadVersion = 0;
+let fleetMode = false, fleetBoats = [];
+let boatNames = new Map();
 let currentBoatId = 0;
 let currentBoatName = '';
 let currentItems = [];
 let isSearchOpen = false;
 
 export function mountInventoryScreen() {
+  unmountInventoryScreen();
+  const version=loadVersion,clientId=Number(store.activeClientId),uid=store.authUser?.uid,yachtId=Number(store.assignedYacht?.id||0);
+  const current=()=>version===loadVersion&&clientId===Number(store.activeClientId)&&uid===store.authUser?.uid&&yachtId===Number(store.assignedYacht?.id||0)&&!store.marinaSwitching;
+  stopContext=store.subscribe?.(()=>{if(!current())unmountInventoryScreen();});
   const screen = document.getElementById('screen');
 
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
   const urlBoatId = Number(params.get('boatId') || 0);
+  fleetMode=params.get('scope')==='fleet'&&!store.assignedYacht;
+  currentBoatId=0;currentBoatName='';fleetBoats=[];boatNames=new Map();
 
   if (unsubscribe) { unsubscribe(); unsubscribe = null; }
   currentItems = [];
@@ -106,17 +115,32 @@ export function mountInventoryScreen() {
 
   document.getElementById('invFabAdd').addEventListener('click', async () => {
     const m = await import('./AddInventorySheet.js');
-    m.showAddInventorySheet({ boatId: currentBoatId, boatName: currentBoatName });
+    if(!current())return;
+    if(fleetMode&&!fleetBoats.length){toast(tr('Open a vessel from Boats to add inventory.'),{kind:'error'});return;}
+    m.showAddInventorySheet(fleetMode?{boats:fleetBoats}:{boatId:currentBoatId,boatName:currentBoatName});
   });
 
-  resolveBoatAndSubscribe(urlBoatId);
+  resolveBoatAndSubscribe(urlBoatId,current);
 }
 
-async function resolveBoatAndSubscribe(urlBoatId) {
+async function resolveBoatAndSubscribe(urlBoatId,current) {
   const clientId = Number(store.activeClientId);
   if (!clientId) {
     document.getElementById('invList').innerHTML =
       `<div class="boats-empty"><h2>${tr("No client assigned")}</h2></div>`;
+    return;
+  }
+
+  if(fleetMode){
+    document.getElementById('invPill').textContent=tr('Fleet inventory');
+    try{
+      const vessels=await getDocs(query(collection(db,'boats'),where('clientId','==',clientId)));
+      if(!current())return;
+      const ids=new Map();vessels.docs.forEach(d=>{const boat=d.data(),id=Number(boat.id||d.id);if(Number.isSafeInteger(id)&&id>0){const matches=ids.get(id)||[];matches.push({id,name:String(boat.name||tr('Unnamed vessel')),isActive:boat.isActive,available:boat.archived!==true&&!['ARCHIVED','DELETING','DELETED'].includes(boat.lifecycle)});ids.set(id,matches);}});
+      for(const [id,matches] of ids)if(matches.length===1){boatNames.set(id,matches[0].name);if(matches[0].available)fleetBoats.push(matches[0]);}
+      fleetBoats.sort((a,b)=>a.name.localeCompare(b.name));
+    }catch(error){if(!current())return;console.warn('[inventory] fleet vessel labels unavailable',error);}
+    if(current())subscribeToInventory(clientId,current);
     return;
   }
 
@@ -135,6 +159,7 @@ async function resolveBoatAndSubscribe(urlBoatId) {
           where('clientId', '==', clientId),
           where('isActive', '==', true)
         ));
+        if(!current())return;
         if (!snap.empty) {
           const d = snap.docs[0].data();
           boatId = Number(d.id || snap.docs[0].id);
@@ -146,6 +171,7 @@ async function resolveBoatAndSubscribe(urlBoatId) {
           where('clientId', '==', clientId),
           where('id', '==', Number(boatId))
         ));
+        if(!current())return;
         if (!snap.empty) currentBoatName = snap.docs[0].data().name || '';
       }
     } catch (err) {
@@ -153,6 +179,7 @@ async function resolveBoatAndSubscribe(urlBoatId) {
     }
   }
 
+  if(!current())return;
   if (!boatId) {
     document.getElementById('invList').innerHTML =
       `<div class="boats-empty">
@@ -167,17 +194,18 @@ async function resolveBoatAndSubscribe(urlBoatId) {
     ? `${tr('Inventory')} · ${currentBoatName}`
     : tr('Inventory');
 
-  subscribeToInventory(clientId);
+  subscribeToInventory(clientId,current);
 }
 
-function subscribeToInventory(clientId) {
+function subscribeToInventory(clientId,current) {
   const q = query(
     collection(db, 'inventory'),
     where('clientId', '==', Number(clientId)),
     ...(store.assignedYacht ? [where('boatId', '==', store.assignedYacht.id)] : [])
   );
 
-  unsubscribe = onSnapshot(q, (snap) => {
+  unsubscribe = onActiveBoatRows(q, clientId, (snap) => {
+    if(!current())return;
     currentItems = snap.docs
       .map(d => {
         const data = d.data();
@@ -186,7 +214,7 @@ function subscribeToInventory(clientId) {
           _docId: d.id,
           clientId: Number(data.clientId || 0),
           boatId: Number(data.boatId || 0),
-          boatName: currentBoatName,
+          boatName: fleetMode?(boatNames.get(Number(data.boatId||0))||(Number(data.boatId||0)>0?tr('Vessel')+' #'+Number(data.boatId):tr('No vessel linked'))):currentBoatName,
           name: data.name || '',
           category: data.category || '',
           location: data.location || '',
@@ -203,10 +231,11 @@ function subscribeToInventory(clientId) {
           lastModified: Number(data.lastModified || 0)
         };
       })
-      .filter(item => Number(item.boatId) === Number(currentBoatId));
+      .filter(item => fleetMode || Number(item.boatId) === Number(currentBoatId));
 
     renderList();
   }, (err) => {
+    if(!current())return;
     console.error('[inventory] listen failed', err);
     document.getElementById('invList').innerHTML =
       `<div class="boats-empty">
@@ -221,6 +250,7 @@ function getVisibleItems() {
   if (!q) return currentItems;
   return currentItems.filter(i =>
     (i.name || '').toLowerCase().includes(q) ||
+    (i.boatName || '').toLowerCase().includes(q) ||
     (i.category || '').toLowerCase().includes(q) ||
     (i.location || '').toLowerCase().includes(q) ||
     (i.notes || '').toLowerCase().includes(q) ||
@@ -271,7 +301,7 @@ function renderList() {
   listEl.innerHTML = sorted.map(e => {
     const state = getStatusState(e);
     return `
-      <div class="eq-row" data-inv-id="${e.id}">
+      <div class="eq-row" data-inv-id="${escapeHtml(e._docId)}">
         <div class="eq-indicator" style="background:${state.color};">
           <span class="eq-indicator-icon">${state.icon}</span>
         </div>
@@ -281,13 +311,13 @@ function renderList() {
           <div class="eq-manufacturer">${escapeHtml(e.name || tr('Unnamed'))}</div>
           ${e.category ? `<div class="eq-type">${escapeHtml(tr(e.category))}</div>` : ''}
           ${e.location ? `<div class="eq-location"><span class="eq-loc-pin">📍</span>${escapeHtml(e.location)}</div>` : ''}
-          ${e.assignedTo ? `<div class="eq-assigned">👤 ${tr("Assigned:")} ${escapeHtml(e.assignedTo)}</div>` : ''}
+          ${e.assignedTo ? `<div class="eq-assigned">👤 ${tr("Responsible person:")} ${escapeHtml(e.assignedTo)}</div>` : ''}
           <div class="eq-model-line">${tr("Qty:" )} ${e.quantity}${e.unit ? ' ' + escapeHtml(e.unit) : ''} · <span style="color:${state.color};font-weight:600;">${tr(state.label)}</span></div>
           ${e.supplier ? `<div class="eq-serial">${tr("Supplier:" )} ${escapeHtml(e.supplier)}</div>` : ''}
           ${e.lastUpdated ? `<div class="eq-notes">${itUI("Updated:")} ${escapeHtml(e.lastUpdated)}</div>` : ''}
         </div>
 
-        <button class="eq-kebab" data-inv-menu="${e.id}" aria-label="${tr("Menu")}">
+        <button class="eq-kebab" data-inv-menu="${escapeHtml(e._docId)}" aria-label="${tr("Menu")}">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
                stroke="currentColor" stroke-width="2"
                stroke-linecap="round" stroke-linejoin="round">
@@ -302,8 +332,8 @@ function renderList() {
   }).join('');
 
   listEl.querySelectorAll('.eq-row').forEach(row => {
-    const id = Number(row.dataset.invId);
-    const item = sorted.find(i => i.id === id);
+    const id = row.dataset.invId;
+    const item = sorted.find(i => i._docId === id);
     if (!item) return;
 
     row.addEventListener('click', (e) => {
@@ -313,8 +343,8 @@ function renderList() {
   });
 
   listEl.querySelectorAll('[data-inv-menu]').forEach(btn => {
-    const id = Number(btn.dataset.invMenu);
-    const item = sorted.find(i => i.id === id);
+    const id = btn.dataset.invMenu;
+    const item = sorted.find(i => i._docId === id);
     if (!item) return;
 
     btn.addEventListener('click', (e) => {
@@ -330,6 +360,5 @@ function escapeHtml(s) {
   }[c]));
 }
 export function unmountInventoryScreen() {
-  unsubscribe?.();
-  unsubscribe = null;
+  loadVersion++;unsubscribe?.();unsubscribe=null;stopContext?.();stopContext=null;currentItems=[];
 }

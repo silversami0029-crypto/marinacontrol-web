@@ -1,3 +1,4 @@
+import {ensureWorkInputStyles,revealFieldErrors} from '../util/WorkFormFeedback.js';
 import { sheetCloseButton } from '../ui/sheetClose.js';
 import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
@@ -13,7 +14,7 @@ export function showReceiveStockSheet(item) {
   backdrop.className = 'sheet-backdrop';
 
   const sheet = document.createElement('div');
-  sheet.className = 'sheet';
+  sheet.className = 'sheet work-input-sheet';sheet.style.display='block';ensureWorkInputStyles();
 
   sheet.innerHTML = `
     ${sheetCloseButton()}

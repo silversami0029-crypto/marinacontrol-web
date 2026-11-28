@@ -117,6 +117,10 @@ export function showBoatMenu(boat, handlers = {}) {
     setTimeout(() => { backdrop.remove(); sheet.remove(); }, 220);
   };
 
+  if(boat.archived||['ARCHIVED','DELETING'].includes(boat.lifecycle)){
+    sheet.appendChild(item({id:'btnManageArchivedBoat',icon:ICONS.notes,title:boat.lifecycle==='DELETING'?'Resume deletion':'Manage archived boat',subtitle:'Restore this vessel or review permanent deletion',onClick:()=>{close();handlers.onDelete?.(boat);}}));
+    document.getElementById('modalRoot').append(backdrop,sheet);backdrop.onclick=close;sheet.querySelector('#iv-close').onclick=close;requestAnimationFrame(()=>{backdrop.classList.add('is-open');sheet.classList.add('is-open');});return;
+  }
   // Items
   sheet.appendChild(item({
     id: 'btnOpenDashboard',
@@ -183,8 +187,8 @@ export function showBoatMenu(boat, handlers = {}) {
   sheet.appendChild(item({
     id: 'btnDeleteBoat',
     icon: ICONS.delete,
-    title: 'Delete boat',
-    subtitle: 'Remove this vessel',
+    title: 'Archive or delete',
+    subtitle: 'Keep the history or review permanent deletion',
     onClick: () => { close(); handlers.onDelete?.(boat); }
   }));
 

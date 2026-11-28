@@ -17,8 +17,8 @@ export async function showDocumentWork(item){
   try{
     const result=await staffWork('DOCUMENT_SETUP',reference);if(!current())return;
     const record=result.document;
-    sheet.querySelector('[data-ew-body]').innerHTML=`<h4>${esc(record.name)}</h4><p class="work-input-hint">${esc(record.location)}${record.responsiblePerson?'<br>'+L('Responsible person')+': '+esc(record.responsiblePerson):''}</p>
-      <p class="work-input-hint">${L('Give the crew a specific job. This creates an assigned Staff Work task and a personal alert. Document responsibility, files and expiry dates remain separate.')}</p>
+    sheet.querySelector('[data-ew-body]').innerHTML=`<h4>${esc(record.name)}</h4><p class="work-input-hint">${esc(record.location)}</p>
+      <p class="work-input-hint">${L('Give the crew a specific job. This creates an assigned Staff Work task and a personal alert. Update document files and expiry dates separately when needed.')}</p>
       <label>${L('Work title — required')}<input data-ew-title maxlength="200" placeholder="${L('For example: renew the safety equipment certificate')}"></label>
       <label>${L('Instructions — required')}<textarea data-ew-instructions rows="3" maxlength="3000" placeholder="${L('Describe the work to do and the outcome you need.')}" ></textarea></label>
       <label>${L('Crew member — linked Staff sign-in required')}<select data-ew-crew><option value="">${L('Choose crew')}</option>${result.crew.map(c=>`<option value="${esc(c.docId)}"${c.linked?'':' disabled'}>${esc(c.name)} · ${L(c.linked?'Linked Staff account':'No active Staff link')}</option>`).join('')}</select></label>

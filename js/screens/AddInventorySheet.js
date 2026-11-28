@@ -1,3 +1,4 @@
+import {ensureWorkInputStyles,revealFieldErrors} from '../util/WorkFormFeedback.js';
 import { sheetCloseButton } from '../ui/sheetClose.js';
 import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
@@ -33,14 +34,16 @@ const BOAT_LOCATIONS = [
 ];
 
 export function showAddInventorySheet(opts = {}) {
-  const { boatId, boatName, item } = opts;
+  const { boatId, boatName, item, boats } = opts;
+  const chooseBoat=!item&&!boatId&&Array.isArray(boats);
+  const clientAtOpen=Number(store.activeClientId),uidAtOpen=store.authUser?.uid;
   const isEdit = !!item;
 
   const backdrop = document.createElement('div');
   backdrop.className = 'sheet-backdrop';
 
   const sheet = document.createElement('div');
-  sheet.className = 'sheet';
+  sheet.className = 'sheet work-input-sheet';sheet.style.display='block';ensureWorkInputStyles();
 
   sheet.innerHTML = `
     ${sheetCloseButton()}
@@ -50,6 +53,8 @@ export function showAddInventorySheet(opts = {}) {
 
     <form id="invForm" class="add-form" novalidate autocomplete="off">
       <div class="add-scroll">
+        ${chooseBoat?`<label class="add-label" for="inv-boat">${tr('Vessel — required')}</label><select class="add-input add-select" id="inv-boat"><option value="">${tr('Choose vessel')}</option>${boats.map(boat=>`<option value="${escapeAttr(String(boat.id))}">${escapeHtml(boat.name)}</option>`).join('')}</select>`:''}
+
         ${boatName ? `
           <label class="add-label">${tr("Boat")}</label>
           <div class="add-input" style="padding-top:14px; padding-bottom:14px; color:var(--color-text-secondary);">
@@ -128,6 +133,9 @@ export function showAddInventorySheet(opts = {}) {
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if(save.disabled)return;
+    if(clientAtOpen!==Number(store.activeClientId)||uidAtOpen!==store.authUser?.uid||store.marinaSwitching){close();return;}
+    const selectedBoatId=chooseBoat?Number(sheet.querySelector('#inv-boat').value):boatId;
 
     const name         = sheet.querySelector('#inv-name').value.trim();
     const category     = sheet.querySelector('#inv-category').value;
@@ -138,8 +146,7 @@ export function showAddInventorySheet(opts = {}) {
     const supplier     = sheet.querySelector('#inv-supplier').value.trim();
     const notes        = sheet.querySelector('#inv-notes').value.trim();
 
-    if (!name) { toast(tr('Enter an item name'), { kind: 'error' }); sheet.querySelector('#inv-name').focus(); return; }
-    if (!category) { toast(tr('Select a category'), { kind: 'error' }); return; }
+    const errors=[];if(chooseBoat&&!boats.some(boat=>Number(boat.id)===selectedBoatId))errors.push([sheet.querySelector('#inv-boat'),'Choose a vessel.']);if(!name)errors.push([sheet.querySelector('#inv-name'),'Enter an item name.']);if(!category)errors.push([sheet.querySelector('#inv-category'),'Select a category.']);if(revealFieldErrors(sheet,errors))return;
 
     const quantity = quantityStr === '' ? 0 : Math.max(0, parseInt(quantityStr, 10) || 0);
     const reorderLevel = reorderStr === '' ? 0 : Math.max(0, parseInt(reorderStr, 10) || 0);
@@ -151,8 +158,8 @@ export function showAddInventorySheet(opts = {}) {
       if (isEdit) {
         await updateInventory(item, { name, category, location, quantity, reorderLevel, unit, supplier, notes });
       } else {
-        if (!boatId) throw new Error(tr('No boat selected'));
-        await createInventory({ boatId, name, category, location, quantity, reorderLevel, unit, supplier, notes });
+        if (!selectedBoatId) throw new Error(tr('No boat selected'));
+        await createInventory({ boatId:selectedBoatId, name, category, location, quantity, reorderLevel, unit, supplier, notes });
       }
       close();
       toast(isEdit ? tr('Item updated') : tr('Item added'), { kind: 'success' });

@@ -1,3 +1,4 @@
+import {boatLifecycleCall} from './util/BoatLifecycle.js';
 import { boatImportDetails } from './util/BoatCsv.js';
 import { italianUI as itUI } from './i18n.js';
 import { savedCurrency, money, currencyDigits } from './util/BillingCurrency.js';
@@ -14,7 +15,7 @@ import { Boat } from './models/Boat.js';
 import { BerthBookingRequest } from './models/BerthBookingRequest.js';
 
 /* ---------- READ ---------- */
-export function listenForBoats(clientId, callback, boatId = null) {
+export function listenForBoats(clientId, callback, boatId = null, includeArchived = false) {
   const q = query(collection(db, 'boats'), where('clientId', '==', clientId),
     ...(boatId === null ? [] : [where('id', '==', boatId)]));
   return onSnapshot(q, (snap) => {
@@ -22,7 +23,7 @@ export function listenForBoats(clientId, callback, boatId = null) {
       const data = d.data();
       return new Boat({ ...data, id: Number(data.id ?? d.id), _docId: d.id });
     });
-    callback(boats, null);
+    callback(includeArchived?boats:boats.filter(b=>!b.archived&&!['ARCHIVED','DELETING','DELETED'].includes(b.lifecycle)), null);
   }, (err) => {
     console.error('listenForBoats error', err);
     callback([], err);
@@ -63,7 +64,7 @@ export async function setActiveBoat(clientId, selectedBoatId) {
   await runTransaction(db, async transaction => {
     const boats = (await Promise.all(snap.docs.map(boat => transaction.get(boat.ref))))
       .filter(boat => boat.exists() && Number(boat.data().clientId) === cid);
-    if (!boats.some(boat => Number(boat.data().id ?? boat.id) === selectedId)) {
+    if (!boats.some(boat => Number(boat.data().id ?? boat.id) === selectedId && boat.data().archived!==true && !['ARCHIVED','DELETING','DELETED'].includes(boat.data().lifecycle))) {
       throw new Error('Selected boat not found');
     }
 
@@ -92,16 +93,11 @@ export async function setAssignedBoatActive(docId) {
 }
 
 /* ---------- WRITE: delete one ---------- */
-export async function deleteBoatById(firestoreDocId) {
-  await deleteDoc(doc(db, 'boats', String(firestoreDocId)));
+export async function deleteBoatById() {
+  throw new Error('Use Manage boat and review the permanent-deletion preview.');
 }
-
-/* ---------- WRITE: delete many ---------- */
-export async function deleteBoatDocsByIds(docIds) {
-  if (!docIds || !docIds.length) return;
-  const batch = writeBatch(db);
-  docIds.forEach((id) => batch.delete(doc(db, 'boats', String(id))));
-  await batch.commit();
+export async function deleteBoatDocsByIds() {
+  throw new Error('Bulk permanent deletion is unavailable. Archive vessels or review them individually.');
 }
 
 // Keep the numeric ID and marina-prefixed document key used by existing records.
@@ -113,6 +109,7 @@ async function createNumberedRecord(collectionName, clientId, firstId, fields, i
       const snapshot = await transaction.get(ref);
       if (!isCurrent()) throw new Error('The marina or session changed. Restart the import.');
       if (snapshot.exists()) return false;
+      if(collectionName==='boats'){const retired=await transaction.get(doc(db,'boat_lifecycle',`${clientId}_${id}`));if(retired.exists()&&retired.data().lifecycle!=='ACTIVE')return false;}
       if (validateReads) await validateReads(transaction);
       if (!isCurrent()) throw new Error('The marina or session changed. Restart the import.');
       transaction.set(ref, { ...fields, id });

@@ -1,3 +1,4 @@
+import {onActiveBoatRows} from '../util/BoatLifecycle.js';
 import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/screens/EquipmentScreen.js
@@ -176,7 +177,7 @@ function subscribeToEquipment(clientId) {
     ...(store.assignedYacht ? [where('boatId', '==', store.assignedYacht.id)] : [])
   );
 
-  unsubscribe = onSnapshot(q, (snap) => {
+  unsubscribe = onActiveBoatRows(q, clientId, (snap) => {
     currentItems = snap.docs
       .map(d => {
         const data = d.data();
@@ -261,7 +262,7 @@ function renderList() {
           ${e.serialNumber ? `<div class="eq-serial">${tr("Serial:" )} ${escapeHtml(midEllipsize(e.serialNumber, 20))}</div>` : ''}
           ${e.location ? `<div class="eq-location"><span class="eq-loc-pin">📍</span>${escapeHtml(e.location)}</div>` : ''}
           ${e.notes ? `<div class="eq-notes">${escapeHtml(e.notes)}</div>` : ''}
-          ${e.assignedTo ? `<div class="eq-assigned">👤 ${tr("Responsible person:")} ${escapeHtml(e.assignedTo)}</div>` : ''}
+          ${e.assignedTo ? `<div class="eq-assigned">👤 ${tr("Assigned:")} ${escapeHtml(e.assignedTo)}</div>` : ''}
         </div>
 
         <button class="eq-kebab" data-equip-menu="${e.id}" aria-label="${tr("Menu")}">

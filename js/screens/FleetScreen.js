@@ -1,3 +1,4 @@
+import {boatVisibility,watchBoatVisibility} from '../util/BoatLifecycle.js';
 import { dateOnlyDaysUntil } from '../util/CalendarDate.js';
 import { isFleetOpenMaintenance } from '../util/MaintenanceState.js';
 import { italianUI as itUI } from '../i18n.js';
@@ -10,6 +11,8 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { db } from '../firebase.js';
 
+let stopLifecycle=null,loadGeneration=0;
+export function unmountFleetScreen(){stopLifecycle?.();stopLifecycle=null;loadGeneration++;}
 let fleetFilter = 'all';   // 'all' | 'attention' | 'critical'
 let tileStatus = {};
 
@@ -104,6 +107,7 @@ const COUNT_SOURCES = {
    MOUNT
    ============================================================ */
 export function mountFleetScreen() {
+  unmountFleetScreen();
   const screen = document.getElementById('screen');
 
   fleetFilter = 'all';
@@ -244,23 +248,23 @@ screen.querySelector('#fleetComplianceCard')
       else if (type === 'maintenance') location.hash = '#/maintenance?scope=fleet';
       else if (type === 'safety')      location.hash = '#/safety';
       else if (type === 'equipment')   location.hash = '#/equipment';
-      else if (type === 'inventory')   location.hash = '#/inventory';
+      else if (type === 'inventory')   location.hash = '#/inventory?scope=fleet';
       else if (type === 'checklists')  location.hash = '#/checklists';
       else toast(tr(`${type} coming soon`));
     });
   });
 
-  loadFleetCounts().catch(err =>
-    console.error('[fleet] counts failed', err)
-  );
+  stopLifecycle=watchBoatVisibility(Number(store.activeClientId),()=>{loadFleetCounts().catch(err=>console.error('[fleet] counts failed',err));},err=>toast(err.message,{kind:'error'}));
 }
 
 /* ============================================================
    DATA
    ============================================================ */
 async function loadFleetCounts() {
+  const generation=++loadGeneration;
   const clientId = Number(store.activeClientId);
   if (!clientId) return;
+  const boatVisible=await boatVisibility(clientId);
 
   const counts = {};
   for (const type of Object.keys(COUNT_SOURCES)) counts[type] = 0;
@@ -276,6 +280,7 @@ async function loadFleetCounts() {
         let n = 0;
         snap.forEach(d => {
           const data = d.data();
+          if(!boatVisible(data))return;
           if (src.filterIncomplete && !isFleetOpenMaintenance(data)) return;
           n++;
         });
@@ -287,6 +292,7 @@ async function loadFleetCounts() {
   );
 
   const status = await computeFleetStatuses(clientId);
+  if(generation!==loadGeneration||Number(store.activeClientId)!==clientId)return;
   tileStatus = status.perTile;
 
   paintCounts(counts);
@@ -304,6 +310,7 @@ async function loadFleetCounts() {
 }
 
 async function computeFleetStatuses(clientId) {
+  const boatVisible=await boatVisibility(clientId);
   const perTile = {};
   let criticalCount = 0;
   let attentionCount = 0;
@@ -322,6 +329,7 @@ async function computeFleetStatuses(clientId) {
     const cutoff = now + 30 * 24 * 60 * 60 * 1000;
     snap.forEach(d => {
       const x = d.data();
+      if(!boatVisible(x))return;
       if (x.status === 'DELETED') return;
       const e = Number(x.expiryDate || 0);
       if (e <= 0) return;
@@ -343,6 +351,7 @@ async function computeFleetStatuses(clientId) {
     let overdue = 0, upcoming = 0;
     snap.forEach(d => {
       const x = d.data();
+      if(!boatVisible(x))return;
       if (!isFleetOpenMaintenance(x)) return;
       openMaintenance++;
       if (!x.date) return;
@@ -367,6 +376,7 @@ async function computeFleetStatuses(clientId) {
     const cutoff = now + 30 * 24 * 60 * 60 * 1000;
     snap.forEach(d => {
       const x = d.data();
+      if(!boatVisible(x))return;
       const e = Number(x.expiryDate || 0);
       if (e <= 0) return;
       if (e < now) expiredDocuments++;
@@ -386,6 +396,7 @@ async function computeFleetStatuses(clientId) {
     ));
     let outOfStock = 0, crit = 0, low = 0;
     snap.forEach(d => {
+      if(!boatVisible(d.data()))return;
       const q = Number(d.data().quantity || 0);
       if (q <= 0) outOfStock++;
       else if (q <= 1) crit++;
@@ -405,6 +416,7 @@ async function computeFleetStatuses(clientId) {
     ));
     let fault = 0, outOfService = 0, serviceDue = 0;
     snap.forEach(d => {
+      if(!boatVisible(d.data()))return;
       const s = String(d.data().status || 'OPERATIONAL').trim().toUpperCase();
       if (s === 'FAULT') fault++;
       else if (s === 'OUT_OF_SERVICE') outOfService++;

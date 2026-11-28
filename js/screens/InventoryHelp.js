@@ -15,6 +15,13 @@ export function showInventoryHelp() {
 
       <p class="help-desc">${tr("Track all your boat's supplies, spare parts, and consumables in one place. Never run out of essentials again.")}</p>
 
+      <p class="help-desc">${tr("Use Assign work to give a specific job to a crew member. The linked Staff account receives it in My Work and gets a personal alert.")}</p>
+      ${step('1', tr('Start from the item'), tr('Open the inventory three-dot menu → Assign work, or View → Assign work / view tasks. The Assign work button inside Staff Work assigns existing tasks.'))}
+      ${step('2', tr('Give clear instructions'), tr('For example: Count spare oil filters; confirm the count and report any shortage. Enter the work title, instructions, linked crew, optional due date and priority, then Assign work.'))}
+      ${step('3', tr('Staff complete and submit'), tr('The linked Staff member receives an alert and finds the job in My Work. Start it, record findings or photos, and submit for review with a completion note. If no Staff account is linked, use Staff Work → Crew account links first.'))}
+      ${step('4', tr('Manager reviews'), tr('Open Staff Work → Awaiting review to approve or return the job. Check Existing inventory work before creating the same job again.'))}
+      ${step('5', tr('Update actual stock separately'), tr('Approving a task does not change stock, reorder levels, suppliers or responsibility and does not place an order. Use Adjust Quantity for a confirmed stock correction, Receive Stock for a delivery, and Set Reorder Level for the threshold.'))}
+      <div class="help-divider"></div>
       <div class="help-section-title">${tr("What can you track?")}</div>
 
       <div class="help-cat-grid">

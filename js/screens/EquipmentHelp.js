@@ -14,9 +14,7 @@ export function showEquipmentHelp() {
       <div class="help-pill">${tr("⚙️ Equipment")}</div>
 
       <p class="help-desc">${tr("Keep equipment details together and assign specific jobs to your crew.")}</p>
-      <div class="help-section-title">${tr("Responsible person or Assign work?")}</div>
-      <p class="help-desc"><b>${tr("Set responsible person")}</b> — ${tr("Records who looks after the equipment. This alone does not create a Staff Work job or send an alert.")}</p>
-      <p class="help-desc"><b>${tr("Assign work")}</b> — ${tr("Creates a specific job with instructions, a crew member and an optional due date. The linked Staff account receives the job and an in-app alert.")}</p>
+      <p class="help-desc">${tr("Use Assign work to give a specific job to a crew member. The linked Staff account receives it in My Work and gets a personal alert.")}</p>
       <div class="help-section-title">${tr("How to create and complete an equipment job")}</div>
       ${step('1', tr('Open the equipment menu'), tr('Select the three dots on the equipment record, then choose Assign work. You can also open View → Assign work / view tasks.'))}
       ${step('2', tr('Describe what needs doing'), tr('Use a clear title, such as Check galley unit power supply. In Instructions, explain what to check and what result to report.'))}

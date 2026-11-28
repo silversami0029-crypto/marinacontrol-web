@@ -14,9 +14,7 @@ export function showDocumentHelp() {
       <div class="help-pill">${tr("📄 Documents")}</div>
 
       <p class="help-desc">${tr("Keep document records up to date and assign specific document jobs to your crew.")}</p>
-      <div class="help-section-title">${tr("Responsibility, jobs and renewal")}</div>
-      <p class="help-desc"><b>${tr("Set responsible person")}</b> — ${tr("Records who looks after this document. It does not create a job or send a Staff Work alert.")}</p>
-      <p class="help-desc"><b>${tr("Assign work")}</b> — ${tr("Creates a job such as renewing insurance, obtaining a certificate or checking registration details. The linked Staff member receives the job and an in-app alert.")}</p>
+      <p class="help-desc">${tr("Use Assign work to give a specific job to a crew member. The linked Staff account receives it in My Work and gets a personal alert.")}</p>
       ${step('1', tr('Start from the document'), tr('Open its three-dot menu → Assign work, or open document details → Assign work / view tasks. The Assign work button inside Staff Work assigns existing tasks.'))}
       ${step('2', tr('Explain what needs doing'), tr('Enter a clear job title and instructions. For example: Renew insurance certificate; obtain the replacement and ask the manager to update the document record and expiry date.'))}
       ${step('3', tr('Choose linked crew'), tr('Choose a crew member with an active linked Staff sign-in. Set the optional due date and priority, then Assign work. If no linked account is available, use Staff Work → Crew account links first.'))}

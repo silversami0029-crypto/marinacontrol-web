@@ -74,24 +74,9 @@ export function showDocumentMenu(item, { onChanged } = {}) {
     <div class="sheet-gap-8"></div>
 
     ${canManageWork()?`<button type="button" class="sheet-item" id="dmWork" style="width:100%;box-sizing:border-box;text-align:start;font:inherit;color:inherit;border:0"><span class="sheet-item-icon"><svg class="sheet-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10l2 2 4-4M9 16h6"/></svg></span><span class="sheet-item-text"><span class="sheet-item-title" style="display:block">${t('Assign work')}</span><span class="sheet-item-subtitle" style="display:block">${t('Describe a document job and send it to Staff Work')}</span></span></button><div class="sheet-gap-8"></div>`:''}
-    <div class="sheet-item" id="dmAssignOwner">
-      <div class="sheet-item-icon">
-        <svg class="sheet-icon" viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="1.8"
-             stroke-linecap="round" stroke-linejoin="round">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-          <circle cx="9" cy="7" r="4"/>
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-        </svg>
-      </div>
-      <div class="sheet-item-text">
-        <div class="sheet-item-title">${t("Set responsible person")}</div>
-      </div>
-    </div>
-    <div class="sheet-gap-8"></div>
 
-<button type="button" class="sheet-item" id="dmHelp" style="width:100%;box-sizing:border-box;text-align:start;font:inherit;color:inherit;border:0"><span class="sheet-item-icon"><svg class="sheet-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 .5c0 1.5-2.5 2-2.5 3.5M12 17h.01"/></svg></span><span class="sheet-item-text"><span class="sheet-item-title" style="display:block">${t('Help')}</span><span class="sheet-item-subtitle" style="display:block">${t('Responsibility, renewals and manager review')}</span></span></button><div class="sheet-gap-8"></div>
+
+<button type="button" class="sheet-item" id="dmHelp" style="width:100%;box-sizing:border-box;text-align:start;font:inherit;color:inherit;border:0"><span class="sheet-item-icon"><svg class="sheet-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 .5c0 1.5-2.5 2-2.5 3.5M12 17h.01"/></svg></span><span class="sheet-item-text"><span class="sheet-item-title" style="display:block">${t('Help')}</span><span class="sheet-item-subtitle" style="display:block">${t('Document jobs and manager review')}</span></span></button><div class="sheet-gap-8"></div>
     <div class="sheet-item sheet-item--danger" id="dmDelete">
       <div class="sheet-item-icon">
         <svg class="sheet-icon" viewBox="0 0 24 24" fill="none"
@@ -135,10 +120,7 @@ export function showDocumentMenu(item, { onChanged } = {}) {
     setTimeout(() => renewDocument(item), 250);
   });
 
-  sheet.querySelector('#dmAssignOwner').addEventListener('click', () => {
-    close();
-    setTimeout(() => showAssignDocumentOwnerSheet(item), 250);
-  });
+
 
   sheet.querySelector('#dmDelete').addEventListener('click', async () => {
     close();

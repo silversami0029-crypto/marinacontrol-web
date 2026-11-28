@@ -1,3 +1,4 @@
+import {onActiveBoatRows} from '../util/BoatLifecycle.js';
 import { italianUI as itUI } from '../i18n.js';
 import {readYardWorkPackages,maintenanceScope,launchLabel} from '../util/YardWorkPackageApi.js';
 import { maintenanceColours, maintenanceVisible, isFleetOpenMaintenance } from '../util/MaintenanceState.js';
@@ -224,7 +225,7 @@ function subscribeToMaintenance(clientId, boatId, fleetOpen = false) {
     ...(store.assignedYacht ? [where('boatId', '==', store.assignedYacht.id)] : [])
   );
 
-  unsubscribe = onSnapshot(q, (snap) => {
+  unsubscribe = onActiveBoatRows(q, clientId, (snap) => {
     currentItems = snap.docs
       .map(d => {
         const data = d.data();

@@ -1,6 +1,7 @@
-﻿// js/models/Boat.js
+// js/models/Boat.js
 export class Boat {
   constructor(raw = {}) {
+    this.archived=raw.archived===true; this.lifecycle=raw.lifecycle||'ACTIVE';
     this._docId = raw._docId ?? null;   // Firestore document id (for writes)
     this.id             = Number(raw.id ?? 0);
     this.customerId     = Number(raw.customerId ?? 0);

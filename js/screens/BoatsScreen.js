@@ -1,3 +1,4 @@
+import {manageBoatLifecycle,boatLifecycleCall} from '../util/BoatLifecycle.js';
 import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 import { t, getLocale, languagePicker } from '../i18n.js';
@@ -18,6 +19,7 @@ import { store }        from '../store.js';
 import { toast }        from '../ui/toast.js';
 import { confirmSheet } from '../ui/confirm.js';
 
+let showingArchived=false;
 let unsubscribe = null;
 let unsubscribeYachtCustomers = null;
 
@@ -91,11 +93,12 @@ export function mountBoatsScreen(assignedYacht = null) {
       <button type="button" class="search-cancel" id="searchCancel">${t("Cancel")}</button>
     </div>
 
+    <button class="chip" id="archivedBoatsToggle" type="button">${showingArchived?t("Active boats"):t("Archived boats")}</button>
     <div class="boats-list" id="boatsList">
       <div class="boats-loading"><div class="spinner-ring"></div></div>
     </div>
 
-    <button class="bulk-btn" id="bulkBtn" aria-label="${t("Bulk delete")}" hidden>
+    <button class="bulk-btn" id="bulkBtn" aria-label="${t("Archive selected boats")}" hidden>
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
            stroke="currentColor" stroke-width="1.8"
            stroke-linecap="round" stroke-linejoin="round">
@@ -149,6 +152,7 @@ export function mountBoatsScreen(assignedYacht = null) {
     else clearSelection();
   });
 
+  document.getElementById('archivedBoatsToggle').onclick=()=>{showingArchived=!showingArchived;mountBoatsScreen(assignedYacht);};
   setupSearch();
 
   if (unsubscribe) unsubscribe();
@@ -170,6 +174,7 @@ export function mountBoatsScreen(assignedYacht = null) {
       store.assignedYacht = boats[0] ?? null;
       store.activeBoatId = store.assignedYacht?.id ?? 0;
     }
+    boats=boats.filter(b=>(b.archived||['ARCHIVED','DELETING'].includes(b.lifecycle))===showingArchived);
     enrichCustomerNames(boats);
 
     store.boatsFull = boats;
@@ -186,7 +191,7 @@ export function mountBoatsScreen(assignedYacht = null) {
 
     renderList();
     updateBulkVisibility();
-  }, assignedYacht?.id ?? null);
+  }, assignedYacht?.id ?? null, true);
 }
 
 function enrichCustomerNames(boats) {
@@ -287,7 +292,7 @@ function renderList() {
 
     rowEl.addEventListener('click', (e) => {
       if (e.target.closest('button')) return;
-      onOpenDashboard(boat);
+      if(boat.archived||boat.lifecycle==='DELETING')onDelete(boat);else onOpenDashboard(boat);
     });
 
     rowEl.querySelector('.boat-kebab')?.addEventListener('click', (e) => {
@@ -376,22 +381,11 @@ function onBulkButtonTap() {
 }
 
 async function confirmBulkDelete() {
-  const count = selectedIds.size;
-  const ok = await confirmSheet({
-    title: tr(`Delete ${count} boat${count === 1 ? '' : 's'}?`),
-    message: tr(`This action cannot be undone.`),
-    confirmText: tr('Delete'),
-    cancelText: tr('Cancel')
-  });
-  if (!ok) return;
-  try {
-    const docIds = Array.from(selectedIds).map(String);
-    await deleteBoatDocsByIds(docIds);
-    toast(tr(`Deleted ${count} boat${count === 1 ? '' : 's'}`), { kind: 'success' });
-    exitBulkMode();
-  } catch (err) {
-    toast(tr('Failed to delete boats'), { kind: 'error' });
-  }
+ const boats=store.boatsFull.filter(b=>selectedIds.has(b._docId ?? String(b.id))||selectedIds.has(b.id));
+ if(!await confirmSheet({title:tr('Archive selected boats?'),message:tr('Records will be retained. Boats with open work or active bookings must be resolved first.'),confirmText:tr('Archive'),cancelText:tr('Cancel')}))return;
+ let done=0;
+ try{for(const boat of boats){const p=await boatLifecycleCall('getBoatLifecyclePreview',boat);if(p.archiveBlocked)throw Error(p.archiveBlocked);await boatLifecycleCall('changeBoatLifecycle',boat,{action:'ARCHIVE',revision:p.revision});done++;}exitBulkMode();toast(tr('Vessels archived')+': '+done);}
+ catch(e){toast(`${done} ${tr('archived')}. ${e.message}`,{kind:'error'});}
 }
 
 function openMenu(boat) {
@@ -428,21 +422,7 @@ async function onSetActive(boat) {
   }
 }
 
-async function onDelete(boat) {
-  const ok = await confirmSheet({
-    title: 'Delete boat',
-    message: tr(`Are you sure you want to delete "${boat.name}"? This action cannot be undone.`),
-    confirmText: tr('Delete'),
-    cancelText: tr('Cancel')
-  });
-  if (!ok) return;
-  try {
-    await deleteBoatById(boat._docId ?? String(boat.id));
-    toast(tr(`${boat.name} deleted`), { kind: 'success' });
-  } catch (err) {
-    toast(tr('Failed to delete boat'), { kind: 'error' });
-  }
-}
+async function onDelete(boat) { await manageBoatLifecycle(boat); }
 
 async function activateSavedBoat(clientId, boatId) {
   try {
