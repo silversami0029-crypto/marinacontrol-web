@@ -6077,3 +6077,6 @@ body:not(.drawer-page-hidden) .bottomnav {
 .dw-sheet .dw-submenu-action .sheet-item-title,
 .dw-sheet .dw-submenu-action .sheet-item-subtitle { display: block; white-space: normal; }
 .dw-sheet .dw-submenu-action:focus-visible { outline: 2px solid #2196F3; outline-offset: 2px; }
+
+/* Add Boat: clear the list scrollbar without moving other floating buttons. */
+#fabAddBoat { translate: -24px 0 !important; }

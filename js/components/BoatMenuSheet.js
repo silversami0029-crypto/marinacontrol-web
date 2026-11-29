@@ -70,6 +70,7 @@ const ICONS = {
 function item({ id, icon, title, subtitle, onClick }) {
   const el = document.createElement('div');
   el.className = 'sheet-item';
+  el.style.marginBottom = '8px';
   el.id = id;
   el.innerHTML = `
     <div class="sheet-item-icon">${icon}</div>
@@ -99,6 +100,7 @@ export function showBoatMenu(boat, handlers = {}) {
   style="position:sticky;top:0;z-index:2;flex-shrink:0;display:flex;align-items:center;min-height:48px;background:var(--color-surface, #1C222A);">
 
 
+  <h2 style="margin:8px 48px 8px 14px;color:#F5F7F9;font-size:20px;">${esc(boat.name || t("Unnamed vessel"))}</h2>
   <button type="button" id="iv-close" aria-label="${itUI("Close boat menu sheet")}"
     style="position:absolute;right:0;top:2px;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:8px;background:transparent;color:#F5F7F9;cursor:pointer;">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
@@ -118,7 +120,12 @@ export function showBoatMenu(boat, handlers = {}) {
   };
 
   if(boat.archived||['ARCHIVED','DELETING'].includes(boat.lifecycle)){
-    sheet.appendChild(item({id:'btnManageArchivedBoat',icon:ICONS.notes,title:boat.lifecycle==='DELETING'?'Resume deletion':'Manage archived boat',subtitle:'Restore this vessel or review permanent deletion',onClick:()=>{close();handlers.onDelete?.(boat);}}));
+    if(boat.lifecycle==='DELETING')sheet.appendChild(item({id:'btnResumeBoatDeletion',icon:ICONS.notes,title:'Resume deletion',subtitle:`${boat.name}`,onClick:()=>{close();handlers.onResume?.(boat);}}));
+    else {
+      sheet.appendChild(item({id:'btnViewArchivedBoat',icon:ICONS.notes,title:'View archived boat',subtitle:`${boat.name}`,onClick:()=>{close();handlers.onViewArchived?.(boat);}}));
+      sheet.appendChild(item({id:'btnRestoreBoat',icon:ICONS.notes,title:'Restore boat',subtitle:`Return ${boat.name} to the current Boats list`,onClick:()=>{close();handlers.onRestore?.(boat);}}));
+      sheet.appendChild(item({id:'btnDeleteArchivedBoat',icon:ICONS.delete,title:'Delete',subtitle:'Review permanent deletion of this boat',onClick:()=>{close();handlers.onDelete?.(boat);}}));
+    }
     document.getElementById('modalRoot').append(backdrop,sheet);backdrop.onclick=close;sheet.querySelector('#iv-close').onclick=close;requestAnimationFrame(()=>{backdrop.classList.add('is-open');sheet.classList.add('is-open');});return;
   }
   // Items
@@ -149,7 +156,6 @@ export function showBoatMenu(boat, handlers = {}) {
   }
 
   // spacer
-  sheet.appendChild(Object.assign(document.createElement('div'), { className: 'sheet-gap-16' }));
 
   sheet.appendChild(item({
     id: 'btnEditBoat',
@@ -171,7 +177,6 @@ export function showBoatMenu(boat, handlers = {}) {
 
   // Set active only if not already active
   if (!boat.isActive) {
-    sheet.appendChild(Object.assign(document.createElement('div'), { className: 'sheet-gap-16' }));
     sheet.appendChild(item({
       id: 'btnSetActive',
       icon: ICONS.star,
@@ -182,14 +187,16 @@ export function showBoatMenu(boat, handlers = {}) {
   }
 
   // spacer before delete
-  sheet.appendChild(Object.assign(document.createElement('div'), { className: 'sheet-gap-8' }));
 
   sheet.appendChild(item({
-    id: 'btnDeleteBoat',
-    icon: ICONS.delete,
-    title: 'Archive or delete',
-    subtitle: 'Keep the history or review permanent deletion',
-    onClick: () => { close(); handlers.onDelete?.(boat); }
+    id:'btnArchiveBoat',icon:ICONS.notes,title:'Archive',
+    subtitle:'Keep this boat’s records and allow restoration',
+    onClick:()=>{close();handlers.onArchive?.(boat);}
+  }));
+  sheet.appendChild(item({
+    id:'btnDeleteBoat',icon:ICONS.delete,title:'Delete',
+    subtitle:'Review associated records before confirming',
+    onClick:()=>{close();handlers.onDelete?.(boat);}
   }));
 
   // Mount

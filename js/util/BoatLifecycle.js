@@ -15,39 +15,56 @@ export function watchBoatVisibility(clientId,callback,onError){return onSnapshot
 export async function boatLifecycleCall(name,boat,values={}){
  const clientId=Number(store.activeClientId),uid=auth.currentUser?.uid;
  if(!uid||!clientId||Number(boat.clientId)!==clientId)throw Error(t('The marina or account changed. Reopen the vessel.'));
- const {data}=await httpsCallable(getFunctions(app,'us-central1'),name,{timeout:120000})({clientId,boatId:Number(boat.id),...values});
+ const {data}=await httpsCallable(getFunctions(app,'us-central1'),name,{timeout:name==='getBoatLifecyclePreview'&&['ARCHIVE','RESTORE'].includes(values.action)?25000:120000})({clientId,boatId:Number(boat.id),...values});
  if(Number(store.activeClientId)!==clientId||auth.currentUser?.uid!==uid)throw Error(t('The marina or account changed. Refresh the vessel list.'));
  return data;
 }
-export async function manageBoatLifecycle(boat){
- let preview;try{preview=await boatLifecycleCall('getBoatLifecyclePreview',boat);}catch(e){toast(e.message,{kind:'error'});return;}
- const root=document.getElementById('modalRoot'),back=document.createElement('div'),sheet=document.createElement('div');back.className='sheet-backdrop is-open';sheet.className='sheet is-open';
- const title=document.createElement('h2');title.textContent=preview.name;sheet.append(title);
- const text=document.createElement('p');text.textContent=t('Archive keeps the vessel’s records and hides them from active work. Permanent deletion removes its operational records.');sheet.append(text);
- const counts=document.createElement('p');counts.textContent=Object.entries(preview.counts).map(([k,v])=>`${label(k)}: ${v}`).join(' · ')||t('No associated records');sheet.append(counts);
- if(preview.historyPreview?.length){const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent=t('View retained records (up to 30)');details.append(summary);for(const r of preview.historyPreview){const row=document.createElement('p');row.textContent=`${label(r.collection)}: ${r.title} · ${r.status}${r.notes?' — '+r.notes:''}`;details.append(row);}sheet.append(details);}
- const status=document.createElement('p');status.setAttribute('role','status');sheet.append(status);
- if(preview.openWork.length){const list=document.createElement('p');list.textContent=t('Open work: ')+preview.openWork.map(w=>w.title).join(' · ');sheet.append(list);}
- const input=document.createElement('input');input.placeholder=t('Type the vessel name to delete permanently');input.setAttribute('aria-label',input.placeholder);input.style.cssText='background:#2D3E46;color:#fff;width:100%;padding:12px;border:1px solid #81949D;border-radius:8px;box-sizing:border-box;';sheet.append(input);
- const close=()=>{back.remove();sheet.remove();};const buttons=[];let busy=false;
- function button(label,fn){const b=document.createElement('button');b.className='sheet-item';b.textContent=t(label);b.onclick=fn;buttons.push(b);sheet.append(b);return b;}
- async function change(action){
-  if(busy)return;busy=true;buttons.forEach(b=>b.disabled=true);
-  try{
-   const result=await boatLifecycleCall('changeBoatLifecycle',boat,{action,revision:preview.revision,manifestHash:preview.manifestHash,confirmationName:input.value});
-   if(result.lifecycle==='DELETING'){status.textContent=t('Deletion started. Cleanup continues on the server.');toast(t('Deletion started. Cleanup continues on the server.'));}
-   else toast(action==='RESTORE'?t('Vessel restored'):t('Vessel archived'),{kind:'success'});
-   close();
-  }catch(e){status.textContent=e.message;busy=false;buttons.forEach(b=>b.disabled=false);}
+export async function manageBoatLifecycle(boat,requestedAction){
+ const selected={id:Number(boat.id),clientId:Number(boat.clientId),name:String(boat.name||t('Unnamed vessel'))};
+ const action=requestedAction||(boat.lifecycle==='DELETING'?'RESUME':boat.archived?'VIEW':'ARCHIVE');
+ const words={ARCHIVE:t('Archive'),DELETE:t('Delete permanently'),RESTORE:t('Restore'),VIEW:t('Archived boat'),RESUME:t('Resume deletion')};
+ const root=document.getElementById('modalRoot'),back=document.createElement('div'),sheet=document.createElement('div');
+ back.className='confirm-backdrop is-open';sheet.className='confirm-sheet is-open'+(['ARCHIVE','RESTORE'].includes(action)?' confirm-sheet--archive':'');
+ sheet.style.maxHeight='85vh';sheet.style.overflowY='auto';sheet.setAttribute('role','dialog');sheet.setAttribute('aria-modal','true');
+ const heading=document.createElement('h2');heading.className='confirm-title';heading.id='boatLifecycleTitle';heading.textContent=`${words[action]} “${selected.name}”${action==='VIEW'?'':'?'}`;sheet.setAttribute('aria-labelledby',heading.id);sheet.append(heading);
+ const message=document.createElement('p');message.className='confirm-message';message.textContent=action==='ARCHIVE'?t('Only this boat will leave the current Boats list. Its records will be kept and it can be restored.'):action==='RESTORE'?t('Return this boat and its retained records to the current Boats list.'):action==='DELETE'?t('Permanently remove only this boat and its associated operational records. This cannot be undone.'):t('Records retained for this boat.');sheet.append(message);
+ const status=document.createElement('p');status.setAttribute('role','status');status.style.color='var(--color-text-secondary,#AFBBC7)';status.textContent=t('Loading boat details…');sheet.append(status);
+ const body=document.createElement('div');body.style.color='var(--color-text-primary,#F5F7F9)';body.style.textAlign='left';sheet.append(body);
+ const actions=document.createElement('div');actions.className='confirm-actions';sheet.append(actions);
+ let closed=false,busy=false;const close=()=>{if(busy)return;closed=true;back.remove();sheet.remove();};
+ const cancel=document.createElement('button');cancel.type='button';cancel.className='confirm-btn confirm-btn--cancel';cancel.textContent=action==='VIEW'?t('Close'):t('Cancel');cancel.onclick=close;actions.append(cancel);back.onclick=close;
+ const confirm=action==='VIEW'?null:document.createElement('button');
+ if(confirm){confirm.type='button';confirm.className='confirm-btn confirm-btn--confirm';confirm.textContent=`${words[action]} ${selected.name}`;confirm.disabled=true;actions.append(confirm);}
+ root.append(back,sheet);cancel.focus();
+ let preview;
+ try{preview=await boatLifecycleCall('getBoatLifecyclePreview',selected,{action});if(closed)return;
+  if(Number(preview.clientId)!==selected.clientId||Number(preview.boatId)!==selected.id)throw Error(t('The boat reference changed. Close this window and reopen the boat menu.'));
+ }catch(e){if(!closed)status.textContent=t('Could not load this boat: ')+(e.message||String(e));return;}
+ selected.name=String(preview.name||selected.name);heading.textContent=`${words[action]} “${selected.name}”${action==='VIEW'?'':'?'}`;status.textContent='';
+ const counts=document.createElement('p');counts.textContent=Object.entries(preview.counts||{}).map(([k,v])=>`${label(k)}: ${v}`).join(' · ')||t('No associated records');body.append(counts);
+ if(action==='VIEW'){
+  for(const record of preview.historyPreview||[]){const row=document.createElement('p');row.textContent=`${label(record.collection)}: ${record.title}${record.status?' · '+record.status:''}${record.notes?' — '+record.notes:''}`;body.append(row);}
+  return;
  }
- if(preview.lifecycle==='DELETING')button('Resume deletion',async()=>{try{await boatLifecycleCall('continueBoatDeletion',boat);close();toast(t('Deletion cleanup resumed.'));}catch(e){status.textContent=e.message;}});
- else if(preview.lifecycle==='ARCHIVED')button('Restore boat',()=>change('RESTORE'));
- else if(!preview.archiveBlocked)button('Archive boat',()=>change('ARCHIVE'));
- if(preview.archiveBlocked&&preview.lifecycle==='ACTIVE'){const p=document.createElement('p');p.textContent=preview.archiveBlocked;sheet.append(p);}
- if(preview.deleteBlocked){const p=document.createElement('p');p.textContent=preview.deleteBlocked;sheet.append(p);}
- else if(preview.lifecycle!=='DELETING')button('Delete permanently',()=>{if(input.value!==preview.name){status.textContent=t('Type the vessel name exactly to confirm.');input.focus();return;}change('DELETE');});
- button('Cancel',()=>{if(!busy)close();});back.onclick=()=>{if(!busy)close();};root.append(back,sheet);
+ const blocked=action==='ARCHIVE'?preview.archiveBlocked:action==='DELETE'?preview.deleteBlocked:'';
+ if(blocked){status.textContent=blocked;const jobs=preview.openWork||[];if(jobs.length){const list=document.createElement('p');list.textContent=t('Open work: ')+jobs.map(w=>w.title).join(' · ');body.append(list);}return;}
+ if(action==='ARCHIVE'&&preview.lifecycle!=='ACTIVE'){status.textContent=t('This boat is already archived or being deleted. Refresh the boat list.');return;}
+ if(action==='RESTORE'&&preview.lifecycle!=='ARCHIVED'){status.textContent=t('This boat is not archived. Refresh the boat list.');return;}
+ let input=null;
+ if(action==='DELETE'){
+  const prompt=document.createElement('label');prompt.textContent=t('Type the boat name to confirm permanent deletion: ')+selected.name;input=document.createElement('input');input.type='text';input.setAttribute('aria-label',t('Boat name confirmation'));input.autocomplete='off';input.style.cssText='display:block;width:100%;box-sizing:border-box;padding:12px;margin:10px 0;background:#2D3E46;color:#fff;border:1px solid #81949D;border-radius:8px;';prompt.append(input);body.append(prompt);
+ }
+ confirm.textContent=`${words[action]} ${selected.name}`;confirm.disabled=false;
+ confirm.onclick=async()=>{
+  if(busy||closed)return;if(input&&input.value!==selected.name){status.textContent=t('Type the boat name exactly to confirm.');input.focus();return;}
+  busy=true;cancel.disabled=true;confirm.disabled=true;status.textContent=t('Saving…');
+  try{
+   const result=await boatLifecycleCall(action==='RESUME'?'continueBoatDeletion':'changeBoatLifecycle',selected,{action,revision:preview.revision,manifestHash:preview.manifestHash,...(input?{confirmationName:input.value}:{})});
+   busy=false;close();toast((['DELETE','RESUME'].includes(action)?(result.lifecycle==='DELETED'?t('Deleted '):t('Deletion started for ')):action==='RESTORE'?t('Restored '):t('Archived '))+selected.name,{kind:'success'});
+  }catch(e){busy=false;cancel.disabled=false;confirm.disabled=false;status.textContent=e.message||String(e);}
+ };
 }
+
 // Recompute the list whenever either the source rows or the vessel lifecycle changes.
 export function onActiveBoatRows(q,clientId,next,error){
  let rows=null,visible=null,stopped=false;

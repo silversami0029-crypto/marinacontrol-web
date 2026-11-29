@@ -93,12 +93,12 @@ export function mountBoatsScreen(assignedYacht = null) {
       <button type="button" class="search-cancel" id="searchCancel">${t("Cancel")}</button>
     </div>
 
-    <button class="chip" id="archivedBoatsToggle" type="button">${showingArchived?t("Active boats"):t("Archived boats")}</button>
+    <button class="dash-filter" id="archivedBoatsToggle" type="button" style="display:inline-flex;align-items:center;gap:10px;min-height:40px;margin:12px;" aria-label="${showingArchived?t("View active boats"):t("View archived boats")}">${showingArchived?t("Active boats"):t("Archived boats")}<span aria-hidden="true">›</span></button>
     <div class="boats-list" id="boatsList">
       <div class="boats-loading"><div class="spinner-ring"></div></div>
     </div>
 
-    <button class="bulk-btn" id="bulkBtn" aria-label="${t("Archive selected boats")}" hidden>
+    <button class="bulk-btn" id="bulkBtn" aria-label="${t("Delete selected boats")}" hidden>
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
            stroke="currentColor" stroke-width="1.8"
            stroke-linecap="round" stroke-linejoin="round">
@@ -248,7 +248,7 @@ function applySearch(boats, q) {
 function updateBulkVisibility() {
   const btn = document.getElementById('bulkBtn');
   if (!btn) return;
-  btn.hidden = store.boatsFull.length <= 1;
+  btn.hidden = store.boatsFull.length === 0;
 }
 
 function renderList() {
@@ -261,7 +261,7 @@ function renderList() {
            <h2>${t("No matches")}</h2>
            <p>${escapeHtml(tr("ui.noMatches", {query:store.searchQuery}))}</p>
          </div>`
-      : `<div class="boats-empty">
+      : showingArchived ? `<div class="boats-empty"><h2>${t("No archived boats")}</h2><p>${t("No boats have been archived. Return to your current boats using the button above.")}</p></div>` : `<div class="boats-empty">
            <h2>${t("No boats yet")}</h2>
            <p>${store.activeMarina?.clientType === 'yacht_operator' ? t("No assigned boat is available.") : t("Tap \"+ Boat\" to add your first vessel.")}</p>
          </div>`;
@@ -382,10 +382,17 @@ function onBulkButtonTap() {
 
 async function confirmBulkDelete() {
  const boats=store.boatsFull.filter(b=>selectedIds.has(b._docId ?? String(b.id))||selectedIds.has(b.id));
- if(!await confirmSheet({title:tr('Archive selected boats?'),message:tr('Records will be retained. Boats with open work or active bookings must be resolved first.'),confirmText:tr('Archive'),cancelText:tr('Cancel')}))return;
+ if(!boats.length)return;
+ const names=boats.map(b=>b.name).join(', ');
+ if(!await confirmSheet({title:tr(`Delete ${boats.length} selected boat${boats.length===1?'':'s'}?`),message:tr('Permanently delete only these selected boats and their associated operational records: ')+names,confirmText:tr('Delete'),cancelText:tr('Cancel')}))return;
  let done=0;
- try{for(const boat of boats){const p=await boatLifecycleCall('getBoatLifecyclePreview',boat);if(p.archiveBlocked)throw Error(p.archiveBlocked);await boatLifecycleCall('changeBoatLifecycle',boat,{action:'ARCHIVE',revision:p.revision});done++;}exitBulkMode();toast(tr('Vessels archived')+': '+done);}
- catch(e){toast(`${done} ${tr('archived')}. ${e.message}`,{kind:'error'});}
+ try{for(const boat of boats){
+   toast(tr('Checking deletion for ')+boat.name);
+   const p=await boatLifecycleCall('getBoatLifecyclePreview',boat,{action:'DELETE'});
+   if(p.deleteBlocked)throw Error(boat.name+': '+p.deleteBlocked);
+   await boatLifecycleCall('changeBoatLifecycle',boat,{action:'DELETE',revision:p.revision,manifestHash:p.manifestHash,confirmationName:p.name});done++;
+ }exitBulkMode();toast(tr('Deletion started for selected boats')+': '+done);}
+ catch(e){toast(`${done} ${tr('deletions started')}. ${e.message}`,{kind:'error'});}
 }
 
 function openMenu(boat) {
@@ -399,7 +406,11 @@ function openMenu(boat) {
     photoLabel:       hasYachtPhoto(boat) ? 'Change boat photo' : 'Add boat photo',
     onVoice:          () => toast(boat.hasVoiceNote() ? itUI('Voice options coming soon') : itUI('Add voice note coming soon')),
     onSetActive:      onSetActive,
-    onDelete:         onDelete
+    onArchive:       boat=>manageBoatLifecycle(boat,'ARCHIVE'),
+    onRestore:       boat=>manageBoatLifecycle(boat,'RESTORE'),
+    onViewArchived:  boat=>manageBoatLifecycle(boat,'VIEW'),
+    onResume:        boat=>manageBoatLifecycle(boat,'RESUME'),
+    onDelete:        boat=>manageBoatLifecycle(boat,'DELETE')
   });
 }
 
@@ -422,7 +433,7 @@ async function onSetActive(boat) {
   }
 }
 
-async function onDelete(boat) { await manageBoatLifecycle(boat); }
+async function onDelete(boat) { await manageBoatLifecycle(boat,boat.lifecycle==='DELETING'?'RESUME':'VIEW'); }
 
 async function activateSavedBoat(clientId, boatId) {
   try {
