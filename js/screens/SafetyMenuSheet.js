@@ -1,3 +1,6 @@
+import {showSafetyAvailability} from './SafetyAvailabilitySheet.js';
+import {safetyAvailability} from '../util/SafetyAvailability.js';
+import {safetyLabel as safetyText, safetyError} from './SafetyAvailabilityLabels.js';
 import { t } from '../i18n.js';
 // js/screens/SafetyMenuSheet.js
 import { store } from '../store.js';
@@ -5,7 +8,7 @@ import { toast } from '../ui/toast.js';
 import { confirmSheet } from '../ui/confirm.js';
 import { showSafetyDates } from './SafetyDateSheet.js';
 import { showAddSafetySheet } from './AddSafetySheet.js';
-import { doc, updateDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { doc, updateDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { db } from '../firebase.js';
 
 export function showSafetyMenu(item) {
@@ -59,6 +62,9 @@ export function showSafetyMenu(item) {
       </div>
       <div class="sheet-gap-8"></div>
     ` : ''}
+
+    <div class="sheet-item" id="smFaultRepair"><div class="sheet-item-text"><div class="sheet-item-title">${escapeHtml(safetyText('Fault / repair'))}</div></div></div>
+    <div class="sheet-gap-8"></div>
 
     <div class="sheet-item" id="smInspect">
       <div class="sheet-item-icon">
@@ -128,6 +134,8 @@ sheet.querySelector('#iv-close').addEventListener('click', close);
     setTimeout(() => showSafetyDates(item), 250);
   });
 
+  sheet.querySelector('#smFaultRepair').addEventListener('click', () => { close(); showSafetyAvailability(item); });
+
   sheet.querySelector('#smInspect').addEventListener('click', () => {
     close();
     setTimeout(() => markInspected(item), 250);
@@ -180,11 +188,11 @@ async function deleteSafety(item) {
   if (!ok) return;
 
   try {
-    await deleteDoc(doc(db, 'safety_items', String(item._docId)));
+    await safetyAvailability('DELETE', {safetyId: item._docId, expectedBoatId: Number(item.boatId)});
     toast(t('deletedNamed', {name:item.title}), { kind: 'success' });
   } catch (err) {
     console.error('[safety delete] failed', err);
-    toast(t('Failed to delete'), { kind: 'error' });
+    toast(safetyError(err), { kind: 'error' });
   }
 }
 

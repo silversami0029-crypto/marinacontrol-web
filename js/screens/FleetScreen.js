@@ -1,3 +1,5 @@
+import {safetyAvailability} from '../util/SafetyAvailability.js';
+import {safetyLabel as safetyText} from './SafetyAvailabilityLabels.js';
 import {boatVisibility,watchBoatVisibility} from '../util/BoatLifecycle.js';
 import { dateOnlyDaysUntil } from '../util/CalendarDate.js';
 import { isFleetOpenMaintenance } from '../util/MaintenanceState.js';
@@ -246,7 +248,7 @@ screen.querySelector('#fleetComplianceCard')
       const type = el.dataset.type;
       if (type === 'documents')        location.hash = '#/documents';
       else if (type === 'maintenance') location.hash = '#/maintenance?scope=fleet';
-      else if (type === 'safety')      location.hash = '#/safety';
+      else if (type === 'safety')      location.hash = '#/safety?scope=fleet';
       else if (type === 'equipment')   location.hash = '#/equipment';
       else if (type === 'inventory')   location.hash = '#/inventory?scope=fleet';
       else if (type === 'checklists')  location.hash = '#/checklists';
@@ -302,6 +304,8 @@ async function loadFleetCounts() {
   // Compliance — reuses the status numbers we already have
   paintCompliance({
     expiredSafety:    status.expiredSafety,
+    faultySafety:     status.faultySafety,
+    safetyUnavailable: status.safetyUnavailable,
     expiredDocuments: status.expiredDocuments,
     openMaintenance:  status.openMaintenance,
     soonSafety:       status.soonSafety,
@@ -315,7 +319,7 @@ async function computeFleetStatuses(clientId) {
   let criticalCount = 0;
   let attentionCount = 0;
 
-  let expiredSafety = 0, soonSafety = 0;
+  let expiredSafety = 0, soonSafety = 0, faultySafety = 0, safetyUnavailable = false;
   let expiredDocuments = 0, soonDocuments = 0;
   let openMaintenance = 0;
 
@@ -325,22 +329,27 @@ async function computeFleetStatuses(clientId) {
       collection(db, 'safety_items'),
       where('clientId', '==', clientId)
     ));
+    const availability = await safetyAvailability('LIST', {boatId: 0});
+    const states = new Map(availability.states.map(row => [row.safetyId, row.availability]));
     const now = Date.now();
     const cutoff = now + 30 * 24 * 60 * 60 * 1000;
     snap.forEach(d => {
       const x = d.data();
       if(!boatVisible(x))return;
       if (x.status === 'DELETED') return;
-      const e = Number(x.expiryDate || 0);
+      const e = Number(x.expiryDate || 0), availability = states.get(d.id);
+      if (availability === 'OUT_OF_SERVICE' && !(e > 0 && e < now)) faultySafety++;
+      if (!['IN_SERVICE', 'OUT_OF_SERVICE'].includes(availability)) safetyUnavailable = true;
       if (e <= 0) return;
       if (e < now) expiredSafety++;
       else if (e <= cutoff) soonSafety++;
     });
-    if (expiredSafety > 0) perTile.safety = 'critical';
-    else if (soonSafety > 0) perTile.safety = 'attention';
-    criticalCount  += expiredSafety;
+    if (expiredSafety + faultySafety > 0) perTile.safety = 'critical';
+    else if (soonSafety > 0 || safetyUnavailable) perTile.safety = 'attention';
+    criticalCount  += expiredSafety + faultySafety;
+    if (safetyUnavailable) attentionCount++;
     attentionCount += soonSafety;
-  } catch (e) { console.warn('[fleet] safety status failed', e); }
+  } catch (e) { safetyUnavailable = true; perTile.safety = 'attention'; attentionCount++; console.warn('[fleet] safety status failed', e); }
 
   // MAINTENANCE
   try {
@@ -433,6 +442,8 @@ async function computeFleetStatuses(clientId) {
     criticalCount,
     attentionCount,
     expiredSafety,
+    faultySafety,
+    safetyUnavailable,
     soonSafety,
     expiredDocuments,
     soonDocuments,
@@ -492,11 +503,11 @@ function paintHealth(status) {
    COMPLIANCE
    ============================================================ */
 function paintCompliance({
-  expiredSafety, expiredDocuments, openMaintenance,
+  expiredSafety, faultySafety = 0, safetyUnavailable = false, expiredDocuments, openMaintenance,
   soonSafety, soonDocuments
 }) {
   // Actions = expired safety + expired docs + all open maintenance
-  const actions = expiredSafety + expiredDocuments + openMaintenance;
+  const actions = expiredSafety + faultySafety + expiredDocuments + openMaintenance;
 
   // Due soon = expiring safety + expiring docs (next 30 days)
   const dueSoon = soonSafety + soonDocuments;
@@ -507,7 +518,7 @@ function paintCompliance({
   //   Maintenance: 20 - (open * 2), floor 0
   //   Berths:      20 (not yet computed on web — no berth-infra source)
   //   Electrical:  20 (not yet computed on web — no pedestal source)
-  const safetyScore    = expiredSafety > 0 ? 0 : (soonSafety > 0 ? 10 : 20);
+  const safetyScore    = expiredSafety + faultySafety > 0 ? 0 : (soonSafety > 0 ? 10 : 20);
   const docsScore      = expiredDocuments > 0 ? 0 : (soonDocuments > 0 ? 10 : 20);
   const maintScore     = Math.max(0, 20 - Math.min(openMaintenance * 2, 20));
   const berthsScore    = 20;
@@ -521,9 +532,10 @@ function paintCompliance({
   const dueEl      = document.getElementById('fleetComplianceDueSoon');
 
   if (scoreEl) {
-    scoreEl.textContent = score + '%';
+    scoreEl.textContent = safetyUnavailable ? '—' : score + '%';
+    scoreEl.title = safetyUnavailable ? safetyText('Availability unavailable. Refresh before relying on this status.') : '';
     scoreEl.style.color =
-      score >= 90 ? '#3DD68C' :
+      safetyUnavailable ? '#B9C4CF' : score >= 90 ? '#3DD68C' :
       score >= 70 ? '#F5A524' :
                     '#FF4444';
   }

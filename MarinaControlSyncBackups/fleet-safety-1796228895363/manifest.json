@@ -1,0 +1,12 @@
+[
+  {
+    "path": "js/screens/FleetScreen.js",
+    "before": "f46e042eed388ae3ed3714d71435aa4672fb53b52d51b86ad442d30828a09578",
+    "after": "4dac26fbb65a2d5946cb0c0fe7753d8dbd64d83c26c5ee3c2c99eb5b5fb82c78"
+  },
+  {
+    "path": "js/screens/SafetyScreen.js",
+    "before": "d998bf1c9be4b93265281ede01f4de1f5196c7c6094484775c20cf42f7639c30",
+    "after": "48fa7b2cfbfb681ffd578e991fd3d71c1faa4ec5e51930c4ffce58c9b93d4f94"
+  }
+]

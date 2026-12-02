@@ -1,0 +1,65 @@
+{
+  "area": "webapp",
+  "files": [
+    {
+      "path": "js/screens/SafetyScreen.js",
+      "existed": true,
+      "before": "9f25a0d0237fbf6192cddeef7ec1daf7090a45f951faf1b48f8f6d411ace8634",
+      "after": "d998bf1c9be4b93265281ede01f4de1f5196c7c6094484775c20cf42f7639c30"
+    },
+    {
+      "path": "js/screens/SafetyDetailSheet.js",
+      "existed": true,
+      "before": "ef9d6cf2360d66340b01078b72ac630f5113b18c2e5caabee5b86c4b88e94a93",
+      "after": "f5e9cb87a788177893bfcf9cbdde749ee3b14ca1fe4a8395d238e6fa35dcbffb"
+    },
+    {
+      "path": "js/screens/SafetyMenuSheet.js",
+      "existed": true,
+      "before": "38c2c12d92fbdac5632ddd7a4a44f2cda18bbd94c92650612d2de31f79674b38",
+      "after": "5fbcdb5ce152ab731196492568d1a4ea1044b92e86f1ee5a4273e6d44a0223c6"
+    },
+    {
+      "path": "js/screens/SafetyHelp.js",
+      "existed": true,
+      "before": "7ba09c16f6a78935554269945a0f1a8555a54f88d8a886931c05624a3d6316f9",
+      "after": "9e6e291d2e1413bd21e61918ed863afdafc6804aa5fa5c7e3a8cd9dc09f9a6af"
+    },
+    {
+      "path": "js/screens/FleetScreen.js",
+      "existed": true,
+      "before": "868f8be6af988bfbd92a84165ba09be708dd29d316bea18cd583b49316a96c78",
+      "after": "f46e042eed388ae3ed3714d71435aa4672fb53b52d51b86ad442d30828a09578"
+    },
+    {
+      "path": "js/screens/BoatDashboardScreen.js",
+      "existed": true,
+      "before": "241e99a22d590a58cb37a957328e60436a694a0498d7a525e95be25e8731fbdd",
+      "after": "19bdef729be0381c49fb8737a5557de665379d98a8863b9cb34280427a563f49"
+    },
+    {
+      "path": "js/screens/Client360Screen.js",
+      "existed": true,
+      "before": "86d2548ff3ee20564b42c600a015438b468787fff0c808ef5a5e1ac4844cd5b7",
+      "after": "e270fba1b20c0a06e1cdaef8b6d3df393c27a33468e1d2a93dbe42e98582c0a0"
+    },
+    {
+      "path": "js/util/SafetyAvailability.js",
+      "existed": false,
+      "before": null,
+      "after": "764f60b2aa1db1abf35164e367e3b2615b8f7c7ec467b4704bf588afe4c5669e"
+    },
+    {
+      "path": "js/screens/SafetyAvailabilityLabels.js",
+      "existed": false,
+      "before": null,
+      "after": "e3f34e7016f7fd40607f41a8c67606cabc50e78042443395756b519d0e1ec5bf"
+    },
+    {
+      "path": "js/screens/SafetyAvailabilitySheet.js",
+      "existed": false,
+      "before": null,
+      "after": "c031eb1399654df5275d7ec427bf5aec8ae3690556d0df83ba156f77b37a2ff9"
+    }
+  ]
+}

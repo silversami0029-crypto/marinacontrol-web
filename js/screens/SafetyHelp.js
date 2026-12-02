@@ -1,3 +1,5 @@
+import {safetyWorkflowText as workflowText} from './SafetyWorkflowHelpText.js';
+import {safetyLabel} from './SafetyAvailabilityLabels.js';
 import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/screens/SafetyHelp.js
@@ -14,6 +16,20 @@ export function showSafetyHelp() {
       <div class="help-pill">${tr("🛟 Safety")}</div>
 
       <p class="help-desc">${tr("Track all safety equipment on your boat. Get expiry alerts and inspection reminders to keep everyone safe.")}</p>
+
+      <div class="help-section-title">${workflowText('Safety repair workflow')}</div>
+      <p class="help-desc">${safetyLabel('Expiry dates do not confirm working condition.')}</p>
+
+      ${step('1', safetyLabel('Report fault / take out of service'), workflowText('Open a safety item → Fault / repair and record the fault. The item becomes Out of service and a linked repair task is created.'))}
+      ${step('2', safetyLabel('Assign repair'), workflowText('Choose a crew record linked to an active Staff sign-in account. The assigned person receives a work notification.'))}
+      ${step('3', workflowText('Carry out and submit'), workflowText('The assigned staff member starts the work, adds a completion note and any photos, and submits the completed repair for review.'))}
+      ${step('4', workflowText('Approve completed repair'), workflowText('The manager reviews the evidence in Staff Work and approves completion, or returns the work for follow-up. The item remains Out of service.'))}
+      ${step('5', safetyLabel('Return to service'), workflowText('After checking the equipment, the manager records a verification note and confirms the applicable checks. Expired or missing required expiry dates block release.'))}
+
+      <p class="help-desc">${workflowText('Healthy existing items can use Verify in service to record an initial check. This cannot bypass an open fault.')}</p>
+      <p class="help-desc">${workflowText('Mark Inspected records the inspection date only; it does not clear a fault or return equipment to service.')}</p>
+      <p class="help-desc">${workflowText('Use the Out of service filter to find unavailable items. Fault and verification notes are retained in History; repair updates and evidence stay in Staff Work.')}</p>
+      <div class="help-divider"></div>
 
       <div class="help-section-title">${tr("Safety Categories")}</div>
 

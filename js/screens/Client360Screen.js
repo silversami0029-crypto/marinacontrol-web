@@ -1,3 +1,5 @@
+import {safetyAvailability} from '../util/SafetyAvailability.js';
+import {safetyLabel as safetyText, safetyStateLabel} from './SafetyAvailabilityLabels.js';
 import { italianUI as itUI } from '../i18n.js';
 import { savedCurrency, totalsText } from '../util/BillingCurrency.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
@@ -310,6 +312,11 @@ async function loadAll(clientId, customerId) {
         where('boatId', '==', boat.id)
       )
     );
+    let states = new Map();
+    try {
+      const result = await safetyAvailability('LIST', {boatId: Number(boat.id)});
+      states = new Map(result.states.map(row => [row.safetyId, row.availability]));
+    } catch (error) { console.error('[client safety availability]', error.code); }
     safetySnap.forEach(d => {
       const data = d.data();
       if (data.status === 'DELETED') return;
@@ -321,6 +328,7 @@ async function loadAll(clientId, customerId) {
         title: data.title || '',
         category: data.category || '',
         importance: data.importance || 'MEDIUM',
+        availability: states.get(d.id) || 'UNAVAILABLE',
         expiryDate: Number(data.expiryDate || 0)
       });
     });
@@ -592,6 +600,8 @@ function buildAlerts() {
 
   // --- Safety items ---
   for (const s of currentSafety) {
+    if (s.availability === 'OUT_OF_SERVICE') alerts.push({kind: 'critical', text: `${s.title} · ${safetyText('Out of service')}`, boat: s.boatName});
+    else if (s.availability !== 'IN_SERVICE') alerts.push({kind: 'warning', text: `${s.title} · ${safetyStateLabel(s.availability)}`, boat: s.boatName});
     if (!s.expiryDate) continue;
     if (s.expiryDate < now) {
       alerts.push({ kind: 'critical', text: `${s.title} expired`, boat: s.boatName });
@@ -1042,6 +1052,7 @@ function renderSafetyCard() {
   const cutoff = now + 30 * 24 * 60 * 60 * 1000;
   const sorted = [...currentSafety].sort((a, b) => {
     const rank = s => {
+      if (s.availability === 'OUT_OF_SERVICE') return -1;
       if (!s.expiryDate) return 3;
       if (s.expiryDate < now) return 0;
       if (s.expiryDate <= cutoff) return 1;
@@ -1056,7 +1067,7 @@ function renderSafetyCard() {
     <div class="c360-card">
       <div class="c360-card-title">${tr("🛟 Safety")}</div>
       ${sorted.slice(0, 5).map(s => {
-        const cls = !s.expiryDate ? 'info'
+        const cls = s.availability === 'OUT_OF_SERVICE' || s.expiryDate > 0 && s.expiryDate < now ? 'err' : s.availability !== 'IN_SERVICE' ? 'info' : !s.expiryDate ? 'info'
           : s.expiryDate < now ? 'err'
           : s.expiryDate <= cutoff ? 'warn'
           : 'ok';
@@ -1069,7 +1080,7 @@ function renderSafetyCard() {
             <div class="c360-activity-dot c360-dot-${cls}"></div>
             <div class="c360-activity-info">
               <div class="c360-activity-title">${escapeHtml(s.title || itUI('Safety item'))}</div>
-              <div class="c360-activity-meta">${escapeHtml(itUI(s.category))} · ${escapeHtml(s.boatName)} · ${label}</div>
+              <div class="c360-activity-meta">${escapeHtml(itUI(s.category))} · ${escapeHtml(s.boatName)} · ${escapeHtml(safetyText('Expiry status'))}: ${label} · ${escapeHtml(safetyStateLabel(s.availability))}</div>
             </div>
           </div>
         `;

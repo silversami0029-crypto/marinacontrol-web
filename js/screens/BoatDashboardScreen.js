@@ -1,3 +1,5 @@
+import {safetyAvailability} from '../util/SafetyAvailability.js';
+import {safetyLabel as safetyText} from './SafetyAvailabilityLabels.js';
 import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/screens/BoatDashboardScreen.js
@@ -354,22 +356,26 @@ async function computeStatuses(boatId, clientId) {
       where('clientId', '==', clientId),
       where('boatId', '==', Number(boatId))
     ));
+    const availability = await safetyAvailability('LIST', {boatId: Number(boatId)});
+    const states = new Map(availability.states.map(row => [row.safetyId, row.availability]));
     const now = Date.now();
     const cutoff = now + 30 * 24 * 60 * 60 * 1000;
-    let expired = 0, soon = 0;
+    let expired = 0, soon = 0, faulty = 0, unknown = false;
     snap.forEach(d => {
       const x = d.data();
       if (x.status === 'DELETED') return;
-      const e = Number(x.expiryDate || 0);
+      const e = Number(x.expiryDate || 0), availability = states.get(d.id);
+      if (availability === 'OUT_OF_SERVICE' && !(e > 0 && e < now)) faulty++;
+      if (!['IN_SERVICE', 'OUT_OF_SERVICE'].includes(availability)) unknown = true;
       if (e <= 0) return;
       if (e < now) expired++;
       else if (e <= cutoff) soon++;
     });
-    if (expired > 0) perTile.safety = 'critical';
-    else if (soon > 0) perTile.safety = 'attention';
-    criticalCount += expired;
-    attentionCount += soon;
-  } catch { incomplete = true; }
+    if (expired + faulty > 0) perTile.safety = 'critical';
+    else if (soon > 0 || unknown) perTile.safety = 'attention';
+    criticalCount += expired + faulty;
+    attentionCount += soon + (unknown ? 1 : 0);
+  } catch { incomplete = true; perTile.safety = 'attention'; attentionCount++; }
 
   try {
     const snap = await getDocs(query(
@@ -575,7 +581,7 @@ function showHealthIndicators(screen) {
   const dialog = document.createElement('dialog');
   dialog.setAttribute('aria-labelledby', 'boatHealthHelpTitle');
   dialog.style.cssText = 'width:min(560px,calc(100% - 32px));max-height:85dvh;overflow:hidden;margin:auto;padding:0;border:1px solid var(--color-divider);border-radius:16px;background:var(--color-surface);color:var(--color-text-primary);line-height:1.5';
-  const copy = text => escapeHtml(itUI(text));
+  const copy = text => escapeHtml(text === 'Safety items or documents have expired' ? safetyText('Safety equipment is out of service, or safety items or documents have expired') : itUI(text));
   const list = items => `<ul style="margin:6px 0 0;padding-inline-start:22px">${items.map(item => `<li>${copy(item)}</li>`).join('')}</ul>`;
   const rule = (label, color, items) => `<section style="border:1px solid var(--color-divider);border-inline-start:4px solid ${color};border-radius:8px;padding:10px 12px;margin-top:8px">
     <h3 style="margin:0;font-size:14px;color:${color}">${copy(label)}</h3>

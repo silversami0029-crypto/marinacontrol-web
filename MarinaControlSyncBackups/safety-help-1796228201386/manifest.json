@@ -1,0 +1,12 @@
+[
+  {
+    "path": "js/screens/SafetyHelp.js",
+    "before": "9e6e291d2e1413bd21e61918ed863afdafc6804aa5fa5c7e3a8cd9dc09f9a6af",
+    "after": "75895af12e1f5338021bc76ebba15a2ecd3322ad561c28a59374e6c08b282123"
+  },
+  {
+    "path": "js/screens/SafetyWorkflowHelpText.js",
+    "before": null,
+    "after": "1fe9fb14121265ccaf0f6bb6402071de35e3a6ae26c2d363d9f1b774efc7bcd3"
+  }
+]

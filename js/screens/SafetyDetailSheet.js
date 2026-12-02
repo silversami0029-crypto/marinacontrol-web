@@ -1,3 +1,5 @@
+import {showSafetyAvailability} from './SafetyAvailabilitySheet.js';
+import {safetyLabel as safetyText, safetyStateLabel} from './SafetyAvailabilityLabels.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/screens/SafetyDetailSheet.js
 
@@ -30,13 +32,15 @@ export function showSafetyDetail(item) {
       <div class="md-line"><span class="md-label">${tr("Category:")}</span> <span class="md-value">${escapeHtml(tr(item.category || '—'))}</span></div>
       ${item.location ? `<div class="md-line"><span class="md-label">${tr("Location:")}</span> <span class="md-value">${escapeHtml(item.location)}</span></div>` : ''}
       <div class="md-line"><span class="md-label">${tr("Importance:")}</span> <span class="md-value">${escapeHtml(tr(item.importance || '—'))}</span></div>
-      <div class="md-line"><span class="md-label">${tr("Status:")}</span> <span class="md-value" style="color:${statusColor};">${escapeHtml(status)}</span></div>
+      <div class="md-line"><span class="md-label">${escapeHtml(safetyText('Expiry status'))}:</span> <span class="md-value" style="color:${statusColor};">${escapeHtml(tr(status))}</span></div>
       ${item.expiryDate > 0 ? `<div class="md-line"><span class="md-label">${tr("Expiry:")}</span> <span class="md-value">${escapeHtml(formatDate(item.expiryDate))}</span></div>` : ''}
       ${item.nextInspectionDate > 0 ? `<div class="md-line"><span class="md-label">${tr("Next Inspection:")}</span> <span class="md-value">${escapeHtml(formatDate(item.nextInspectionDate))}</span></div>` : ''}
       ${item.purchaseDate > 0 ? `<div class="md-line"><span class="md-label">${tr("Purchased:")}</span> <span class="md-value">${escapeHtml(formatDate(item.purchaseDate))}</span></div>` : ''}
       ${(item.validityYears || item.validityMonths) ? `<div class="md-line"><span class="md-label">${tr("Validity:")}</span> <span class="md-value">${item.validityYears || 0}y ${item.validityMonths || 0}m</span></div>` : ''}
       ${item.notes ? `<div class="md-spacer"></div><div class="md-line"><span class="md-label">${tr("Notes:")}</span> <span class="md-value">${escapeHtml(item.notes)}</span></div>` : ''}
     </div>
+
+    <div class="md-body"><div class="md-line"><span class="md-label">${escapeHtml(safetyText('Availability'))}:</span><span class="md-value" style="color:${item.availability === 'OUT_OF_SERVICE' ? '#ffb5ad' : '#b9c4cf'};">${escapeHtml(safetyStateLabel(item.availability || 'UNAVAILABLE'))}</span></div><button type="button" class="dash-filter" id="sfFaultRepair">${escapeHtml(safetyText('Fault / repair'))}</button></div>
 
     <button type="button" class="md-close-btn" id="sfDetailClose">${tr("Close")}</button>
   `;
@@ -54,6 +58,7 @@ export function showSafetyDetail(item) {
   };
 
   backdrop.addEventListener('click', close);
+  sheet.querySelector('#sfFaultRepair').addEventListener('click', () => { close(); showSafetyAvailability(item); });
   sheet.querySelector('#sfDetailX').addEventListener('click', close);
   sheet.querySelector('#sfDetailClose').addEventListener('click', close);
 }
