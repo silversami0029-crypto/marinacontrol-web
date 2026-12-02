@@ -1,0 +1,55 @@
+/* Booking-only progress and confirmation actions. */
+.booking-is-busy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: wait;
+}
+.booking-progress-spinner {
+  display: inline-block;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: booking-progress-turn .75s linear infinite;
+}
+@keyframes booking-progress-turn {
+  to { transform: rotate(360deg); }
+}
+.sheet.booking-confirmation-sheet .booking-confirmation-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  margin: 16px 24px 20px;
+}
+.sheet.booking-confirmation-sheet .booking-confirmation-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sheet.booking-confirmation-sheet .booking-confirmation-actions .add-save[data-confirm],
+.sheet.booking-confirmation-sheet .booking-confirmation-actions .assign-cancel[data-cancel] {
+  width: auto;
+  height: auto;
+  min-height: 42px;
+  margin: 0;
+  align-self: stretch;
+  border-radius: 21px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .booking-progress-spinner { animation: none; }
+}

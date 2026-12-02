@@ -1,0 +1,10 @@
+body{background:#10151b;margin:0;padding:16px;color:#eef1f5;font:16px/1.5 system-ui,sans-serif} .guest-header{max-width:700px;margin:0 auto 18px;display:flex;justify-content:space-between;align-items:center;color:#aeb8c3} select,button{padding:10px;border:1px solid #536271;border-radius:8px;background:#1c252e;color:#eef1f5;font:inherit}.guest-status{max-width:700px;margin:auto}
+
+.arrival-pack{font:16px/1.5 system-ui,sans-serif;color:#eef1f5;background:#161b22;padding:24px;border-radius:16px;max-width:700px;margin:auto;overflow-wrap:anywhere}
+.arrival-pack h1{font-size:26px;margin:0 0 18px}.arrival-pack h2{font-size:18px;color:#20a5f5;margin:24px 0 8px}
+.arrival-pack dl{margin:0}.arrival-pack .arrival-row{display:flex;justify-content:space-between;gap:20px;border-bottom:1px solid #303a44;padding:10px 0}
+.arrival-pack dt{color:#aeb8c3}.arrival-pack dd{margin:0;text-align:end;font-weight:600}.arrival-pack p{white-space:pre-wrap;margin:8px 0}
+.arrival-pack a{color:#20a5f5}.arrival-controls{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.arrival-editor label{display:block;margin:14px 0}.arrival-editor input,.arrival-editor textarea{box-sizing:border-box;display:block;width:100%;margin-top:6px;padding:12px;background:#1c252e;color:#eef1f5;border:1px solid #536271;border-radius:8px;font:inherit}.arrival-editor textarea{min-height:100px;resize:vertical}
+@media(max-width:480px){.arrival-pack{padding:16px}.arrival-pack h1{font-size:23px}}
+@media print{body{background:white!important}.arrival-pack{color:#111;background:white;border:0}.arrival-pack dt{color:#444}.arrival-pack a,.arrival-pack h2{color:#075d8e}}

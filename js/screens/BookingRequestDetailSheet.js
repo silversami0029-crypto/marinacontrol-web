@@ -1,3 +1,4 @@
+import { showArrivalInformation, canManageArrival, arrivalInformationTitle } from './ArrivalInformation.js';
 import { italianUI as itUI } from '../i18n.js';
 import { renderBookingTimeline } from './BookingRequestTimeline.js';
 import { getLanguage } from '../i18n.js';
@@ -64,6 +65,10 @@ export function showBookingRequestDetail(request, berth) {
       <button type="button" class="add-save" id="bkrDetailApprove">${tr("Approve")}</button>
     ` : ''}
 
+    ${request.approvedBookingUuid && canManageArrival({ status: 'CONFIRMED' }) ? `
+      <button type="button" class="view-berth-generate" id="bkrArrivalInformation">${escapeHtml(arrivalInformationTitle())}</button>
+    ` : ''}
+
     <div class="ao-actions" style="margin-top:8px;">
       <button type="button" class="csv-btn csv-btn--cancel" id="bkrDetailClose">${tr("Close")}</button>
       ${isActionable ? `
@@ -88,11 +93,21 @@ export function showBookingRequestDetail(request, berth) {
   sheet.querySelector('[data-sheet-close]').addEventListener('click', close);
   sheet.querySelector('#bkrDetailClose').addEventListener('click', close);
 
+  sheet.querySelector('#bkrArrivalInformation')?.addEventListener('click', () => {
+    showArrivalInformation({
+      booking: {
+        _docId: request.approvedBookingDocId || request.approvedBookingUuid,
+        clientId: Number(request.clientId),
+        status: 'CONFIRMED'
+      }
+    });
+  });
+
   const approveBtn = sheet.querySelector('#bkrDetailApprove');
   if (approveBtn) {
-    approveBtn.addEventListener('click', () => {
-      close();
-      approveBookingRequest(request);
+    approveBtn.addEventListener('click', async () => {
+      const opened = await approveBookingRequest(request, approveBtn);
+      if (opened) close();
     });
   }
 

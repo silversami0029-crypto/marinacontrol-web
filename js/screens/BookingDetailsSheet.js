@@ -1,3 +1,6 @@
+import {showBookingServices, canManageBookingServices, bookingServicesTitle} from './BookingServices.js';
+import { berthContext, requireBerthContext, resolveBerth, validateBerthRecord } from '../util/BerthIntegrity.js';
+import { showArrivalInformation, canManageArrival, arrivalInformationTitle } from './ArrivalInformation.js';
 import { italianUI as itUI } from '../i18n.js';
 import { showBerthingCharges } from './BerthingBillingSheet.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
@@ -90,6 +93,13 @@ export function showBookingDetailsSheet({
       <button type="button" class="add-save" id="bookingCheckOut" style="margin-top:12px;">${tr('Check Out')}</button>
     ` : ''}
 
+    ${canManageBookingServices(booking) ? `
+      <div class="booking-service-entry-actions">
+        ${canManageArrival(booking) ? `<button type="button" class="view-berth-generate" id="bookingArrivalInformation">${escapeHtml(arrivalInformationTitle())}</button>` : ''}
+        <button type="button" class="view-berth-generate" id="bookingServiceRequests">${escapeHtml(bookingServicesTitle())}</button>
+      </div>
+    ` : ''}
+
     <button type="button" class="view-berth-generate" id="bookingBerthingCharges">${tr('Berthing Charges / Invoice')}</button>
 
     <div class="ao-actions" style="margin-top:8px;">
@@ -116,6 +126,14 @@ export function showBookingDetailsSheet({
   sheet.querySelector('#bookingBerthingCharges').addEventListener('click', () => {
     close();
     showBerthingCharges(berth);
+  });
+
+  sheet.querySelector('#bookingArrivalInformation')?.addEventListener('click', () => {
+    showArrivalInformation({ booking, berth });
+  });
+
+  sheet.querySelector('#bookingServiceRequests')?.addEventListener('click', () => {
+    showBookingServices({ booking });
   });
 
   const checkInButton = sheet.querySelector('#bookingCheckIn');
@@ -163,7 +181,8 @@ export function showBookingDetailsSheet({
 }
 
 async function checkOutBooking(booking, berth) {
-  const clientId = Number(store.activeClientId);
+  const context = berthContext();
+  const clientId = context.clientId;
   const bookingRef = doc(db, 'berth_bookings', String(booking._docId));
   const berthRef = await resolveBerthReference(clientId, berth);
   const now = Date.now();
@@ -180,6 +199,7 @@ async function checkOutBooking(booking, berth) {
 
     const currentBooking = bookingSnapshot.data();
     const currentBerth = berthSnapshot.data();
+    validateBerthRecord(currentBerth, clientId, berth.id);
 
     if (Number(currentBooking.clientId) !== clientId || Number(currentBerth.clientId) !== clientId) {
       throw new Error('Marina changed. Please reopen the booking.');
@@ -192,6 +212,7 @@ async function checkOutBooking(booking, berth) {
       throw new Error('The vessel assigned to this berth does not match this booking');
     }
 
+    requireBerthContext(context);
     transaction.update(bookingRef, {
       status: 'CHECKED_OUT',
       checkedOutAt: now,
@@ -226,7 +247,8 @@ async function checkOutBooking(booking, berth) {
 }
 
 async function checkInBooking(booking, berth) {
-  const clientId = Number(store.activeClientId);
+  const context = berthContext();
+  const clientId = context.clientId;
   const bookingRef = doc(
     db,
     'berth_bookings',
@@ -251,6 +273,7 @@ async function checkInBooking(booking, berth) {
 
     const currentBooking = bookingSnapshot.data();
     const currentBerth = berthSnapshot.data();
+    validateBerthRecord(currentBerth, clientId, berth.id);
 
     if (Number(currentBooking.clientId) !== clientId ||
         Number(currentBerth.clientId) !== clientId) {
@@ -267,6 +290,7 @@ async function checkInBooking(booking, berth) {
       throw new Error('This berth is already assigned to another vessel');
     }
 
+    requireBerthContext(context);
     transaction.update(bookingRef, {
       status: 'CHECKED_IN',
       checkedInAt: now,
@@ -301,21 +325,10 @@ async function checkInBooking(booking, berth) {
 }
 
 async function resolveBerthReference(clientId, berth) {
-  if (berth._docId) {
-    return doc(db, 'berths', String(berth._docId));
-  }
-
-  const snapshot = await getDocs(query(
-    collection(db, 'berths'),
-    where('clientId', '==', clientId),
-    where('id', '==', Number(berth.id))
-  ));
-
-  if (snapshot.empty) {
-    throw new Error('Berth no longer exists');
-  }
-
-  return snapshot.docs[0].ref;
+  const context = berthContext(clientId);
+  const resolved = await resolveBerth(context, berth._docId || berth.id);
+  validateBerthRecord(resolved.data, clientId, berth.id);
+  return resolved.ref;
 }
 
 function compareBookings(left, right) {

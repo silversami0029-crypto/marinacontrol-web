@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>MarinaControl — Review booking reference repairs</title>
+<style>body{background:#161b22;color:#eef1f5;font:16px/1.5 system-ui,sans-serif;padding:24px;margin:0}main{max-width:1100px;margin:auto}button,input{font:inherit}button{padding:10px 16px;border:1px solid #2196f3;border-radius:22px;color:#2196f3;background:#1c252e;cursor:pointer}button:disabled{opacity:.5;cursor:default}table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:start;padding:12px;border-bottom:1px solid #394552;overflow-wrap:anywhere}p{color:#b8c2ce}.controls{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0}.scroll{overflow:auto}#status{white-space:pre-wrap}a{color:#2196f3}</style></head>
+<body><main><h1>Review booking reference repairs</h1><p>Load the review JSON file saved on your computer. Preview reads current records. Only selected READY rows can be applied after you download a backup and confirm their assignments. Berth occupancy, booking dates, prices and status are not changed.</p>
+<input id="file" type="file" accept=".json,application/json"><div class="controls"><button id="preview" disabled>Preview current records</button><button id="backup" disabled>Download backup</button><button id="apply" disabled>Apply selected reference repairs</button><button id="results" disabled>Download preview/results</button><a href="../">Back to webapp</a></div>
+<label><input type="checkbox" id="agree" disabled> I have reviewed the selected assignments and confirm there was no later legitimate berth move.</label><p id="status" role="status">Sign in to the webapp first, then return here.</p>
+<div class="scroll"><table><thead><tr><th>Select</th><th>Booking</th><th>Reference change</th><th>Current result</th></tr></thead><tbody id="rows"></tbody></table></div></main>
+<script type="module">
+import { auth } from './firebase.js';
+import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import { repairContext, previewReferenceRepair, applyReferenceRepair } from './util/BookingReferenceRepairs.js';
+const $ = id => document.getElementById(id);
+let plan, results = [], generation = 0, busy = false, backupSignature = '';
+function signature() { return JSON.stringify(results.filter(row => row.selected && row.state === 'READY').map(row => [row.candidate.bookingId,row.checkedAt])); }
+function buttons() {
+  const selected = results.some(row => row.selected && row.state === 'READY');
+  $('preview').disabled = !plan || !auth.currentUser || busy;
+  $('backup').disabled = busy || !selected;
+  $('agree').disabled = busy || !selected;
+  $('results').disabled = busy || !results.length;
+  $('apply').disabled = busy || !selected || !$('agree').checked || backupSignature !== signature();
+}
+function clearResults() { results = []; backupSignature = ''; $('agree').checked = false; $('rows').replaceChildren(); buttons(); }
+function render() {
+  $('rows').replaceChildren();
+  results.forEach(row => {
+    const tr = document.createElement('tr'), select = document.createElement('td'), checkbox = document.createElement('input');
+    checkbox.type = 'checkbox'; checkbox.checked = !!row.selected; checkbox.disabled = busy || row.state !== 'READY';
+    checkbox.setAttribute('aria-label',`Select ${row.candidate.vesselName}`);
+    checkbox.onchange = () => { row.selected = checkbox.checked; backupSignature = ''; $('agree').checked = false; buttons(); };
+    select.append(checkbox); tr.append(select);
+    for (const value of [`${row.candidate.vesselName}\n${row.candidate.bookingId}\n${row.candidate.status}`,
+      `${row.candidate.oldBerthId} → ${row.candidate.candidateBerthId}\n${row.candidate.candidateDock} · ${row.candidate.candidateBerthNumber}`,
+      `${row.state}${row.error ? ': '+row.error : ''}`]) {
+      const cell = document.createElement('td'); cell.textContent = value; cell.style.whiteSpace = 'pre-wrap'; tr.append(cell);
+    }
+    $('rows').append(tr);
+  });
+  buttons();
+}
+function download(value, name) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));
+  const link = document.createElement('a'); link.href = url; link.download = name; link.click();
+  setTimeout(() => URL.revokeObjectURL(url),10000);
+}
+onAuthStateChanged(auth, () => { generation++; busy = false; plan = null; $('file').value = ''; $('file').disabled = false; clearResults(); $('status').textContent = auth.currentUser ? 'Load your review JSON, then preview. No records have changed.' : 'Sign in to the webapp first, then return here.'; });
+$('file').onchange = async () => {
+  generation++; plan = null; clearResults();
+  try {
+    const file = $('file').files[0];
+    if (!file || file.size > 2000000) throw new Error('Choose the audit review JSON (maximum 2 MB).');
+    const data = JSON.parse(await file.text());
+    if (data.mode !== 'REVIEW_ONLY_NO_WRITES' || !Number.isSafeInteger(data.clientId) || data.clientId <= 0 || !Array.isArray(data.candidateRepairs) || data.candidateRepairs.length > 100) throw new Error('This is not the booking audit review file.');
+    plan = data; $('status').textContent = `${data.candidateRepairs.length} candidates loaded for marina ${data.clientId}. Nothing changed.`;
+  } catch (error) { $('status').textContent = error.message; }
+  buttons();
+};
+$('preview').onclick = async () => {
+  if (busy) return;
+  let context;
+  try { context = repairContext(plan?.clientId); }
+  catch (error) { $('status').textContent = error.message; return; }
+  const run = ++generation;
+  clearResults(); busy = true; buttons(); $('file').disabled = true;
+  try {
+    for (const candidate of plan.candidateRepairs) {
+      if (run !== generation) return;
+      $('status').textContent = `Checking ${candidate.vesselName}…`;
+      try { results.push({ ...(await previewReferenceRepair(context,candidate)), selected: false }); }
+      catch (error) { results.push({ candidate, state:'BLOCKED', error:error.message, selected:false }); }
+      if (run !== generation) return;
+      render();
+    }
+    $('status').textContent = 'Preview complete. Select only assignments you can confirm. Blocked rows are left unchanged.';
+  } catch (error) { $('status').textContent = error.message; }
+  finally { if (run === generation) { busy = false; $('file').disabled = false; render(); } }
+};
+$('backup').onclick = () => {
+  if (busy) return;
+  const selected = results.filter(row => row.selected && row.state === 'READY');
+  if (!selected.length) return;
+  download({ mode:'PRE_REPAIR_BACKUP',clientId:plan.clientId,createdAt:new Date().toISOString(),records:selected },`marinacontrol-reference-backup-${Date.now()}.json`);
+  backupSignature = signature(); buttons();
+};
+$('agree').onchange = buttons;
+$('results').onclick = () => {
+  if (busy || !results.length || !plan || !auth.currentUser) return;
+  download({ clientId:plan.clientId,createdAt:new Date().toISOString(),results:results.map(({candidate,state,error})=>({candidate,state,error})) },`marinacontrol-reference-repair-results-${Date.now()}.json`);
+};
+$('apply').onclick = async () => {
+  if (busy || $('apply').disabled) return;
+  let context;
+  try { context = repairContext(plan?.clientId); }
+  catch (error) { $('status').textContent = error.message; return; }
+  const run = ++generation;
+  const selected = results.filter(row => row.selected && row.state === 'READY');
+  busy = true; $('file').disabled = true; render();
+  let repaired = 0;
+  try {
+    for (const row of selected) {
+      if (run !== generation) return;
+      try {
+        const result = await applyReferenceRepair(context,row.candidate,row.backup.booking);
+        row.state = result.state;
+        if (result.state === 'REPAIRED') repaired++;
+      } catch (error) { row.state = 'BLOCKED'; row.error = error.message; }
+      row.selected = false;
+      if (run !== generation) return;
+      render();
+    }
+    $('status').textContent = `${repaired} reference repairs applied. Click Download preview/results, then rerun the read-only booking audit. No occupancy, dates, prices or statuses were changed.`;
+  } finally { if (run === generation) { busy = false; backupSignature = ''; $('file').disabled = false; $('agree').checked = false; render(); } }
+};
+</script></body></html>

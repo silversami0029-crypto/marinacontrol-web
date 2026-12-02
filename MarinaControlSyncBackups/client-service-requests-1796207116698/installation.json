@@ -1,0 +1,47 @@
+{
+  "area": "webapp",
+  "files": [
+    {
+      "path": "js/GuestArrival.js",
+      "existed": true,
+      "before": "5bffc25bff9f6c870721891380e681cdf9a9f4654d75125c87039580720d25b7",
+      "after": "6e1e2eab360802852bd3eb3909fbc6d3fff594978649a2043ed028ce341e23b4"
+    },
+    {
+      "path": "js/screens/BookingServices.js",
+      "existed": true,
+      "before": "9c4f9c0c260eb72cb275ab4f5f7322d3c0e2720a8dce160065c51473fd8693d3",
+      "after": "3e00fadfb68bca3d943225e6b4c757bf4bb27f1134ed08acfca4ead877a33e56"
+    },
+    {
+      "path": "js/screens/BookingServiceLabels.js",
+      "existed": true,
+      "before": "3d3c509e275dea96718336af450ee3e9dfce1e88c2ea7c8b64a0c0004d7d103e",
+      "after": "82bb7af6e88da23e7dca23a6ff03a7c00707c1fc45a2646d86c90cbbfc1cca1a"
+    },
+    {
+      "path": "js/screens/NotificationsScreen.js",
+      "existed": true,
+      "before": "d424703f15e70849aa11b5e5fc7b8e564103be6e00b5a96e4d874fe072b665a0",
+      "after": "48adac412850136783940e0e9a11e65678cbcc2b3595880b20bda2cd24e61c5d"
+    },
+    {
+      "path": "js/ClientServiceLabels.js",
+      "existed": false,
+      "before": null,
+      "after": "20c707588ef789d237a3cdadca73356ffc9290664aa6250955edf7ebeab89a09"
+    },
+    {
+      "path": "js/GuestBookingServices.js",
+      "existed": false,
+      "before": null,
+      "after": "088ba5b31058a6cd329a80aed0c7149792a5341663dfe6254b489e6e4c132162"
+    },
+    {
+      "path": "css/guest-services.css",
+      "existed": false,
+      "before": null,
+      "after": "1e89f82cfdd73ae02e1ad75b05075cb5d66e8e5405b6596eb787d53c2447f37b"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import {serviceLabel as serviceText} from './BookingServiceLabels.js';
 import { isStaffWorkUser, isInspectorUser } from '../roles.js';
 import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
@@ -69,7 +70,7 @@ function render() {
         <span class="nt-type">${escapeHtml(itUI(formatType(n.type)))}</span>
         <span class="nt-time">${relativeTime(Number(n.createdAt || 0))}</span>
       </div>
-      <div class="nt-card-title">${escapeHtml(tr(n.title || ''))}</div>
+      <div class="nt-card-title">${escapeHtml(n.type === 'BOOKING_SERVICE_REQUEST' ? serviceText(n.title || '') : tr(n.title || ''))}</div>
       <div class="nt-message">${notificationMessage(n)}</div>
     </button>`).join('');
 
@@ -82,6 +83,14 @@ async function openNotification(item) {
   if (!item) return;
   if (!item.read) await updateDoc(doc(db, 'notifications', item._docId), { read: true });
   const type = String(item.type || '');
+  if (type === 'BOOKING_SERVICE_REQUEST') {
+    const clientId = Number(store.activeClientId), uid = store.authUser?.uid;
+    if (Number(item.clientId) !== clientId) return;
+    const {showBookingServices} = await import('./BookingServices.js');
+    if (Number(store.activeClientId) !== clientId || store.authUser?.uid !== uid || store.marinaSwitching) return;
+    showBookingServices({booking: {_docId: item.bookingDocId, clientId, status: 'CONFIRMED'}});
+    return;
+  }
   if(type === 'DOCK_WALK_REVIEW') { location.hash = '#/dock-walk-review?inspectionId=' + encodeURIComponent(item.inspectionId || ''); return; }
   if(type === 'INSPECTION_WORK') { location.hash = (isInspectorUser() ? '#/my-inspections' : '#/inspection-review') + '?workId=' + encodeURIComponent(item.workItemId || ''); return; }
   if(type === 'STAFF_WORK') { location.hash = (isStaffWorkUser() ? '#/my-work' : '#/staff-work') + '?workId=' + encodeURIComponent(item.workItemId || ''); return; }
@@ -106,6 +115,7 @@ async function clearRead() {
 }
 
 function formatType(type) {
+  if (type === 'BOOKING_SERVICE_REQUEST') return serviceText('Client service request');
   if(type==='DOCK_WALK_REVIEW') return tr('Dock Walk review');
   if(type==='INSPECTION_WORK') return tr('Inspection update');
   if(type==='STAFF_WORK') return tr('Work update');

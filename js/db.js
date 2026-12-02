@@ -1,3 +1,5 @@
+import { berthContext, requireBerthContext, nextUnusedBerthId, updateScopedBerth,
+  deleteScopedBerth, deleteAllScopedBerths, berthError } from './util/BerthIntegrity.js';
 import {boatLifecycleCall} from './util/BoatLifecycle.js';
 import { boatImportDetails } from './util/BoatCsv.js';
 import { italianUI as itUI } from './i18n.js';
@@ -61,13 +63,22 @@ export async function setActiveBoat(clientId, selectedBoatId) {
 
   const q = query(collection(db, 'boats'), where('clientId', '==', cid));
   const snap = await getDocsFromServer(q);
+  const refs = new Map(snap.docs.map(boat => [boat.ref.path, boat.ref]));
+  // A newly saved boat must be checked by its exact document key when absent from the list.
+  if (!snap.docs.some(boat => Number(boat.data().id ?? boat.id) === selectedId)) {
+    const savedRef = doc(db, 'boats', `${cid}_${selectedId}`);
+    refs.set(savedRef.path, savedRef);
+  }
   await runTransaction(db, async transaction => {
-    const boats = (await Promise.all(snap.docs.map(boat => transaction.get(boat.ref))))
+    const boats = (await Promise.all([...refs.values()].map(ref => transaction.get(ref))))
       .filter(boat => boat.exists() && Number(boat.data().clientId) === cid);
-    if (!boats.some(boat => Number(boat.data().id ?? boat.id) === selectedId && boat.data().archived!==true && !['ARCHIVED','DELETING','DELETED'].includes(boat.data().lifecycle))) {
-      throw new Error('Selected boat not found');
+    const selected = boats.filter(boat => Number(boat.data().id ?? boat.id) === selectedId);
+    if (selected.length !== 1) {
+      throw new Error(selected.length ? 'Multiple boats share this ID. Active boat was not changed.' : 'Selected boat not found');
     }
-
+    if (selected[0].data().archived === true || ['ARCHIVED','DELETING','DELETED'].includes(selected[0].data().lifecycle)) {
+      throw new Error('Archived or deleted boats cannot be set active');
+    }
     const now = Date.now();
     for (const boat of boats) {
       const data = boat.data();
@@ -310,17 +321,14 @@ export function listenForBerths(clientId, callback) {
    ============================================================ */
 
 export async function nextBerthId(clientId) {
-  const q = query(collection(db, 'berths'), where('clientId', '==', clientId));
-  const snap = await getDocs(q);
-  let max = 0;
-  snap.forEach((d) => {
-    const n = Number(d.data().id ?? 0);
-    if (n > max) max = n;
-  });
-  return max + 1;
+  const context = berthContext(clientId);
+  const snapshot = await getDocsFromServer(query(collection(db, 'berths'), where('clientId', '==', context.clientId)));
+  return nextUnusedBerthId(context, snapshot);
 }
 
 export async function createBerth(clientId, userId, fields) {
+  const context = berthContext(clientId);
+  clientId = context.clientId;
   const firstId = await nextBerthId(clientId);
 
   const data = {
@@ -348,25 +356,15 @@ export async function createBerth(clientId, userId, fields) {
     syncedAt:        Date.now()
   };
 
-  return createNumberedRecord('berths', clientId, firstId, data);
+  return createNumberedRecord('berths', clientId, firstId, data, () => { requireBerthContext(context); return true; });
 }
 
 export async function deleteAllBerths(clientId) {
-  const q = query(collection(db, 'berths'), where('clientId', '==', clientId));
-  const snap = await getDocs(q);
-  if (snap.empty) return 0;
-
-  // Firestore batches cap at 500 — chunk if needed
-  const refs = snap.docs.map(d => d.ref);
-  for (let i = 0; i < refs.length; i += 500) {
-    const batch = writeBatch(db);
-    refs.slice(i, i + 500).forEach(ref => batch.delete(ref));
-    await batch.commit();
-  }
-  return refs.length;
+  return deleteAllScopedBerths(berthContext(clientId));
 }
 
 export async function importBerthsFromRows(clientId, userId, rows, onProgress) {
+  const context = berthContext(clientId);
   clientId = Number(clientId);
   if (!Number.isSafeInteger(clientId) || clientId <= 0) throw new Error('Select a valid marina before importing berths.');
   let success = 0;
@@ -375,7 +373,7 @@ export async function importBerthsFromRows(clientId, userId, rows, onProgress) {
 
   // Load existing dock+berth combos for duplicate detection
   const q = query(collection(db, 'berths'), where('clientId', '==', clientId));
-  const snap = await getDocs(q);
+  const snap = await getDocsFromServer(q);
 
   const existing = new Set();
   let maxId = 0;
@@ -387,7 +385,7 @@ export async function importBerthsFromRows(clientId, userId, rows, onProgress) {
     if (n > maxId) maxId = n;
   });
 
-  let nextId = maxId + 1;
+  let nextId = Math.max(maxId + 1, await nextUnusedBerthId(context, snap));
   const now = Date.now();
 
   for (let i = 0; i < rows.length; i++) {
@@ -441,7 +439,7 @@ export async function importBerthsFromRows(clientId, userId, rows, onProgress) {
         lastModified:     now,
         lastModifiedBy:   String(userId ?? ''),
         syncedAt:         now
-      });
+      }, () => { requireBerthContext(context); return true; });
 
       existing.add(key);
       nextId = id + 1;
@@ -515,12 +513,12 @@ export async function updateBerthStatus(clientId, berthId, newStatus, userId) {
     data.assignedBoatName = null;
   }
 
-  await updateDoc(doc(db, 'berths', String(berthId)), data);
+  await updateScopedBerth(berthContext(clientId), berthId, data);
   console.log('[db] Berth', berthId, 'status →', newStatus);
 }
 
 export async function updateBerth(berthId, userId, fields) {
-  await updateDoc(doc(db, 'berths', String(berthId)), {
+  await updateScopedBerth(berthContext(), berthId, {
     dockName:     fields.dockName,
     berthNumber:  fields.berthNumber,
     length:       Number(fields.length) || 0,
@@ -541,7 +539,7 @@ export async function updateBerth(berthId, userId, fields) {
 }
 
 export async function deleteBerth(berthId) {
-  await deleteDoc(doc(db, 'berths', String(berthId)));
+  await deleteScopedBerth(berthContext(), berthId);
   console.log('[db] Deleted berth', berthId);
 }
 
@@ -550,7 +548,9 @@ export async function deleteBerth(berthId) {
    Mirrors BoatFragment.saveAssignmentWithDates()
    ============================================================ */
 export async function assignBoatToBerth(berthId, boat, userId) {
-  await updateDoc(doc(db, 'berths', String(berthId)), {
+  const context = berthContext();
+  if (Number(boat.clientId) !== context.clientId) throw berthError(7);
+  await updateScopedBerth(context, berthId, {
     boatId:           Number(boat.id),
     assignedBoatName: boat.name || '',
     status:           'OCCUPIED',
@@ -564,7 +564,7 @@ export async function assignBoatToBerth(berthId, boat, userId) {
 }
 
 export async function releaseBoatFromBerth(berthId, userId) {
-  await updateDoc(doc(db, 'berths', String(berthId)), {
+  await updateScopedBerth(berthContext(), berthId, {
     boatId:           null,
     assignedBoatName: null,
     status:           'AVAILABLE',

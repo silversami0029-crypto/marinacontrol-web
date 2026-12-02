@@ -1,0 +1,30 @@
+[
+  {
+    "path": "js/i18n-recent.js",
+    "created": true
+  },
+  {
+    "path": "js/i18n.js",
+    "created": false
+  },
+  {
+    "path": "js/screens/StaffWorkScreen.js",
+    "created": false
+  },
+  {
+    "path": "js/screens/InspectionWorkScreen.js",
+    "created": false
+  },
+  {
+    "path": "js/screens/InspectionReportView.js",
+    "created": false
+  },
+  {
+    "path": "js/screens/PermissionsScreen.js",
+    "created": false
+  },
+  {
+    "path": "js/util/CrewRoles.js",
+    "created": false
+  }
+]

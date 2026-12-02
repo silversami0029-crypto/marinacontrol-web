@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <title>MarinaControl — Booking reference audit</title>
+  <style>
+    body{margin:0;background:#161b22;color:#eef1f5;font:16px/1.5 system-ui,sans-serif;padding:24px}main{max-width:1100px;margin:auto}h1{font-size:25px}p{color:#b8c2ce}button,input{font:inherit;padding:10px 14px;border-radius:10px;border:1px solid #20a5f5;background:#1c252e;color:#eef1f5}button{color:#20a5f5;cursor:pointer}button:disabled{opacity:.5;cursor:default}.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}input{width:80px}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid #394552;padding:12px;text-align:start;vertical-align:top;overflow-wrap:anywhere}th{color:#20a5f5}.table-wrap{overflow:auto}#status{white-space:pre-wrap}a{color:#20a5f5}code{word-break:break-all}
+  </style>
+</head>
+<body>
+<main>
+  <h1 id="heading">Booking reference audit</h1>
+  <p id="intro">Read-only. No records are changed.</p>
+  <div class="controls">
+    <label><span id="marinaLabel">Marina ID</span> <input id="marina" type="number" min="1" step="1" value="5"></label>
+    <button id="run" disabled>Run audit</button>
+    <button id="download" disabled>Download report (JSON)</button>
+    <a id="back" href="../">Back to webapp</a>
+  </div>
+  <p id="status" role="status">Checking sign-in…</p>
+  <p id="summary"></p>
+  <div class="table-wrap"><table><thead><tr><th id="colVessel">Vessel / booking</th><th id="colIssue">Finding</th><th id="colBerth">Reference / candidates</th></tr></thead><tbody id="rows"></tbody></table></div>
+</main>
+<script type="module">
+import { db, auth } from './firebase.js';
+import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import { collection, query, where, limit, startAfter, getDocsFromServer, doc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { getLanguage } from './i18n.js';
+import { auditBookingReferences } from './util/BookingReferenceAudit.js';
+
+const words = {
+  en: ['Booking reference audit','Read-only. No records are changed.','Marina ID','Run audit','Download report (JSON)','Back to webapp','Sign in to the webapp first, then return to this page.','Reading server records…','Audit failed. No complete report was produced.','No reference issues found in this snapshot.','Vessel / booking','Finding','Reference / candidates','Ready. Run the audit for the selected marina.','Invalid marina ID.','Your sign-in changed. Run the audit again.'],
+  it: ['Verifica dei riferimenti delle prenotazioni','Sola lettura. Nessun record viene modificato.','ID marina','Avvia verifica','Scarica rapporto (JSON)','Torna alla webapp','Accedi prima alla webapp, poi torna a questa pagina.','Lettura dei record dal server…','Verifica non riuscita. Nessun rapporto completo prodotto.','Nessun problema di riferimento rilevato in questa istantanea.','Imbarcazione / prenotazione','Risultato','Riferimento / candidati','Pronto. Avvia la verifica per la marina selezionata.','ID marina non valido.','La sessione è cambiata. Ripeti la verifica.'],
+  tr: ['Rezervasyon referans denetimi','Salt okunur. Hiçbir kayıt değiştirilmez.','Marina kimliği','Denetimi başlat','Raporu indir (JSON)','Web uygulamasına dön','Önce web uygulamasında oturum açın, sonra bu sayfaya dönün.','Sunucu kayıtları okunuyor…','Denetim başarısız. Tam rapor oluşturulmadı.','Bu anlık görüntüde referans sorunu bulunamadı.','Tekne / rezervasyon','Bulgu','Referans / adaylar','Hazır. Seçilen marina için denetimi başlatın.','Geçersiz marina kimliği.','Oturumunuz değişti. Denetimi yeniden başlatın.'],
+  ar: ['تدقيق مراجع الحجوزات','للقراءة فقط. لا يتم تغيير أي سجلات.','معرف المارينا','بدء التدقيق','تنزيل التقرير (JSON)','العودة إلى التطبيق','سجل الدخول إلى التطبيق أولاً ثم عد إلى هذه الصفحة.','جارٍ قراءة سجلات الخادم…','فشل التدقيق. لم يتم إنشاء تقرير كامل.','لم يتم العثور على مشاكل مراجع في هذه اللقطة.','القارب / الحجز','النتيجة','المرجع / الخيارات','جاهز. ابدأ التدقيق للمارينا المحددة.','معرف المارينا غير صالح.','تغير تسجيل الدخول. أعد تشغيل التدقيق.']
+};
+const language = getLanguage();
+const text = words[language] || words.en;
+document.documentElement.lang = language;
+document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+const ids = ['heading','intro','marinaLabel','run','download','back'];
+ids.forEach((id,index) => { document.getElementById(id).textContent = text[index]; });
+['colVessel','colIssue','colBerth'].forEach((id,index) => { document.getElementById(id).textContent = text[10 + index]; });
+const button = document.getElementById('run'), download = document.getElementById('download');
+const input = document.getElementById('marina'), status = document.getElementById('status');
+const summary = document.getElementById('summary'), body = document.getElementById('rows');
+let report = null, generation = 0, busy = false;
+function reset() { report = null; download.disabled = true; summary.textContent = ''; body.replaceChildren(); }
+function current(uid, run) { return auth.currentUser?.uid === uid && generation === run; }
+onAuthStateChanged(auth, user => {
+  generation++;
+  busy = false;
+  reset();
+  button.disabled = !user;
+  input.disabled = false;
+  status.textContent = user ? text[13] : text[6];
+});
+input.addEventListener('input', () => { reset(); status.textContent = text[13]; });
+async function rows(collectionName, clientId, uid, run) {
+  const result = [];
+  let last;
+  do {
+    if (!current(uid, run)) throw new Error(text[15]);
+    const constraints = [where('clientId','==',clientId), limit(500)];
+    if (last) constraints.push(startAfter(last));
+    const snapshot = await getDocsFromServer(query(collection(db,collectionName), ...constraints));
+    if (!current(uid, run)) throw new Error(text[15]);
+    for (const item of snapshot.docs) result.push({ ...item.data(), _docId: item.id });
+    last = snapshot.size === 500 ? snapshot.docs.at(-1) : null;
+  } while (last);
+  return result;
+}
+button.addEventListener('click', async () => {
+  if (busy || !auth.currentUser) return;
+  const clientId = Number(input.value), uid = auth.currentUser.uid, run = ++generation;
+  reset();
+  if (!Number.isSafeInteger(clientId) || clientId <= 0) { status.textContent = text[14]; return; }
+  busy = true;
+  button.disabled = true;
+  input.disabled = true;
+  button.setAttribute('aria-busy','true');
+  status.textContent = text[7];
+  try {
+    const marina = await getDocFromServer(doc(db,'clients',String(clientId)));
+    if (!marina.exists()) throw new Error('Marina record not found.');
+    const [bookings,berths,requests] = await Promise.all([
+      rows('berth_bookings',clientId,uid,run), rows('berths',clientId,uid,run), rows('berth_booking_requests',clientId,uid,run)
+    ]);
+    if (!current(uid,run)) return;
+    report = auditBookingReferences({clientId,bookings,berths,requests});
+    report.marinaName = String(marina.data().name || '');
+    summary.textContent = `${report.marinaName} · ${JSON.stringify(report.counts)} · ${report.generatedAt}`;
+    status.textContent = report.issues.length ? 'Review the findings below. Candidate berths are suggestions for investigation, not approved corrections.' : text[9];
+    for (const issue of report.issues) {
+      const row = document.createElement('tr');
+      for (const value of [
+        [issue.vesselName,issue.bookingId || issue.berthDocumentId,issue.requestId].filter(Boolean).join('\n'),
+        `${issue.severity} · ${issue.code}\n${issue.detail}`,
+        `Stored berth ID: ${issue.storedBerthId ?? ''}\n${(issue.candidates || []).map(candidate => `${candidate.dockName} · ${candidate.berthNumber} — id ${candidate.id}`).join('\n')}`
+      ]) { const cell = document.createElement('td'); cell.textContent = value; cell.style.whiteSpace = 'pre-wrap'; row.append(cell); }
+      body.append(row);
+    }
+    download.disabled = false;
+  } catch (error) {
+    if (!current(uid,run)) return;
+    reset();
+    status.textContent = `${text[8]}\n${error.code || ''} ${error.message || ''}`;
+  } finally {
+    if (current(uid,run)) { busy = false; button.disabled = false; input.disabled = false; button.removeAttribute('aria-busy'); }
+  }
+});
+download.addEventListener('click', () => {
+  if (!report || !auth.currentUser) return;
+  const url = URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+  const link = document.createElement('a'); link.href = url;
+  link.download = `marinacontrol-booking-audit-${report.clientId}-${Date.now()}.json`;
+  link.click(); setTimeout(() => URL.revokeObjectURL(url),10000);
+});
+</script>
+</body>
+</html>

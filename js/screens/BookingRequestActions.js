@@ -1,3 +1,5 @@
+import { berthContext, requireBerthContext } from '../util/BerthIntegrity.js';
+import { ensureBookingProgressStyles, startBookingProgress } from '../ui/BookingProgress.js';
 import { italianUI as itUI } from '../i18n.js';
 import { BerthingRateCurrencyMismatch, reviewNewBookingPrice, showBerthingRateMismatch } from './BerthingBillingSheet.js';
 import { DECLINE_REASONS } from '../analytics/bookingDemand.js';
@@ -25,10 +27,11 @@ function actionable(request) {
 }
 /* ---------- APPROVE ---------- */
 
-export async function approveBookingRequest(request) {
+export async function approveBookingRequest(request, triggerButton) {
   const key = String(request._docId || '');
   if (!key || !actionable(request) || approvalInProgress.has(key)) return;
   approvalInProgress.add(key);
+  const finishProgress = startBookingProgress(triggerButton);
   try {
   const current = await getDoc(doc(db, 'berth_booking_requests', key));
   if (!current.exists() || !actionable(current.data()) || Number(current.data().clientId) !== Number(store.activeClientId)) return;
@@ -57,11 +60,13 @@ export async function approveBookingRequest(request) {
 
   if (Number(store.activeClientId) !== clientId) return;
   showBerthPicker(suitable, bookingBoat, request);
+  return true;
   } catch (err) {
     console.error('[approve] failed', err);
     toast(tr('Could not check berth availability. Please try again.'), { kind: 'error' });
   } finally {
     approvalInProgress.delete(key);
+    finishProgress();
   }
 }
 
@@ -217,11 +222,12 @@ function showBerthPicker(berths, boat, request) {
 }
 
 function showBookingConfirmation(request, boat, berth) {
+  ensureBookingProgressStyles();
   const fit = checkFit(boat, berth, request);
   const backdrop = document.createElement('div');
   backdrop.className = 'sheet-backdrop';
   const sheet = document.createElement('div');
-  sheet.className = 'sheet';
+  sheet.className = 'sheet booking-confirmation-sheet';
   sheet.innerHTML = `
     <div style="position:sticky;top:0;z-index:2;display:flex;align-items:center;min-height:48px;background:var(--color-surface,#1C222A);">
       <div class="sheet-title" style="flex:1;margin:0;padding:12px 48px;text-align:center;">${tr('Confirm Booking')}</div>
@@ -239,8 +245,10 @@ function showBookingConfirmation(request, boat, berth) {
       <div class="bkr-detail-row"><span>${tr('Berth shore power')}</span><b>${escapeHtml(berth.hasElectric ? formatShorePower(berth) : tr('No electricity'))}</b></div>
       ${fit.warnings.length ? `<div class="shore-power-warning"><strong>${tr('Compatibility warning')}</strong>${fit.warnings.map(warning => `<span>${escapeHtml(warning)}</span>`).join('')}</div>` : ''}
     </div>
-    <button type="button" class="add-save" data-confirm>${tr('Confirm Booking')}</button>
-    <button type="button" class="assign-cancel" data-cancel>${tr('Cancel')}</button>`;
+    <div class="booking-confirmation-actions">
+      <button type="button" class="add-save" data-confirm>${tr('Confirm Booking')}</button>
+      <button type="button" class="assign-cancel" data-cancel>${tr('Cancel')}</button>
+    </div>`;
   document.getElementById('modalRoot').append(backdrop, sheet);
   requestAnimationFrame(() => { backdrop.classList.add('is-open'); sheet.classList.add('is-open'); });
   let busy = false;
@@ -262,26 +270,36 @@ function showBookingConfirmation(request, boat, berth) {
     }
     busy = true;
     sheet.querySelectorAll('button').forEach(button => { button.disabled = true; });
-    if (!confirmedBoat || confirmedBoat._pendingCreate) {
-      confirmedBoat = await createBoatFromRequest(Number(store.activeClientId), request);
-      if (!confirmedBoat) {
-        busy = false;
-        sheet.querySelectorAll('button').forEach(button => { button.disabled = false; });
-        toast(tr('Could not create vessel'), { kind: 'error' });
-        return;
+    const finishProgress = startBookingProgress(sheet.querySelector('[data-confirm]'), 'confirming');
+    try {
+      if (!confirmedBoat || confirmedBoat._pendingCreate) {
+        confirmedBoat = await createBoatFromRequest(Number(store.activeClientId), request);
+        if (!confirmedBoat) {
+          toast(tr('Could not create vessel'), { kind: 'error' });
+          return;
+        }
+        confirmedBoat = boatForCurrentRequest(confirmedBoat, request);
       }
-      confirmedBoat = boatForCurrentRequest(confirmedBoat, request);
+      const booked = await createBooking(request, confirmedBoat, berth);
+      if (booked) {
+        busy = false;
+        close();
+      }
+    } catch (error) {
+      console.error('[approve] confirmation failed', error);
+      toast(tr('Failed to create booking'), { kind: 'error' });
+    } finally {
+      busy = false;
+      finishProgress();
+      sheet.querySelectorAll('button').forEach(button => { button.disabled = false; });
     }
-    const booked = await createBooking(request, confirmedBoat, berth);
-    busy = false;
-    if (booked) close();
-    else sheet.querySelectorAll('button').forEach(button => { button.disabled = false; });
   });
 }
 
 async function createBooking(request, boat, berth) {
   try {
-    const clientId = Number(store.activeClientId);
+    const context = berthContext();
+    const clientId = context.clientId;
     const now = Date.now();
     const userId = String(store.userProfile?.userId || 0);
     const bookingUuid = crypto.randomUUID ? crypto.randomUUID() : `bkg-${now}`;
@@ -294,6 +312,7 @@ async function createBooking(request, boat, berth) {
       bookingUuid,
       clientId,
       berthId: Number(berth.id),
+      berthDocId: berthRef.id,
       boatId: boat.id,
       customerId: boat.customerId || null,
       vesselName: boat.name || '',
@@ -334,6 +353,7 @@ async function createBooking(request, boat, berth) {
       }
       await reserveBerthDates(transaction, berthRef, bookingData);
       if (Number(store.activeClientId) !== clientId) throw new Error('Marina changed');
+      requireBerthContext(context);
       transaction.set(bookingRef, bookingData);
       transaction.update(requestRef, {
         status: 'APPROVED', requestedBerthId: berth.id,

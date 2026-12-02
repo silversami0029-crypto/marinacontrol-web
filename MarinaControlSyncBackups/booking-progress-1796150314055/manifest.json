@@ -1,0 +1,27 @@
+[
+  {
+    "path": "js/screens/BookingRequestActions.js",
+    "before": "7ad61528ab47cfbb507d78ec19152cd8a580fd5977cfc1e76bb3cc1f4e7248a9",
+    "after": "cbb0f56e5cc88982a896b95315fb8e0dd842f85c36256f4d3a4ecfad10ee6c8e"
+  },
+  {
+    "path": "js/screens/BookingRequestsScreen.js",
+    "before": "6a598552deab27a78f303d31e7ad795282cc44d5bc57fa4143c30d31bd1dde5c",
+    "after": "8b47d03a579e42d3b826877fb7f51b4e42e519479b32f9844ae62f6efa1508a6"
+  },
+  {
+    "path": "js/screens/BookingRequestDetailSheet.js",
+    "before": "05650b3a1d6720d0c448bd8394d4c5d5bf87fc7ca5b81ec10cbde29646fe8e2d",
+    "after": "2f79f6ad2988a3650ecae3cf543add1d067a58d17d23fffaf2fee0eaeb8fe882"
+  },
+  {
+    "path": "js/ui/BookingProgress.js",
+    "before": null,
+    "after": "43b8a1ed93b7a8eabe8fa127df637e057ebdf1b046b7e5b60186ffd2debdf37e"
+  },
+  {
+    "path": "css/booking-progress.css",
+    "before": null,
+    "after": "45e727cc99e7ccf16d03f4661ee1cb8d85d0add9beaa9f7f6f11b5b0d23b2564"
+  }
+]

@@ -734,7 +734,7 @@ async function onRestoreDefaults() {
     toast(tr('Reset complete ” 10 berths created'), { kind: 'success' });
   } catch (err) {
     console.error('[restore defaults] failed', err);
-    toast(tr('Reset failed'), { kind: 'error' });
+    toast(tr(err?.message || 'Reset failed'), { kind: 'error' });
   }
 }
 
@@ -756,7 +756,7 @@ async function onDeleteAll() {
     toast(tr(`Deleted ${count} berths`), { kind: 'success' });
   } catch (err) {
     console.error('[delete all] failed', err);
-    toast(tr('Failed to delete berths'), { kind: 'error' });
+    toast(tr(err?.message || 'Failed to delete berths'), { kind: 'error' });
   }
 }
 
@@ -1335,7 +1335,7 @@ async function onDeleteBerth(berth) {
     toast(tr(`Berth ${berth.berthNumber} deleted`), { kind: 'success' });
   } catch (err) {
     console.error('[berth delete]', err);
-    toast(tr('Failed to delete berth'), { kind: 'error' });
+    toast(tr(err?.message || 'Failed to delete berth'), { kind: 'error' });
   }
 }
 

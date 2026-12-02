@@ -226,7 +226,7 @@ Bayliner,Cruiser,285,XYZ789,987654321,Miami,Maintenance,8.7,3,0.9,,,,</pre>
 
           <label class="add-checkbox" style="margin-top:16px;">
             <input type="checkbox" id="f-setActive"
-                   ${isEditMode ? (boat.isActive ? 'checked' : '') : 'checked'}>
+                   ${isEditMode && boat.isActive ? 'checked' : ''}>
             <span>${t("Set as active boat")}</span>
           </label>
         </div>

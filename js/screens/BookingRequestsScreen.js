@@ -1,3 +1,5 @@
+import {showBookingServices, canManageBookingServices, bookingServicesTitle} from './BookingServices.js';
+import { showArrivalInformation, canManageArrival, arrivalInformationTitle } from './ArrivalInformation.js';
 import { italianUI as itUI } from '../i18n.js';
 import { renderBookingTimeline } from './BookingRequestTimeline.js';
 import { DECLINE_REASONS } from '../analytics/bookingDemand.js';
@@ -294,6 +296,13 @@ async function showDetail(r) {
       <div class="bkr-detail-message">${esc(message)}</div>
     </div>
 
+    ${(r.approvedBookingDocId || r.approvedBookingUuid) && canManageBookingServices({ status: 'CONFIRMED' }) ? `
+      <div class="booking-service-entry-actions">
+        ${r.approvedBookingUuid && canManageArrival({ status: 'CONFIRMED' }) ? `<button type="button" class="view-berth-generate" id="bkrArrivalInformation">${esc(arrivalInformationTitle())}</button>` : ''}
+        <button type="button" class="view-berth-generate" id="bkrServiceRequests">${esc(bookingServicesTitle())}</button>
+      </div>
+    ` : ''}
+
     ${isActionable && status !== 'AWAITING_OWNER' ? `<button type="button" class="add-save" id="bkrApprove" style="margin-top:12px;">${t("Approve")}</button>` : ''}
 
     <div class="ao-actions" style="margin-top:8px;">
@@ -321,9 +330,27 @@ async function showDetail(r) {
   sheet.querySelector('[data-sheet-close]').addEventListener('click', close);
   sheet.querySelector('#bkrClose').addEventListener('click', close);
 
-  sheet.querySelector('#bkrApprove')?.addEventListener('click', () => {
-    close();
-    approveBookingRequest(r);
+  sheet.querySelector('#bkrArrivalInformation')?.addEventListener('click', () => {
+    showArrivalInformation({
+      booking: {
+        _docId: r.approvedBookingDocId || r.approvedBookingUuid,
+        clientId: Number(r.clientId),
+        status: 'CONFIRMED'
+      }
+    });
+  });
+
+  sheet.querySelector('#bkrServiceRequests')?.addEventListener('click', () => {
+    showBookingServices({ booking: {
+      _docId: r.approvedBookingDocId || r.approvedBookingUuid,
+      clientId: Number(r.clientId),
+      status: 'CONFIRMED'
+    } });
+  });
+
+  sheet.querySelector('#bkrApprove')?.addEventListener('click', async event => {
+    const opened = await approveBookingRequest(r, event.currentTarget);
+    if (opened) close();
   });
 
   sheet.querySelector('#bkrMore')?.addEventListener('click', () => {

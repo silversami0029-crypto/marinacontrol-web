@@ -205,7 +205,7 @@ function renderList() {
           role: newRole
         });
         member.role = newRole;
-        toast(tr(`Job role updated: ${newRole || 'Not set'}`), { kind: 'success' });
+        toast(tr('Job role updated: {role}', {role:tr(newRole || 'Not set')}), { kind: 'success' });
       } catch (err) {
         console.error('[permissions] role update failed', err);
         toast(tr('Failed to update job role'), { kind: 'error' });

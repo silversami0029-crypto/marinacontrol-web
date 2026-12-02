@@ -56,7 +56,7 @@ export function mountInspectionReport(body){
     try{for(let page=0;page<20;page++){
       const result=await inspectionWork('REPORT',cursor?{cursor}:{});if(!current())return;
       rows=[...new Map([...rows,...result.items].map(row=>[row.docId,row])).values()];cursor=result.nextCursor||null;loaded=true;loadedAt=result.generatedAt||Date.now();if(!cursor)break;
-    }if(current()){options();status(cursor?'Partial report — load the remaining records before exporting.':`${rows.length} inspection records loaded. ${new Date(loadedAt).toISOString()} — refresh for latest status.`,!!cursor);}}
+    }if(current()){options();status(cursor?'Partial report — load the remaining records before exporting.':t('{count} inspection records loaded. {time} — refresh for latest status.', {count:rows.length,time:new Date(loadedAt).toISOString()}),!!cursor);}}
     catch(error){status(error.message||'Could not load the report. Refresh to retry.');loaded=false;}
     finally{loading=false;render();}
   }

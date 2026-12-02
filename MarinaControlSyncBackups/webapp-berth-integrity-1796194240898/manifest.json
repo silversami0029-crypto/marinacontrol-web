@@ -1,0 +1,47 @@
+[
+  {
+    "path": "js/db.js",
+    "before": "3b03fa78e6b4ce38b7b905a371e9f4f5d1522bbb5eed544c7a9e91d8faf5d5ec",
+    "after": "d6a628c7be604da9cbd3dcb9b2fbd29aa19b22862d636897f550e2a946699442"
+  },
+  {
+    "path": "js/util/BerthBookingAvailability.js",
+    "before": "c5ae1687caa032a6795cbc6ca5240b869b2d8e872c49547338781166bc485778",
+    "after": "380f9f6137053b8d31390ddeffaffeb0743126180d157e185e44ee1f8e81a77d"
+  },
+  {
+    "path": "js/util/BillingData.js",
+    "before": "1becd0477ef7c3470ba2b87f86a96394c5cfb9da6d7fc44dacf74135116ea187",
+    "after": "27b9c35e0f580b282cc9962c26dc9043734deefb31009b5b1800107e07e1640f"
+  },
+  {
+    "path": "js/screens/BerthsScreen.js",
+    "before": "a5752b472b49ac3f4049064913d169c26307fb6913ccc158fbb21a3575be4827",
+    "after": "69cb2e7344f7e98c127062e91de5233296777e7ed2b54b9cca85cd31548203b1"
+  },
+  {
+    "path": "js/screens/BookingDetailsSheet.js",
+    "before": "2a766aa8318b6804203aa235a458ea469c6f26277e318b50ae58b4e6deb52361",
+    "after": "f64a26386b96466244258d61dc3065b1c743252eb61a8ab11b86b2f9da965e03"
+  },
+  {
+    "path": "js/screens/BookingRequestActions.js",
+    "before": "cbb0f56e5cc88982a896b95315fb8e0dd842f85c36256f4d3a4ecfad10ee6c8e",
+    "after": "cf6b7d641dc8b5a8d27b239557566f4ec3f813f83ac2995c4809ae8b4a046270"
+  },
+  {
+    "path": "js/util/BerthIntegrity.js",
+    "before": null,
+    "after": "22e0e8cd6484704868ea280b0e8628eb871dcbcc217179a34b61e449906ee3e1"
+  },
+  {
+    "path": "js/util/BookingReferenceRepairs.js",
+    "before": null,
+    "after": "bc91b7878d98cdeb3194a59e17d4120cd3beb4be8f03ba49619ffd32be2ee148"
+  },
+  {
+    "path": "js/booking-reference-repair.html",
+    "before": null,
+    "after": "6ebdd529414ea2ec4985482cd235c938d7112601001b9e44505ea0bdfdef841f"
+  }
+]

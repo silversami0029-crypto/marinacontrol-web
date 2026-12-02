@@ -1,3 +1,4 @@
+import { validateBerthRecord, berthContext, requireBerthContext } from './BerthIntegrity.js';
 import { db } from '../firebase.js';
 import {
   collection, getDocsFromServer, query, where, serverTimestamp
@@ -23,8 +24,12 @@ export async function hasOverlappingBooking(clientId, berthId, arrival, departur
 // Committing the booking and changing the same berth forces competing web
 // transactions to retry the server query against the newly committed booking.
 export async function reserveBerthDates(transaction, berthRef, booking) {
+  const context = berthContext(booking.clientId);
+  const snapshot = await transaction.get(berthRef);
+  validateBerthRecord(snapshot.exists() ? snapshot.data() : null, booking.clientId, booking.berthId);
   if (await hasOverlappingBooking(booking.clientId, booking.berthId, booking.arrivalDate, booking.departureDate)) {
     throw new Error('This berth already has an overlapping booking. Choose another berth or change the dates.');
   }
+  requireBerthContext(context);
   transaction.update(berthRef, { bookingScheduleUpdatedAt: serverTimestamp() });
 }

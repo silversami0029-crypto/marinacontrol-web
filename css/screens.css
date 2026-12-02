@@ -6080,3 +6080,5 @@ body:not(.drawer-page-hidden) .bottomnav {
 
 /* Add Boat: clear the list scrollbar without moving other floating buttons. */
 #fabAddBoat { translate: -24px 0 !important; }
+
+

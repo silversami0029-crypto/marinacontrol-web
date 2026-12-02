@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 import { app } from '../firebase.js';
 import { store } from '../store.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
@@ -23,7 +24,15 @@ export function setupCompletedCount(data) {
   return setupSteps.filter(step=>['COMPLETE','NOT_NEEDED'].includes(data?.steps?.[step.id]?.status)).length;
 }
 export function setupSupportUrl(context, marinaName, review=false) {
-  const subject=`MarinaControl ${review?'pilot review':'remote setup'} — ${marinaName}`;
-  const body=`Hello MarinaControl,\n\nPlease help us arrange a ${review?'pilot setup review':'remote setup session'}.\nMarina: ${marinaName}\nMarina ID: ${context.clientId}\n\nOur preferred times and time zone:\n\nWhat we need help with:\n\n`;
+  const subject = t(
+    review ? 'MarinaControl pilot review — {name}' : 'MarinaControl remote setup — {name}',
+    {name: marinaName}
+  );
+  const body = t(
+    review
+      ? 'Hello MarinaControl,\n\nPlease help us arrange a pilot setup review.\nMarina: {name}\nMarina ID: {id}\n\nOur preferred times and time zone:\n\nWhat we need help with:\n\n'
+      : 'Hello MarinaControl,\n\nPlease help us arrange a remote setup session.\nMarina: {name}\nMarina ID: {id}\n\nOur preferred times and time zone:\n\nWhat we need help with:\n\n',
+    {name: marinaName, id: context.clientId}
+  );
   return `mailto:support@marinacontrol.co.uk?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }

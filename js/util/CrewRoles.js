@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 // Crew job titles are descriptive; authentication roles live in marina memberships.
 export const CREW_JOB_ROLES = [
   'Dock Master', 'Harbor Master', 'Marina Staff', 'Technician', 'Supervisor',
@@ -9,7 +10,7 @@ const ACCESS_LABELS = new Set(['admin', 'administrator', 'manager', 'staff', 'in
 export function isCrewAccessLabel(value) { return ACCESS_LABELS.has(String(value || '').trim().toLowerCase()); }
 export function crewJobRoleText(value) {
   const role = String(value || '').trim();
-  return !role ? 'Job role not set' : isCrewAccessLabel(role) ? `Previous label: ${role} (choose a job role)` : role;
+  return !role ? t('Job role not set') : isCrewAccessLabel(role) ? t('Previous label: {role} (choose a job role)', {role:t(role)}) : role;
 }
 export function crewRoleOptions(current, translate = value => value) {
   const value = String(current || '');

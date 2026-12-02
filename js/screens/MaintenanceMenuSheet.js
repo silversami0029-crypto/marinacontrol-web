@@ -130,7 +130,7 @@ export function showMaintenanceMenu(item, { onChanged } = {}) {
         </svg>
       </div>
       <div class="sheet-item-text">
-        <div class="sheet-item-title">${t("Assign Owner")}</div>
+        <div class="sheet-item-title">${t("Assign work")}</div>
         <div class="sheet-item-subtitle">${t("Assign this task to a crew member")}</div>
       </div>
     </div>
@@ -180,6 +180,10 @@ export function showMaintenanceMenu(item, { onChanged } = {}) {
   if(item.workPackageId&&Number(item.boatId)>0){
     const costs=document.createElement('button');costs.type='button';costs.className='sheet-item maintenance-menu-action';costs.id='mmLogWork';
     costs.innerHTML='<div class="sheet-item-icon"><svg class="sheet-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div class="sheet-item-text"><div class="sheet-item-title">'+(item.archived===true?itUI('Job costs'):itUI('Log work'))+`</div><div class="sheet-item-subtitle">${itUI("Hours, materials and package costs")}</div></div>`;extra.append(costs);
+  }
+  // These actions are in a separate group: retain the standard gap at its boundary.
+  if (sheet.lastElementChild?.classList.contains('sheet-item')) {
+    extra.style.paddingTop = '8px';
   }
   sheet.append(extra);
 

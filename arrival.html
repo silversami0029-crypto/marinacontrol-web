@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com; style-src 'self'; connect-src https://*.cloudfunctions.net https://*.run.app; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>MarinaControl — Arrival information</title>
+  <link rel="stylesheet" href="css/arrival.css">
+  <script type="module" src="js/GuestArrival.js"></script>
+</head>
+<body>
+  <header class="guest-header">
+    <span>MarinaControl</span>
+    <select id="arrivalLanguage" aria-label="Language">
+      <option value="en">English</option>
+      <option value="it">Italiano</option>
+      <option value="tr">Türkçe</option>
+      <option value="ar">العربية</option>
+    </select>
+  </header>
+  <main id="arrivalContent" aria-live="polite"></main>
+  <div class="guest-status"><p id="arrivalStatus" role="status"></p><button id="arrivalRetry" hidden></button></div>
+</body>
+</html>

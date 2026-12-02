@@ -32,7 +32,7 @@ function dialog(title,html) {
   const close=()=>{backdrop.remove();sheet.remove();};backdrop.onclick=()=>{if(!sheet.dataset.busy)close();};sheet.querySelector('[data-sheet-close]').onclick=()=>{if(!sheet.dataset.busy)close();};
   return {sheet,close};
 }
-function status(sheet,message) {const el=sheet.querySelector('[data-work-status]');if(el){el.textContent=String(message||'');el.dataset.kind='';}}
+function status(sheet,message) {const el=sheet.querySelector('[data-work-status]');if(el){el.textContent=t(String(message||''));el.dataset.kind='';}}
 async function busy(sheet,fn) {
   const focused=document.activeElement;
   sheet.dataset.busy='1';const controls=[...sheet.querySelectorAll('button,input,select,textarea')];controls.forEach(c=>c.disabled=true);status(sheet,t('Saving…'));
@@ -65,7 +65,7 @@ export function mountStaffWorkScreen(){
     updateFilters();
     const visible=rows.filter(r=>mode==='ALL'||mode==='REVIEW'&&r.stage==='AWAITING_REVIEW'||mode==='DONE'&&r.stage==='COMPLETED'||mode==='OPEN'&&!['COMPLETED','ARCHIVED','WITHDRAWN','UNASSIGNED'].includes(r.stage));
     const list=screen.querySelector('[data-work-list]');if(!list)return;
-    list.innerHTML=visible.length?visible.map(row=>`<button type="button" data-work-id="${esc(row.docId)}" style="${style};text-align:start"><strong>${esc(row.title)}</strong><div>${esc(stageLabel(row.stage))}${row.priority?' · '+esc(row.priority):''}</div>${row.location?`<div>${esc(row.location)}</div>`:''}${row.dueDate?`<div>${L('Due')}: ${esc(row.dueDate)}</div>`:''}${manage?`<div>${esc(row.assigneeName||t('Unassigned'))}${['LINK_CHANGED','ACCESS_CHANGED'].includes(row.delivery)?' · '+L('Reassignment required'):row.linked?'':' · '+L('No linked sign-in account')}</div>`:''}</button>`).join(''):`<p>${L('No work in this view.')}</p>${!manage?`<p>${crewLink?.crewName?'<strong>'+esc(crewLink.crewName)+'</strong><br>':''}${L(emptyGuidance())}</p>`:''}`;
+    list.innerHTML=visible.length?visible.map(row=>`<button type="button" data-work-id="${esc(row.docId)}" style="${style};text-align:start"><strong>${esc(row.title)}</strong><div>${L(stageLabel(row.stage))}${row.priority?' · '+L(row.priority):''}</div>${row.location?`<div>${esc(row.location)}</div>`:''}${row.dueDate?`<div>${L('Due')}: ${esc(row.dueDate)}</div>`:''}${manage?`<div>${esc(row.assigneeName||t('Unassigned'))}${['LINK_CHANGED','ACCESS_CHANGED'].includes(row.delivery)?' · '+L('Reassignment required'):row.linked?'':' · '+L('No linked sign-in account')}</div>`:''}</button>`).join(''):`<p>${L('No work in this view.')}</p>${!manage?`<p>${crewLink?.crewName?'<strong>'+esc(crewLink.crewName)+'</strong><br>':''}${L(emptyGuidance())}</p>`:''}`;
     list.querySelectorAll('[data-work-id]').forEach(b=>b.onclick=()=>openStaffWorkDetail(b.dataset.workId,()=>load(false)));
     screen.querySelector('[data-load-more]').innerHTML=cursor?button('more','Load more'):'';
     screen.querySelector('[data-work-action="more"]')?.addEventListener('click',()=>load(true));
@@ -73,7 +73,7 @@ export function mountStaffWorkScreen(){
   async function load(more=false){
     if(loading||!current())return;loading=true;screen.querySelector('[data-load-status]').textContent=t('Loading…');
     try{const result=await staffWork('LIST',more&&cursor?{cursor}:{});if(!current())return;rows=more?[...rows,...result.items]:result.items;cursor=result.nextCursor;crewLink=result.crewLink||null;assignmentChanged=!!result.assignmentChanged;render();screen.querySelector('[data-load-status]').textContent='';}
-    catch(error){if(current())screen.querySelector('[data-load-status]').textContent=error.message;}
+    catch(error){if(current())screen.querySelector('[data-load-status]').textContent=t(error.message);}
     finally{loading=false;}
   }
   screen.querySelector('[data-work-help]').onclick=()=>{closeHelp?.(true);closeHelp=showStaffWorkHelp(manage);};
@@ -91,7 +91,7 @@ export async function openStaffWorkDetail(workId,onChanged=()=>{}) {
   async function render(){
     const result=await staffWork('DETAIL',{workId});if(!sheet.isConnected)return;
     const item=result.item,manage=result.canManage;
-    sheet.querySelector('[data-work-body]').innerHTML=`<h3>${esc(item.title)}</h3><p><strong>${esc(stageLabel(item.stage))}</strong></p>
+    sheet.querySelector('[data-work-body]').innerHTML=`<h3>${esc(item.title)}</h3><p><strong>${L(stageLabel(item.stage))}</strong></p>
       ${item.location?`<p>${esc(item.location)}</p>`:''}${item.dueDate?`<p>${L('Due')}: ${esc(item.dueDate)}</p>`:''}<p style="white-space:pre-wrap">${esc(item.instructions)}</p>
       ${item.managerNote?`<p><strong>${L('Manager feedback')}:</strong> ${esc(item.managerNote)}</p>`:''}
       ${manage&&!['COMPLETED','ARCHIVED','DEFERRED'].includes(item.stage)?`<p>${['LINK_CHANGED','ACCESS_CHANGED'].includes(item.delivery)?L('The crew account link or access changed. Check Crew account links, then reassign this task to the current Staff login.'):''}</p><button type="button" class="dash-filter" data-work-reassign>${L('Assign / reassign work')}</button>`:''}
@@ -102,7 +102,7 @@ export async function openStaffWorkDetail(workId,onChanged=()=>{}) {
       ${['ASSIGNED','IN_PROGRESS','BLOCKED'].includes(item.stage)?button('NOTE','Add note'):''}
       ${manage&&item.stage==='AWAITING_REVIEW'?button('APPROVE','Approve completion')+button('RETURN','Return for follow-up'):''}</div>
       ${!manage&&['ASSIGNED','IN_PROGRESS','BLOCKED'].includes(item.stage)?`<label>${L('Add photo')}<input data-work-photo type="file" accept="image/*" style="${style}"></label>`:''}
-      <p data-work-status role="status" aria-live="polite"></p><h4>${L('Updates and evidence')}</h4><div>${result.events.map(event=>`<div style="padding:12px 0;border-top:1px solid #737D89"><strong>${esc(stageLabel(event.action))}</strong><p style="white-space:pre-wrap">${esc(event.note)}</p><small>${esc(new Date(event.createdAt).toLocaleString())}</small>${event.photo?`<div><button type="button" class="dash-filter" data-event-photo="${esc(event.docId)}">${L('View photo')}</button></div>`:''}</div>`).join('')||L('No updates yet.')}</div>`;
+      <p data-work-status role="status" aria-live="polite"></p><h4>${L('Updates and evidence')}</h4><div>${result.events.map(event=>`<div style="padding:12px 0;border-top:1px solid #737D89"><strong>${L(stageLabel(event.action))}</strong><p style="white-space:pre-wrap">${esc(event.note)}</p><small>${esc(new Date(event.createdAt).toLocaleString())}</small>${event.photo?`<div><button type="button" class="dash-filter" data-event-photo="${esc(event.docId)}">${L('View photo')}</button></div>`:''}</div>`).join('')||L('No updates yet.')}</div>`;
     sheet.querySelector('[data-work-reassign]')?.addEventListener('click',()=>{close();openStaffWorkAssign({kind:item.kind,sourceDocId:item.sourceDocId,crewDocumentId:item.crewDocumentId,title:item.title},onChanged);});
     sheet.querySelector('[data-work-note]')?.addEventListener('input',event=>{noteDraft=event.target.value;clearFieldError(event.target);});
     sheet.querySelectorAll('[data-work-action]').forEach(b=>b.onclick=()=>{

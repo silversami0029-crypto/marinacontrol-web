@@ -1,3 +1,4 @@
+import { recentTranslations } from './i18n-recent.js';
 import { it } from './i18n-it.js';
 import { tr } from './i18n-tr.js';
 // UI translations only. Stored values and user content are never translated.
@@ -1808,6 +1809,15 @@ const locales = new Map([
   ['en', 'en-GB'], ['ar', 'ar-QA-u-nu-latn'], ['it', 'it-IT'], ['tr', 'tr-TR']
 ]);
 const translations = { ar, it, tr };
+// Fill gaps without replacing established translations.
+for (const [locale, additions] of Object.entries(recentTranslations)) {
+  for (const [key, value] of Object.entries(additions)) {
+    if (!Object.hasOwn(translations[locale], key)) {
+      translations[locale][key] = value;
+    }
+  }
+}
+
 let language = 'en';
 try { const saved = localStorage.getItem('marinacontrol.language'); language = locales.has(saved) ? saved : 'en'; } catch {}
 export function getLanguage() { return language; }

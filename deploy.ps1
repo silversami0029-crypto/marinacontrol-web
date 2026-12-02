@@ -38,6 +38,7 @@ New-Item -ItemType Directory -Force -Path $dest | Out-Null
 
 Write-Host "Copying index.html..." -ForegroundColor Yellow
 Copy-Item "$source\index.html" "$dest\index.html" -Force
+Copy-Item "$source\arrival.html" "$dest\arrival.html" -Force
 
 # Exclude source-only copies from the website's Hosting directory.
 $excludedDirs = @("backups", "screens - Copy")

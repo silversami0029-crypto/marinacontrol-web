@@ -266,6 +266,7 @@ function subscribeToInvoices(urlCustomerId) {
           amount: Number(data.amount || 0),
           currency: savedCurrency(data.currency),
           berthingBookingUuid: data.berthingBookingUuid || null,
+          bookingServiceId: data.bookingServiceId || null,
           yardPackageId:data.yardPackageId||null,
           yardPackageName:data.yardPackageName||'',
           yardEstimateId:data.yardEstimateId||null,

@@ -256,6 +256,10 @@ export function showBerthMenu(berth, handlers = {}) {
     onClick: () => { close(); handlers.onDeleteBerth?.(berth); }
   }));
 
+  // Add a gap only where two menu rows touch; retain existing section spacers.
+  sheet.querySelectorAll('.sheet-item + .sheet-item').forEach(row => {
+    row.style.marginTop = '8px';
+  });
   document.getElementById('modalRoot').append(backdrop, sheet);
   backdrop.addEventListener('click', close);
 sheet.querySelector('#iv-close').addEventListener('click', close);

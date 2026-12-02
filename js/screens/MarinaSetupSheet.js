@@ -1,4 +1,4 @@
-import { t } from '../i18n.js';
+import { t, getLocale } from '../i18n.js';
 import { store } from '../store.js';
 import { sheetCloseButton } from '../ui/sheetClose.js';
 import { setupSteps, canUseMarinaSetup, setupContext, setupContextCurrent, setupRequest, setupCompletedCount, setupSupportUrl } from '../util/MarinaSetup.js';
@@ -28,7 +28,7 @@ export function showMarinaSetup(anchor=null,onUpdated=()=>{}) {
   function close(){if(closed)return;closed=true;stopStore();observer.disconnect();sheet.remove();backdrop.remove();}
   stopStore=store.subscribe(()=>{if(!current())close();});observer.observe(root,{childList:true});if(anchor?.parentElement)observer.observe(anchor.parentElement,{childList:true});
   backdrop.onclick=close;$('[data-close]').onclick=close;$('[data-sheet-close]').onclick=close;
-  function error(err){if(current())$('[data-error]').textContent=err.code==='functions/not-found'?t('Marina setup is not available yet. Please contact MarinaControl; no progress has been changed.'):err.message||t('Could not load or save marina setup.');}
+  function error(err){if(current())$('[data-error]').textContent=err.code==='functions/not-found'?t('Marina setup is not available yet. Please contact MarinaControl; no progress has been changed.'):t(err.message||'Could not load or save marina setup.');}
   function setBusy(value){busy=value;for(const button of sheet.querySelectorAll('[data-steps] button,[data-refresh]'))button.disabled=value;}
   function link(label,href,container){const a=document.createElement('a');a.textContent=t(label);a.href=href;a.style.cssText=buttonStyle+';display:inline-block;text-decoration:none';if(href.startsWith('#/'))a.onclick=close;container.append(a);}
   function render(){
@@ -40,7 +40,7 @@ export function showMarinaSetup(anchor=null,onUpdated=()=>{}) {
       const saved=data.steps[step.id],section=document.createElement('section');section.style.cssText='padding:16px 0;border-bottom:1px solid #48515d;overflow-wrap:anywhere';
       const heading=document.createElement('h3');heading.textContent=`${index+1}. ${t(step.title)}`;section.append(heading);
       const description=document.createElement('p');description.textContent=t(step.description);section.append(description);
-      const status=document.createElement('p');status.textContent=t(statusLabels[saved.status]||'Not started')+(saved.updatedAt?` · ${new Date(saved.updatedAt).toLocaleString()}`:'');section.append(status);
+      const status=document.createElement('p');status.textContent=t(statusLabels[saved.status]||'Not started')+(saved.updatedAt?` · ${new Date(saved.updatedAt).toLocaleString(getLocale())}`:'');section.append(status);
       const actions=document.createElement('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:8px';section.append(actions);
       if(step.id==='details'){
         const details=document.createElement('div');details.hidden=true;

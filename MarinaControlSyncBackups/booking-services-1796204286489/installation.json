@@ -1,0 +1,47 @@
+{
+  "area": "webapp",
+  "files": [
+    {
+      "path": "js/screens/BookingDetailsSheet.js",
+      "existed": true,
+      "before": "f64a26386b96466244258d61dc3065b1c743252eb61a8ab11b86b2f9da965e03",
+      "after": "83dc37fbc89eab30658503993084de463f8b40ff9447b8cb065f72f77a970aa0"
+    },
+    {
+      "path": "js/screens/BookingRequestsScreen.js",
+      "existed": true,
+      "before": "8b47d03a579e42d3b826877fb7f51b4e42e519479b32f9844ae62f6efa1508a6",
+      "after": "b040fc452743000e805e443927e83fca5085ced94bfad63af390b1869c1f028f"
+    },
+    {
+      "path": "js/screens/AddInvoiceSheet.js",
+      "existed": true,
+      "before": "a0072d60a92f49f9787bba77d5b3a25e2f28730c8c580fe9544eaef2470a4361",
+      "after": "ed4266be8438fcdf2feafd41284a65544c206ccb6478ba342953c5e8dff95a75"
+    },
+    {
+      "path": "js/screens/InvoiceScreen.js",
+      "existed": true,
+      "before": "25a9cfcf1f7b0e4b5549682b01c1cc36012ecee498d1823f6180f449800fbd2c",
+      "after": "944a677d8402d7182f07323de7e0569d3aafb4f40b01ffb94c23595822ab3fea"
+    },
+    {
+      "path": "js/screens/BookingServices.js",
+      "existed": false,
+      "before": null,
+      "after": "9c4f9c0c260eb72cb275ab4f5f7322d3c0e2720a8dce160065c51473fd8693d3"
+    },
+    {
+      "path": "js/screens/BookingServiceLabels.js",
+      "existed": false,
+      "before": null,
+      "after": "3d3c509e275dea96718336af450ee3e9dfce1e88c2ea7c8b64a0c0004d7d103e"
+    },
+    {
+      "path": "css/booking-services.css",
+      "existed": false,
+      "before": null,
+      "after": "7452079f41bac87a8c2ecd57a8ce17988aa5983bd8b26e70750c85513cfd22bc"
+    }
+  ]
+}

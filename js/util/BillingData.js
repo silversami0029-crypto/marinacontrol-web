@@ -1,3 +1,4 @@
+import { berthContext, requireBerthContext } from './BerthIntegrity.js';
 import { reserveBerthDates } from './BerthBookingAvailability.js';
 import {createYardInvoiceThroughBilling} from './YardInvoiceBilling.js';
 import { db } from '../firebase.js';
@@ -181,6 +182,7 @@ export function assignmentUuid(text) {
 }
 
 export async function recordAssignedStay(clientId, berth, arrival, departure) {
+  const context = berthContext(clientId);
   checkBillingClient(clientId);
   nights(arrival, departure);
   if (!Number(berth.boatId) || !Number(berth.assignedDate)) throw new Error('Assign a vessel with an assignment date before recording a stay');
@@ -198,7 +200,7 @@ export async function recordAssignedStay(clientId, berth, arrival, departure) {
   }
   const now = Date.now();
   const booking = {
-    bookingUuid: uuid, clientId: Number(clientId), berthId: Number(berth.id), boatId: Number(boat.id),
+    bookingUuid: uuid, clientId: Number(clientId), berthId: Number(berth.id), berthDocId: berthRef.id, boatId: Number(boat.id),
     customerId: Number(boat.customerId || 0), vesselName: boat.name || '', vesselLength: Number(boat.length || 0),
     vesselBeam: Number(boat.beam || 0), vesselDraft: Number(boat.draft || 0), arrivalDate: start, departureDate: end,
     status: 'CHECKED_IN', source: 'WALK_IN', createdAt: now, lastModified: now,
@@ -210,10 +212,12 @@ export async function recordAssignedStay(clientId, berth, arrival, departure) {
     const [live, prior] = await Promise.all([tx.get(berthRef), tx.get(ref)]);
     if (prior.exists()) throw new Error('This assignment already has a stay. Reopen berthing charges.');
     if (!live.exists() || Number(live.data().clientId) !== Number(clientId)
+        || Number(live.data().id) !== Number(berth.id)
         || Number(live.data().boatId) !== Number(berth.boatId) || Number(live.data().assignedDate) !== Number(berth.assignedDate))
       throw new Error('Berth assignment changed. Reopen berth details.');
     await reserveBerthDates(tx, berthRef, booking);
     checkBillingClient(clientId);
+    requireBerthContext(context);
     tx.set(ref, { ...booking, syncTime: serverTimestamp() });
   }));
   return { ...booking, _docId: uuid };
