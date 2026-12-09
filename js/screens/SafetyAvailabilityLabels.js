@@ -1,4 +1,4 @@
-import {getLanguage} from '../i18n.js';
+import {getLanguage, t} from '../i18n.js';
 const words = {
   'Verify in service': ['Verifica in servizio', 'Hizmette olduğunu doğrula', 'التحقق من الجاهزية للخدمة'],
   'Initial verification': ['Verifica iniziale', 'İlk doğrulama', 'التحقق الأولي'],
@@ -53,6 +53,7 @@ const words = {
   'Enter a valid due date.': ['Inserisci una scadenza valida.', 'Geçerli bir son tarih girin.', 'أدخل تاريخ استحقاق صالحاً.']
 };
 export function safetyLabel(key) {
+  if (['fr', 'el'].includes(getLanguage())) return t(key);
   const index = {it: 0, tr: 1, ar: 2}[getLanguage()];
   return index == null ? key : words[key]?.[index] || key;
 }

@@ -2,7 +2,7 @@ import {ensureWorkInputStyles} from '../util/WorkFormFeedback.js';
 import {clearFieldError,revealFieldErrors} from '../util/WorkFormFeedback.js';
 import {showStaffWorkHelp} from './StaffWorkHelp.js';
 import {store} from '../store.js';
-import {t} from '../i18n.js';
+import {t, dockWalkRecordLabel} from '../i18n.js';
 import {staffWork,canManageWork,workEscape as esc,stageLabel,jpegEvidence} from '../util/StaffWorkApi.js';
 import {sheetCloseButton} from '../ui/sheetClose.js';
 let cleanup=()=>{};
@@ -65,7 +65,7 @@ export function mountStaffWorkScreen(){
     updateFilters();
     const visible=rows.filter(r=>mode==='ALL'||mode==='REVIEW'&&r.stage==='AWAITING_REVIEW'||mode==='DONE'&&r.stage==='COMPLETED'||mode==='OPEN'&&!['COMPLETED','ARCHIVED','WITHDRAWN','UNASSIGNED'].includes(r.stage));
     const list=screen.querySelector('[data-work-list]');if(!list)return;
-    list.innerHTML=visible.length?visible.map(row=>`<button type="button" data-work-id="${esc(row.docId)}" style="${style};text-align:start"><strong>${esc(row.title)}</strong><div>${L(stageLabel(row.stage))}${row.priority?' · '+L(row.priority):''}</div>${row.location?`<div>${esc(row.location)}</div>`:''}${row.dueDate?`<div>${L('Due')}: ${esc(row.dueDate)}</div>`:''}${manage?`<div>${esc(row.assigneeName||t('Unassigned'))}${['LINK_CHANGED','ACCESS_CHANGED'].includes(row.delivery)?' · '+L('Reassignment required'):row.linked?'':' · '+L('No linked sign-in account')}</div>`:''}</button>`).join(''):`<p>${L('No work in this view.')}</p>${!manage?`<p>${crewLink?.crewName?'<strong>'+esc(crewLink.crewName)+'</strong><br>':''}${L(emptyGuidance())}</p>`:''}`;
+    list.innerHTML=visible.length?visible.map(row=>`<button type="button" data-work-id="${esc(row.docId)}" style="${style};text-align:start"><strong>${esc(dockWalkRecordLabel(row.title))}</strong><div>${L(stageLabel(row.stage))}${row.priority?' · '+L(row.priority):''}</div>${row.location?`<div>${esc(row.location)}</div>`:''}${row.dueDate?`<div>${L('Due')}: ${esc(row.dueDate)}</div>`:''}${manage?`<div>${esc(row.assigneeName||t('Unassigned'))}${['LINK_CHANGED','ACCESS_CHANGED'].includes(row.delivery)?' · '+L('Reassignment required'):row.linked?'':' · '+L('No linked sign-in account')}</div>`:''}</button>`).join(''):`<p>${L('No work in this view.')}</p>${!manage?`<p>${crewLink?.crewName?'<strong>'+esc(crewLink.crewName)+'</strong><br>':''}${L(emptyGuidance())}</p>`:''}`;
     list.querySelectorAll('[data-work-id]').forEach(b=>b.onclick=()=>openStaffWorkDetail(b.dataset.workId,()=>load(false)));
     screen.querySelector('[data-load-more]').innerHTML=cursor?button('more','Load more'):'';
     screen.querySelector('[data-work-action="more"]')?.addEventListener('click',()=>load(true));
@@ -91,7 +91,7 @@ export async function openStaffWorkDetail(workId,onChanged=()=>{}) {
   async function render(){
     const result=await staffWork('DETAIL',{workId});if(!sheet.isConnected)return;
     const item=result.item,manage=result.canManage;
-    sheet.querySelector('[data-work-body]').innerHTML=`<h3>${esc(item.title)}</h3><p><strong>${L(stageLabel(item.stage))}</strong></p>
+    sheet.querySelector('[data-work-body]').innerHTML=`<h3>${esc(dockWalkRecordLabel(item.title))}</h3><p><strong>${L(stageLabel(item.stage))}</strong></p>
       ${item.location?`<p>${esc(item.location)}</p>`:''}${item.dueDate?`<p>${L('Due')}: ${esc(item.dueDate)}</p>`:''}<p style="white-space:pre-wrap">${esc(item.instructions)}</p>
       ${item.managerNote?`<p><strong>${L('Manager feedback')}:</strong> ${esc(item.managerNote)}</p>`:''}
       ${manage&&!['COMPLETED','ARCHIVED','DEFERRED'].includes(item.stage)?`<p>${['LINK_CHANGED','ACCESS_CHANGED'].includes(item.delivery)?L('The crew account link or access changed. Check Crew account links, then reassign this task to the current Staff login.'):''}</p><button type="button" class="dash-filter" data-work-reassign>${L('Assign / reassign work')}</button>`:''}
@@ -148,7 +148,7 @@ export async function openStaffWorkAssign(source={},onChanged=()=>{}) {
     let sources=setup.sources;
     if(source.sourceDocId&&!sources.some(s=>s.kind===source.kind&&s.docId===source.sourceDocId))sources=[{kind:source.kind,docId:source.sourceDocId,title:source.title||t('Selected task')},...sources];
     const chosen=source.sourceDocId?sources.findIndex(s=>s.kind===source.kind&&s.docId===source.sourceDocId):-1;
-    sheet.querySelector('[data-work-body]').innerHTML=`<label>${L('Task')}<select data-assign-source style="${style}"><option value="">${L('Choose task')}</option>${sources.map((s,i)=>`<option value="${i}"${i===chosen?' selected':''}>${esc(s.title)} · ${esc(s.kind)}</option>`).join('')}</select></label>
+    sheet.querySelector('[data-work-body]').innerHTML=`<label>${L('Task')}<select data-assign-source style="${style}"><option value="">${L('Choose task')}</option>${sources.map((s,i)=>`<option value="${i}"${i===chosen?' selected':''}>${esc(dockWalkRecordLabel(s.title))} · ${esc(s.kind)}</option>`).join('')}</select></label>
       <label>${L('Crew')}<select data-assign-crew style="${style}"><option value="">${L('Unassign')}</option>${setup.crew.map(c=>`<option value="${esc(c.docId)}"${c.docId===source.crewDocumentId?' selected':''}>${esc(c.name)} · ${c.linkedUid?L('Linked sign-in'):L('No sign-in alerts')}</option>`).join('')}</select></label>
       <p>${L('Without a linked Staff account, the assignment records responsibility but sends no in-app alert.')}</p>${setup.limited?`<p>${L('This picker shows a limited source list. Open Assign Owner from a specific maintenance task to select it directly.')}</p>`:''}${button('assign','Save assignment')}<p data-work-status role="status"></p>`;
     sheet.querySelector('[data-work-action]').onclick=()=>{

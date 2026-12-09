@@ -1,3 +1,4 @@
+import { equipmentHealth } from '../util/EquipmentHealth.js';
 import {safetyAvailability} from '../util/SafetyAvailability.js';
 import {safetyLabel as safetyText} from './SafetyAvailabilityLabels.js';
 import {boatVisibility,watchBoatVisibility} from '../util/BoatLifecycle.js';
@@ -9,12 +10,20 @@ import { t as tr, getLocale as uiLocale } from '../i18n.js';
 import { store } from '../store.js';
 import { toast } from '../ui/toast.js';
 import {
-  collection, query, where, getDocs
+  collection, query, where, getDocs, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { db } from '../firebase.js';
 
-let stopLifecycle=null,loadGeneration=0;
-export function unmountFleetScreen(){stopLifecycle?.();stopLifecycle=null;loadGeneration++;}
+let stopLifecycle = null;
+let stopFleetDocuments = null;
+let loadGeneration = 0;
+export function unmountFleetScreen() {
+  stopLifecycle?.();
+  stopLifecycle = null;
+  stopFleetDocuments?.();
+  stopFleetDocuments = null;
+  loadGeneration++;
+}
 let fleetFilter = 'all';   // 'all' | 'attention' | 'critical'
 let tileStatus = {};
 
@@ -246,17 +255,24 @@ screen.querySelector('#fleetComplianceCard')
   grid.querySelectorAll('.dash-tile').forEach(el => {
     el.addEventListener('click', () => {
       const type = el.dataset.type;
-      if (type === 'documents')        location.hash = '#/documents';
+      if (type === 'documents')        location.hash = '#/documents?scope=fleet';
       else if (type === 'maintenance') location.hash = '#/maintenance?scope=fleet';
       else if (type === 'safety')      location.hash = '#/safety?scope=fleet';
-      else if (type === 'equipment')   location.hash = '#/equipment';
+      else if (type === 'equipment')   location.hash = '#/equipment?scope=fleet';
       else if (type === 'inventory')   location.hash = '#/inventory?scope=fleet';
       else if (type === 'checklists')  location.hash = '#/checklists';
       else toast(tr(`${type} coming soon`));
     });
   });
 
-  stopLifecycle=watchBoatVisibility(Number(store.activeClientId),()=>{loadFleetCounts().catch(err=>console.error('[fleet] counts failed',err));},err=>toast(err.message,{kind:'error'}));
+  const clientId = Number(store.activeClientId);
+  const refresh = () => loadFleetCounts().catch(err => console.error('[fleet] counts failed', err));
+  stopLifecycle = watchBoatVisibility(clientId, refresh, err => toast(err.message, { kind: 'error' }));
+  stopFleetDocuments = onSnapshot(
+    query(collection(db, 'documents'), where('clientId', '==', clientId)),
+    refresh,
+    error => console.error('[fleet] document updates failed', error)
+  );
 }
 
 /* ============================================================
@@ -423,18 +439,18 @@ async function computeFleetStatuses(clientId) {
       collection(db, 'equipment'),
       where('clientId', '==', clientId)
     ));
-    let fault = 0, outOfService = 0, serviceDue = 0;
-    snap.forEach(d => {
-      if(!boatVisible(d.data()))return;
-      const s = String(d.data().status || 'OPERATIONAL').trim().toUpperCase();
-      if (s === 'FAULT') fault++;
-      else if (s === 'OUT_OF_SERVICE') outOfService++;
-      else if (s === 'SERVICE_DUE') serviceDue++;
+    let critical = 0, attention = 0;
+    snap.forEach(doc => {
+      const equipment = doc.data();
+      if (!boatVisible(equipment)) return;
+      const { severity } = equipmentHealth(equipment.status);
+      if (severity === 'critical') critical++;
+      else if (severity === 'attention') attention++;
     });
-    if (fault + outOfService > 0) perTile.equipment = 'critical';
-    else if (serviceDue > 0)      perTile.equipment = 'attention';
-    criticalCount  += fault + outOfService;
-    attentionCount += serviceDue;
+    if (critical > 0) perTile.equipment = 'critical';
+    else if (attention > 0) perTile.equipment = 'attention';
+    criticalCount += critical;
+    attentionCount += attention;
   } catch (e) { console.warn('[fleet] equipment status failed', e); }
 
   return {

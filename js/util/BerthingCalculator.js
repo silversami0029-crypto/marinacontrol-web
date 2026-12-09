@@ -85,6 +85,24 @@ export function selectRate(rates, berthId, arrival) {
 }
 
 export function stayDescription(terms, berth) {
+  if (getLanguage() === 'el') {
+    const num = value => new Intl.NumberFormat(getLocale(), {maximumFractionDigits: 12}).format(Number(value));
+    const count = nights(terms.arrival, terms.departure);
+    const perMetre = terms.mode === 'METRE_NIGHT';
+    return `Ελλιμενισμός — ${berth}\n${terms.arrival} – ${terms.departure} (χωρίς την ημέρα αναχώρησης)\n`
+      + `${count} ${count === 1 ? 'διανυκτέρευση' : 'διανυκτερεύσεις'} × `
+      + (perMetre ? `${num(terms.length)} m × ` : '')
+      + `${terms.currency} ${num(terms.rate)}${perMetre ? '/m/νύχτα' : '/νύχτα'} = ${terms.currency} ${num(terms.amount)}`;
+  }
+  if (getLanguage() === 'fr') {
+    const num = value => new Intl.NumberFormat(getLocale(), {maximumFractionDigits: 12}).format(Number(value));
+    const count = nights(terms.arrival, terms.departure);
+    const perMetre = terms.mode === 'METRE_NIGHT';
+    return `Amarrage — ${berth}\n${terms.arrival} – ${terms.departure} (jour de départ exclu)\n`
+      + `${count} ${count === 1 ? 'nuit' : 'nuits'} × `
+      + (perMetre ? `${num(terms.length)} m × ` : '')
+      + `${terms.currency} ${num(terms.rate)}${perMetre ? '/m/nuit' : '/nuit'} = ${terms.currency} ${num(terms.amount)}`;
+  }
   if (getLanguage() === 'it') {
     const num = value => new Intl.NumberFormat(getLocale(), {maximumFractionDigits: 12}).format(Number(value));
     return `Ormeggio — ${berth}\n${terms.arrival} – ${terms.departure} (giorno di partenza escluso)\n`

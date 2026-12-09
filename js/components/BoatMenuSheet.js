@@ -123,7 +123,7 @@ export function showBoatMenu(boat, handlers = {}) {
     if(boat.lifecycle==='DELETING')sheet.appendChild(item({id:'btnResumeBoatDeletion',icon:ICONS.notes,title:'Resume deletion',subtitle:`${boat.name}`,onClick:()=>{close();handlers.onResume?.(boat);}}));
     else {
       sheet.appendChild(item({id:'btnViewArchivedBoat',icon:ICONS.notes,title:'View archived boat',subtitle:`${boat.name}`,onClick:()=>{close();handlers.onViewArchived?.(boat);}}));
-      sheet.appendChild(item({id:'btnRestoreBoat',icon:ICONS.notes,title:'Restore boat',subtitle:`Return ${boat.name} to the current Boats list`,onClick:()=>{close();handlers.onRestore?.(boat);}}));
+      sheet.appendChild(item({id:'btnRestoreBoat',icon:ICONS.notes,title:'Restore boat',subtitle:t('Return {boat} to the current Boats list', {boat:boat.name}),onClick:()=>{close();handlers.onRestore?.(boat);}}));
       sheet.appendChild(item({id:'btnDeleteArchivedBoat',icon:ICONS.delete,title:'Delete',subtitle:'Review permanent deletion of this boat',onClick:()=>{close();handlers.onDelete?.(boat);}}));
     }
     document.getElementById('modalRoot').append(backdrop,sheet);backdrop.onclick=close;sheet.querySelector('#iv-close').onclick=close;requestAnimationFrame(()=>{backdrop.classList.add('is-open');sheet.classList.add('is-open');});return;

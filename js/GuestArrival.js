@@ -14,7 +14,7 @@ const picker = document.getElementById('arrivalLanguage');
 const content = document.getElementById('arrivalContent');
 const status = document.getElementById('arrivalStatus');
 const retry = document.getElementById('arrivalRetry');
-let language = ['en', 'it', 'tr', 'ar'].includes(parameters.get('lang')) ? parameters.get('lang') : 'en';
+let language = ['en', 'it', 'tr', 'ar', 'fr', 'el'].includes(parameters.get('lang')) ? parameters.get('lang') : 'en';
 let state, expiryTimer, generation = 0;
 const serviceElement = document.createElement('section');
 serviceElement.className = 'guest-services';
@@ -31,6 +31,7 @@ function translate() {
   document.documentElement.lang = language;
   document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
   document.title = `MarinaControl — ${label('Arrival information')}`;
+  picker.setAttribute('aria-label', ({ar: 'اللغة', fr: 'Langue', el: 'Γλώσσα'}[language] || 'Language'));
   retry.textContent = label('Try again');
   services.translate();
   if (state) content.innerHTML = renderArrival(arrivalRows(state.booking, state.berth, state.marina), state.details);

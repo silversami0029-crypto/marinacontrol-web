@@ -1,3 +1,4 @@
+import { activeBerthBookings } from '../util/BerthSummary.js';
 import {showBookingServices, canManageBookingServices, bookingServicesTitle} from './BookingServices.js';
 import { berthContext, requireBerthContext, resolveBerth, validateBerthRecord } from '../util/BerthIntegrity.js';
 import { showArrivalInformation, canManageArrival, arrivalInformationTitle } from './ArrivalInformation.js';
@@ -28,11 +29,8 @@ export function listenForActiveBookings(clientId, callback) {
   );
 
   return onSnapshot(bookingsQuery, snapshot => {
-    const now = Date.now();
-    const bookings = snapshot.docs
-      .map(item => ({ _docId: item.id, ...item.data() }))
-      .filter(item => ACTIVE_STATUSES.has(normaliseStatus(item.status)))
-      .filter(item => normaliseStatus(item.status) === 'CHECKED_IN' || Number(item.departureDate || 0) > now);
+    const bookings = activeBerthBookings(snapshot.docs
+      .map(item => ({ _docId: item.id, ...item.data() })));
     callback(bookings, null);
   }, error => callback([], error));
 }

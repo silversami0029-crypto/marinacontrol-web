@@ -137,16 +137,16 @@ function wireLoginForm() {
     dialog.id = 'joinMarinaDialog';
     dialog.style.cssText = 'color:#fff;background:#1c252e;border:1px solid #586675;border-radius:16px;padding:24px;width:min(420px,90vw);box-sizing:border-box';
     dialog.innerHTML = `
-      <h2>Join Existing Marina</h2>
-      <p>Use an invite code provided by your marina administrator.</p>
+      <h2>${t('Join Existing Marina')}</h2>
+      <p>${t('Use an invite code provided by your marina administrator.')}</p>
       <form id="joinMarinaForm">
-        <div class="login-field"><input name="inviteCode" placeholder="Invite code" aria-label="Invite code" required></div>
-        <div class="login-field"><input name="displayName" placeholder="Full name" aria-label="Full name" autocomplete="name" required maxlength="100"></div>
-        <div class="login-field"><input name="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required></div>
-        <div class="login-field"><input name="password" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required minlength="6"></div>
+        <div class="login-field"><input name="inviteCode" placeholder="${t('Invite code')}" aria-label="${t('Invite code')}" required></div>
+        <div class="login-field"><input name="displayName" placeholder="${t('Full name')}" aria-label="${t('Full name')}" autocomplete="name" required maxlength="100"></div>
+        <div class="login-field"><input name="email" type="email" placeholder="${t('Email')}" aria-label="${t('Email')}" autocomplete="email" required></div>
+        <div class="login-field"><input name="password" type="password" placeholder="${t('Password')}" aria-label="${t('Password')}" autocomplete="current-password" required minlength="6"></div>
         <p id="joinMarinaError" role="alert" hidden></p>
-        <button type="submit" class="login-submit">Join Marina</button>
-        <button type="button" class="login-secondary" id="cancelJoinMarina" style="margin-top:12px">Cancel</button>
+        <button type="submit" class="login-submit">${t('Join Marina')}</button>
+        <button type="button" class="login-secondary" id="cancelJoinMarina" style="margin-top:12px">${t('Cancel')}</button>
       </form>`;
     document.body.append(dialog);
     const joinForm = dialog.querySelector('form');
@@ -165,7 +165,7 @@ function wireLoginForm() {
       busy = true;
       message.hidden = true;
       for (const field of joinForm.elements) field.disabled = true;
-      confirm.textContent = 'Joining…';
+      confirm.textContent = t('Joining…');
       try {
         await joinMarinaWithCode(values);
         // Restart with refreshed claims and reload the authorised marina list.
@@ -174,11 +174,11 @@ function wireLoginForm() {
         console.error('[join marina]', error.code || 'join-failed');
         const authError = String(error.code || '').startsWith('auth/');
         message.textContent = authError ? friendlyError(error)
-          : (error.message || 'Unable to join marina. Please try again.');
+          : (error.message || t('Unable to join marina. Please try again.'));
         message.hidden = false;
         busy = false;
         for (const field of joinForm.elements) field.disabled = false;
-        confirm.textContent = 'Join Marina';
+        confirm.textContent = t('Join Marina');
       }
     });
     dialog.showModal();

@@ -16,6 +16,8 @@ export function startBookingProgress(button, phase = 'updating') {
     en: { updating: 'Updating…', confirming: 'Confirming…' },
     it: { updating: 'Aggiornamento…', confirming: 'Conferma in corso…' },
     tr: { updating: 'Güncelleniyor…', confirming: 'Onaylanıyor…' },
+    el: { updating: 'Ενημέρωση…', confirming: 'Επιβεβαίωση…' },
+    fr: { updating: 'Mise à jour…', confirming: 'Confirmation…' },
     ar: { updating: 'جارٍ التحديث…', confirming: 'جارٍ التأكيد…' }
   };
   const original = {

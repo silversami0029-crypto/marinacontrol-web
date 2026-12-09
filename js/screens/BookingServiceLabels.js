@@ -1,5 +1,5 @@
 import {clientServiceLabel} from '../ClientServiceLabels.js';
-import {getLanguage} from '../i18n.js';
+import {getLanguage, t} from '../i18n.js';
 const labels = {
   'Service requests': ['Richieste di servizi', 'Hizmet talepleri', 'طلبات الخدمات'],
   'Add service': ['Aggiungi servizio', 'Hizmet ekle', 'إضافة خدمة'],
@@ -72,6 +72,7 @@ const labels = {
   'Review the booking vessel.': ['Verifica l’imbarcazione della prenotazione.', 'Rezervasyon teknesini inceleyin.', 'راجع قارب الحجز.']
 };
 export function serviceLabel(value) {
+  if (['fr', 'el'].includes(getLanguage())) return t(value);
   const index = {it: 0, tr: 1, ar: 2}[getLanguage()];
   return index == null ? clientServiceLabel(value, getLanguage()) : labels[value]?.[index] || clientServiceLabel(value, getLanguage());
 }

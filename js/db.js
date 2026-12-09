@@ -1,3 +1,4 @@
+import { normalizeMemberStatus } from './util/MemberStatus.js';
 import { berthContext, requireBerthContext, nextUnusedBerthId, updateScopedBerth,
   deleteScopedBerth, deleteAllScopedBerths, berthError } from './util/BerthIntegrity.js';
 import {boatLifecycleCall} from './util/BoatLifecycle.js';
@@ -1187,7 +1188,7 @@ export async function createCustomer(clientId, userId, fields) {
   });
 }
 
-export async function importCustomersFromRows(clientId, userId, rows, onProgress) {
+export async function importCustomersFromRows(clientId, userId, rows, onProgress, { updateMatches = false, isCurrent = () => true } = {}) {
   const cid = Number(clientId);
 
   // 1. Load existing customers for duplicate detection
@@ -1197,6 +1198,7 @@ export async function importCustomersFromRows(clientId, userId, rows, onProgress
 
   const existingNames = new Set();
   const existingEmails = new Set();
+  const matchesByEmail = new Map();
   let maxId = 0;
 
   existingSnap.forEach(d => {
@@ -1204,7 +1206,11 @@ export async function importCustomersFromRows(clientId, userId, rows, onProgress
     const n = (data.name  || '').trim().toLowerCase();
     const e = (data.email || '').trim().toLowerCase();
     if (n) existingNames.add(n);
-    if (e) existingEmails.add(e);
+    if (e) {
+      existingEmails.add(e);
+      if (!matchesByEmail.has(e)) matchesByEmail.set(e, []);
+      matchesByEmail.get(e).push({ name: n, ref: d.ref });
+    }
     const v = Number(data.id || 0);
     if (v > maxId) maxId = v;
   });
@@ -1212,23 +1218,28 @@ export async function importCustomersFromRows(clientId, userId, rows, onProgress
   let nextId = maxId + 1;
   let success = 0;
   let skipped = 0;
+  let updated = 0;
+  let restored = 0;
   const errors = [];
+  const skippedRows = [];
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
     const lineNo = i + 2; // +1 header +1 zero-index
 
     try {
+      if (!isCurrent()) throw new Error('Marina changed during import.');
       const name  = (row.name  || '').trim();
       const email = (row.email || '').trim();
       const phone = (row.phone || '').trim();
       const notes = (row.notes || '').trim();
 
       if (!name) {
-        errors.push(`Line ${lineNo}: name is required`);
-        skipped++;
-        continue;
+        throw new Error('name is required');
       }
+
+      const memberStatus = normalizeMemberStatus(row.status);
+      if (!memberStatus) throw new Error('Unknown member status');
 
       // Duplicate check — name OR email
       const lowerName  = name.toLowerCase();
@@ -1236,8 +1247,39 @@ export async function importCustomersFromRows(clientId, userId, rows, onProgress
 
       if (existingNames.has(lowerName) ||
           (lowerEmail && existingEmails.has(lowerEmail))) {
-        skipped++;
-        onProgress(success, skipped, rows.length);
+        const matches = matchesByEmail.get(lowerEmail);
+        if (matches?.length === 1 && matches[0].name === lowerName) {
+          const result = await runTransaction(db, async transaction => {
+            const snapshot = await transaction.get(matches[0].ref);
+            const data = snapshot.data();
+            if (!isCurrent() || Number(data?.clientId) !== cid
+                || (data.name || '').trim().toLowerCase() !== lowerName
+                || (data.email || '').trim().toLowerCase() !== lowerEmail) {
+              throw new Error('Member or marina changed during import.');
+            }
+            const removed = data.removedAt || Number(data.isActive) === 0;
+            const changes = removed ? { isActive: 1, removedAt: null, removedBy: null } : {};
+            if ((removed || updateMatches) && String(row.status ?? '').trim() && data.memberStatus !== memberStatus) {
+              changes.memberStatus = memberStatus;
+            }
+            if (!Object.keys(changes).length) return 'skipped';
+            transaction.update(matches[0].ref, {
+              ...changes, lastModified: Date.now(), lastModifiedBy: String(userId || 0),
+              syncTime: serverTimestamp(), syncedAt: 0
+            });
+            return removed ? 'restored' : 'updated';
+          });
+          if (result === 'restored') restored++;
+          else if (result === 'updated') updated++;
+          else {
+            skipped++;
+            skippedRows.push({ lineNo, name, reason: 'Member already exists. No status change was applied.' });
+          }
+        } else {
+          skipped++;
+          skippedRows.push({ lineNo, name, reason: 'Existing records do not have a unique matching name and email.' });
+        }
+        onProgress?.(success + updated + restored, skipped, rows.length);
         continue;
       }
 
@@ -1248,13 +1290,14 @@ export async function importCustomersFromRows(clientId, userId, rows, onProgress
         email,
         phone,
         notes,
+        memberStatus,
         isPreferred: false,
         createdDate: now,
         lastModified: now,
         lastModifiedBy: String(userId || 0),
         syncTime: serverTimestamp(),
         syncedAt: 0
-      });
+      }, isCurrent);
 
       existingNames.add(lowerName);
       if (lowerEmail) existingEmails.add(lowerEmail);
@@ -1265,10 +1308,10 @@ export async function importCustomersFromRows(clientId, userId, rows, onProgress
       errors.push(`Line ${lineNo}: ${err.message || 'write failed'}`);
     }
 
-    onProgress(success, skipped, rows.length);
+    onProgress?.(success + updated + restored, skipped, rows.length);
   }
 
-  return { success, skipped, failed: errors.length, errors };
+  return { success, updated, restored, skipped, skippedRows, failed: errors.length, errors };
 }
 
 /* ============================================================

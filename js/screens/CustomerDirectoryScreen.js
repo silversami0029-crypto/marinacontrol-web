@@ -1,3 +1,6 @@
+import { openMemberEmailGroups } from './MemberEmailGroups.js';
+import { createMemberWorkbook } from '../util/MemberWorkbook.js';
+import { memberStatuses, normalizeMemberStatus } from '../util/MemberStatus.js';
 import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/screens/CustomerDirectoryScreen.js
@@ -7,9 +10,26 @@ import { confirmSheet } from '../ui/confirm.js';
 import { showAddCustomerChooser } from './AddCustomerSheet.js';
 import {
   collection, query, where, onSnapshot,
-  doc, updateDoc, getDocs, serverTimestamp
+  doc, updateDoc, getDocsFromServer, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { db } from '../firebase.js';
+
+const memberStatusLabels = {
+  fr: ['Actif', 'Retiré', 'Résilié', 'Abandonné'],
+  el: ['Ενεργό', 'Αποσύρθηκε', 'Τερματίστηκε', 'Εγκαταλείφθηκε'],
+  it: ['Attivo', 'Ritirato', 'Terminato', 'Abbandonato'],
+  tr: ['Aktif', 'Geri çekildi', 'Sonlandırıldı', 'Terk edildi'],
+  ar: ['نشط', 'منسحب', 'منهى', 'متروك']
+};
+
+const exportLabels = {
+  en: ['Member status', 'All statuses', 'Export Excel'],
+  fr: ['Statut du membre', 'Tous les statuts', 'Exporter vers Excel'],
+  el: ['Κατάσταση μέλους', 'Όλες οι καταστάσεις', 'Εξαγωγή σε Excel'],
+  it: ['Stato del membro', 'Tutti gli stati', 'Esporta in Excel'],
+  tr: ['Üye durumu', 'Tüm durumlar', 'Excel’e aktar'],
+  ar: ['حالة العضو', 'جميع الحالات', 'تصدير إلى Excel']
+};
 
 let unsubscribe = null;
 let isBulkMode = false;
@@ -18,6 +38,7 @@ let currentCustomers = [];
 let isSearchOpen = false;
 
 export function unmountCustomerDirectoryScreen() {
+  document.getElementById('memberEmailGroups')?.close();
   unsubscribe?.();
   unsubscribe = null;
 }
@@ -35,6 +56,10 @@ export function mountCustomerDirectoryScreen() {
   isSearchOpen = false;
 
   const screen = document.getElementById('screen');
+  const locale = uiLocale()?.split('-')[0] || 'en';
+  const [statusLabel, allStatuses, exportLabel] = exportLabels[locale] ?? exportLabels.en;
+  const emailRole = () => ['admin', 'manager'].includes(store.activeRole) && !!store.authUser?.uid;
+  const statuses = memberStatusLabels[locale] ?? memberStatuses;
   screen.innerHTML = `
     <div class="cd-header" id="cdHeader">
       <div class="cd-header-row">
@@ -45,7 +70,7 @@ export function mountCustomerDirectoryScreen() {
             <polyline points="15 18 9 12 15 6"/>
           </svg>
         </button>
-        <div class="cd-pill">${tr("Customers")}</div>
+        <div class="cd-pill">${tr("Members")}</div>
         <div class="cd-header-spacer"></div>
         <button class="cd-icon-btn" id="cdSearchToggle" aria-label="${tr("Search")}">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
@@ -61,6 +86,16 @@ export function mountCustomerDirectoryScreen() {
     <div class="boats-search-bar" id="cdSearchBar" hidden>
       <input id="cdSearchInput" type="text" placeholder="${tr("Search customers...")}" autocomplete="off">
       <button type="button" class="search-cancel" id="cdSearchCancel">${tr("Cancel")}</button>
+    </div>
+
+    <div class="cd-export-actions">
+      <label for="cdStatusFilter">${escapeHtml(statusLabel)}</label>
+      <select id="cdStatusFilter">
+        <option value="">${escapeHtml(allStatuses)}</option>
+        ${memberStatuses.map((status, index) => `<option value="${status}">${escapeHtml(statuses[index])}</option>`).join('')}
+      </select>
+      <button type="button" id="cdExportExcel" disabled>${escapeHtml(exportLabel)}</button>
+      ${emailRole() ? `<button type="button" id="cdEmailMembers" disabled>${escapeHtml(tr('Email members'))}</button>` : ''}
     </div>
 
     <div class="cd-list" id="cdList">
@@ -124,6 +159,36 @@ export function mountCustomerDirectoryScreen() {
     updateBulkVisibility();
   });
 
+  const statusFilter = screen.querySelector('#cdStatusFilter');
+  const exportButton = screen.querySelector('#cdExportExcel');
+  const emailButton = screen.querySelector('#cdEmailMembers');
+  emailButton?.addEventListener('click', () => {
+    const clientId = Number(store.activeClientId);
+    const uid = store.authUser?.uid;
+    const route = location.hash;
+    const isCurrent = () => emailRole() && Number(store.activeClientId) === clientId
+      && store.authUser?.uid === uid && location.hash === route;
+    if (!isCurrent()) return;
+    openMemberEmailGroups({
+      members: currentCustomers, visible: getVisibleCustomers(), isCurrent,
+      storageKey: `marinacontrol:member-email-groups:${uid}:${clientId}`
+    });
+  });
+  statusFilter.addEventListener('change', () => {
+    clearSelection();
+    updateBulkVisibility();
+  });
+  exportButton.addEventListener('click', () => {
+    const status = statusFilter.value;
+    const rows = [...getVisibleCustomers()].sort((a, b) => a.name.localeCompare(b.name, uiLocale()));
+    const url = URL.createObjectURL(createMemberWorkbook(rows, status));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `members-${status.toLowerCase() || 'all'}.xlsx`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
   document.getElementById('cdFabAdd').addEventListener('click', showAddCustomerChooser);
 
   document.getElementById('cdBulkBtn').addEventListener('click', onBulkButtonTap);
@@ -154,6 +219,7 @@ export function mountCustomerDirectoryScreen() {
           isPreferred: !!data.isPreferred,
           createdDate: Number(data.createdDate || 0),
           isActive: data.isActive,
+          memberStatus: data.memberStatus,
           removedAt: data.removedAt
         };
       })
@@ -163,6 +229,8 @@ export function mountCustomerDirectoryScreen() {
         return true;
       });
 
+    exportButton.disabled = !currentCustomers.length;
+    if (emailButton) emailButton.disabled = !currentCustomers.length;
     const liveIds = new Set(currentCustomers.map(c => c.id));
     for (const id of Array.from(selectedIds)) {
       if (!liveIds.has(id)) selectedIds.delete(id);
@@ -171,6 +239,8 @@ export function mountCustomerDirectoryScreen() {
     renderList();
     updateBulkVisibility();
   }, (err) => {
+    exportButton.disabled = true;
+    if (emailButton) emailButton.disabled = true;
     console.error('[customers] listen failed', err);
     const list = document.getElementById('cdList');
     if (!list) return;
@@ -187,11 +257,10 @@ export function mountCustomerDirectoryScreen() {
    ============================================================ */
 function getVisibleCustomers() {
   const q = (document.getElementById('cdSearchInput')?.value || '').trim().toLowerCase();
-  if (!q) return currentCustomers;
+  const status = document.getElementById('cdStatusFilter')?.value;
   return currentCustomers.filter(c =>
-    (c.name || '').toLowerCase().includes(q) ||
-    (c.email || '').toLowerCase().includes(q) ||
-    (c.phone || '').toLowerCase().includes(q)
+    (!status || normalizeMemberStatus(c.memberStatus) === status) &&
+    (!q || [c.name, c.email, c.phone].some(value => value.toLowerCase().includes(q)))
   );
 }
 
@@ -205,6 +274,7 @@ function renderList() {
     const q = (document.getElementById('cdSearchInput')?.value || '').trim();
     listEl.innerHTML = q
       ? `<div class="boats-empty"><h2>${tr("No matches")}</h2><p>${escapeHtml(tr("ui.noMatches", {query:q}))}</p></div>`
+      : currentCustomers.length ? `<div class="boats-empty"><h2>${tr("No matches")}</h2></div>`
       : `<div class="boats-empty"><h2>${tr("No customers yet")}</h2><p>${tr("Tap + to add your first customer.")}</p></div>`;
     return;
   }
@@ -215,6 +285,9 @@ function renderList() {
 
   listEl.innerHTML = sorted.map(c => {
     const selected = selectedIds.has(c.id);
+    const status = normalizeMemberStatus(c.memberStatus);
+    const locale = uiLocale()?.split('-')[0];
+    const statusLabel = memberStatusLabels[locale]?.[memberStatuses.indexOf(status)] ?? status;
     return `
       <div class="cd-row${selected ? ' is-selected' : ''}" data-customer-id="${escapeHtml(c.id)}" data-customer-doc-id="${escapeHtml(c._docId)}">
         ${isBulkMode ? `<input type="checkbox" class="cd-check" ${selected ? 'checked' : ''}>` : ''}
@@ -223,6 +296,7 @@ function renderList() {
           <div class="cd-name-line">
             <div class="cd-name">${escapeHtml(c.name || tr('Unnamed'))}</div>
             ${c.isPreferred ? '<span class="cd-star">★</span>' : ''}
+            ${status ? `<span class="cd-member-status" data-status="${status.toLowerCase()}">${escapeHtml(statusLabel)}</span>` : ''}
           </div>
           ${c.email ? `<div class="cd-email">${escapeHtml(c.email)}</div>` : ''}
           ${c.phone ? `<div class="cd-phone">${escapeHtml(c.phone)}</div>` : ''}
@@ -341,17 +415,32 @@ function onBulkButtonTap() {
 }
 
 async function confirmBulkDelete() {
-  const count = selectedIds.size;
+  const ids = Array.from(selectedIds);
+  const clientId = Number(store.activeClientId);
+  const uid = store.authUser?.uid;
+  const isCurrent = () => Number(store.activeClientId) === clientId && store.authUser?.uid === uid;
+  const count = ids.length;
   const ok = await confirmSheet({
     title: tr(`Delete ${count} customer${count === 1 ? '' : 's'}?`),
     message: tr(`Boats linked to these customers will be unlinked.`),
     confirmText: tr('Delete'),
     cancelText: tr('Cancel')
   });
-  if (!ok) return;
-
-  const ids = Array.from(selectedIds);
-  const clientId = Number(store.activeClientId);
+  if (!ok || !isCurrent()) return;
+  let bookings;
+  try {
+    const snapshot = await getDocsFromServer(
+      query(collection(db, 'berth_bookings'), where('clientId', '==', clientId))
+    );
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    bookings = snapshot.docs.map(row => row.data()).filter(booking => blocksMemberDeletion(booking, today.getTime()));
+  } catch (error) {
+    console.error('[bulk delete] booking check failed', error);
+    toast(tr('Could not check live bookings. No members were deleted.'), { kind: 'error' });
+    return;
+  }
+  const blocked = [];
   let deleted = 0;
   let unlinked = 0;
   let failed = 0;
@@ -359,8 +448,20 @@ async function confirmBulkDelete() {
   for (const customerId of ids) {
     try {
       const customer = currentCustomers.find(c => c.id === customerId);
-if (!customer?._docId) throw new Error(tr('Customer document ID is missing'));
-const docRef = doc(db, 'customers', customer._docId);
+      if (!customer?._docId || !isCurrent()) throw new Error(tr('Customer document ID is missing'));
+      const boatsSnap = await getDocsFromServer(
+        query(collection(db, 'boats'), where('clientId', '==', clientId), where('customerId', '==', customerId))
+      );
+      if (!isCurrent()) break;
+      const boatIds = new Set(boatsSnap.docs.map(row => Number(row.data().id)).filter(id => id > 0));
+      const liveBookings = bookings.filter(booking => Number(booking.customerId) === customerId
+        || (!(Number(booking.customerId) > 0) && boatIds.has(Number(booking.boatId))));
+      if (liveBookings.length) {
+        const vessels = [...new Set(liveBookings.map(booking => booking.vesselName || tr('Vessel')))];
+        blocked.push(`${customer.name} (${vessels.join(', ')})`);
+        continue;
+      }
+      const docRef = doc(db, 'customers', customer._docId);
       await updateDoc(docRef, {
         isActive: 0,
         removedAt: serverTimestamp(),
@@ -368,14 +469,6 @@ const docRef = doc(db, 'customers', customer._docId);
         lastModified: Date.now(),
         lastModifiedBy: String(store.userProfile?.userId || 0)
       });
-
-      const boatsSnap = await getDocs(
-        query(
-          collection(db, 'boats'),
-          where('clientId', '==', clientId),
-          where('customerId', '==', customerId)
-        )
-      );
 
       for (const boatDoc of boatsSnap.docs) {
         try {
@@ -401,7 +494,9 @@ const docRef = doc(db, 'customers', customer._docId);
   if (unlinked > 0) parts.push(`${unlinked} boat${unlinked === 1 ? '' : 's'} unlinked`);
   if (failed > 0)  parts.push(`${failed} failed`);
 
-  toast(parts.join(' · '), { kind: failed > 0 ? 'error' : 'success' });
+  if (blocked.length) parts.push(tr('Live bookings prevent deletion') + ' · ' + blocked.join(', '));
+
+  toast(parts.join(' · '), { kind: failed > 0 || blocked.length ? 'error' : 'success' });
 
   exitBulkMode();
 }
@@ -409,6 +504,14 @@ const docRef = doc(db, 'customers', customer._docId);
 /* ============================================================
    HELPERS
    ============================================================ */
+function blocksMemberDeletion(booking, startOfToday) {
+  const status = String(booking.status ?? '').trim().toUpperCase();
+  if (status === 'CHECKED_IN') return true;
+  if (status !== 'CONFIRMED') return false;
+  const departure = Number(booking.departureDate?.toMillis?.() ?? booking.departureDate);
+  return !Number.isFinite(departure) || departure <= 0 || departure >= startOfToday;
+}
+
 function computeInitials(name) {
   const clean = String(name || '').trim();
   if (!clean) return '?';

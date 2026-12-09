@@ -1,3 +1,6 @@
+import { activeBerthBookings, summarizeCurrentBerths } from '../util/BerthSummary.js';
+import { occupiedBerthRows } from '../util/OccupancyDetails.js';
+import { Berth } from '../models/Berth.js';
 import {mountInspectionReport,unmountInspectionReport} from './InspectionReportView.js';
 import { italianUI as itUI } from '../i18n.js';
 import { money, totalsText, currencyTotals, savedCurrency } from '../util/BillingCurrency.js';
@@ -7,17 +10,24 @@ import { store } from '../store.js';
 import { toast } from '../ui/toast.js';
 import { showReportsHelp } from './ReportsHelp.js';
 import {
-  collection, query, where, getDocs
+  collection, query, where, getDocs, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { db } from '../firebase.js';
 
 const TABS = ['Unpaid', 'Expiring', 'Occupancy', 'Revenue', 'Inspections'];
-let reportGeneration=0;
-export function unmountReportsScreen(){reportGeneration++;unmountInspectionReport();document.getElementById('screen')?.classList.remove('rp-screen');}
+let reportGeneration = 0;
+let stopDocumentReports = null;
+export function unmountReportsScreen() {
+  reportGeneration++;
+  stopDocumentReports?.();
+  stopDocumentReports = null;
+  unmountInspectionReport();
+  document.getElementById('screen')?.classList.remove('rp-screen');
+}
 let currentTab = 0;
 let invoicesCache = [];
 let documentsCache = [];
-let berthsCache = [];
+let occupancy = null;
 let boatsCache = {};
 let revenueFilters = { category: 'ALL', dateRange: 'ALL' };
 
@@ -25,7 +35,7 @@ let revenueFilters = { category: 'ALL', dateRange: 'ALL' };
 
 export async function mountReportsScreen() {
 
-  unmountReportsScreen();const generation=reportGeneration;invoicesCache=[];documentsCache=[];berthsCache=[];boatsCache={};
+  unmountReportsScreen();const generation=reportGeneration;invoicesCache=[];documentsCache=[];occupancy=null;boatsCache={};
   const canReport=['admin','manager'].includes(store.activeRole)&&store.activeMarina?.clientType!=='yacht_operator';
   const screen = document.getElementById('screen');
   screen.classList.add('rp-screen');
@@ -106,21 +116,24 @@ export async function mountReportsScreen() {
 }
 
 async function loadAll(generation) {
+  const uid = store.authUser?.uid;
   const clientId = Number(store.activeClientId);
   if (!clientId) return;
 
+  const matchingContext = () => generation === reportGeneration
+    && clientId === Number(store.activeClientId) && uid === store.authUser?.uid;
+  const boats = getDocs(query(collection(db, 'boats'), where('clientId', '==', clientId)));
+  const occupancyLoad = loadOccupancy(clientId, boats, matchingContext);
   try {
-    const [invSnap, docSnap, berthSnap, boatSnap] = await Promise.all([
+    const [invSnap, docSnap, boatSnap] = await Promise.all([
       getDocs(query(collection(db, 'invoices'),   where('clientId', '==', clientId))),
       getDocs(query(collection(db, 'documents'),  where('clientId', '==', clientId))),
-      getDocs(query(collection(db, 'berths'),     where('clientId', '==', clientId))),
-      getDocs(query(collection(db, 'boats'),      where('clientId', '==', clientId)))
+      boats
     ]);
 
-    if(generation!==reportGeneration||clientId!==Number(store.activeClientId))return;
+    if (!matchingContext()) return;
     invoicesCache = invSnap.docs.map(d => ({ _docId: d.id, ...d.data() }));
     documentsCache = docSnap.docs.map(d => ({ _docId: d.id, ...d.data() }));
-    berthsCache = berthSnap.docs.map(d => ({ _docId: d.id, ...d.data() }));
 
     boatsCache = {};
     boatSnap.forEach(d => {
@@ -131,10 +144,53 @@ async function loadAll(generation) {
   } catch (err) {
     console.error('[reports] load failed', err);
   }
+  await occupancyLoad;
+  if (!matchingContext()) return;
+  stopDocumentReports = onSnapshot(
+    query(collection(db, 'documents'), where('clientId', '==', clientId)),
+    snapshot => {
+      if (!matchingContext()) return;
+      documentsCache = snapshot.docs.map(doc => ({ _docId: doc.id, ...doc.data() }));
+      if (currentTab === 1) renderExpiring();
+    },
+    error => console.error('[reports] document updates failed', error)
+  );
+}
+
+async function loadOccupancy(clientId, boatsRequest, matchingContext) {
+  const read = name => getDocs(query(collection(db, name), where('clientId', '==', clientId)));
+  try {
+    const [berths, boats, bookings, members] = await Promise.all([
+      read('berths'), boatsRequest, read('berth_bookings'), read('customers')
+    ]);
+    if (!matchingContext()) return;
+    const asMap = snapshot => new Map(snapshot.docs.map(doc => {
+      const data = doc.data();
+      return [Number(data.id ?? doc.id), data];
+    }));
+    const currentBerths = berths.docs.map(doc => new Berth({ ...doc.data(), id: doc.data().id ?? doc.id }));
+    const viewedAt = Date.now();
+    const activeBookings = activeBerthBookings(bookings.docs.map(doc => doc.data()), viewedAt);
+    const summary = summarizeCurrentBerths(currentBerths, activeBookings);
+    occupancy = {
+      clientId,
+      uid: store.authUser?.uid,
+      marina: store.activeMarina?.name || String(clientId),
+      viewedAt,
+      summary,
+      rows: occupiedBerthRows(summary.occupiedBerths, activeBookings, asMap(boats), asMap(members))
+    };
+  } catch (error) {
+    console.error('[reports] occupancy load failed', error);
+  }
+}
+
+function memberLabel(row) {
+  return row.member || tr(row.memberLinked ? 'Linked member unavailable' : 'No member linked');
 }
 
 function renderTab() {
-  unmountInspectionReport();const footer=document.getElementById('rpExport');if(footer)footer.hidden=false;
+  unmountInspectionReport();const footer=document.getElementById('rpExport');if (footer) { footer.hidden = false; footer.disabled = false; }
   if(currentTab===4)return mountInspectionReport(document.getElementById('rpBody'));
   if (currentTab === 0) return renderUnpaid();
   if (currentTab === 1) return renderExpiring();
@@ -229,17 +285,20 @@ function renderUnpaid() {
 /* ============================================================
    TAB 1 — EXPIRING DOCUMENTS
    ============================================================ */
+function getExpiringDocuments(now) {
+  const cutoff = now + 30 * 24 * 60 * 60 * 1000;
+  return documentsCache.filter(document => {
+    const expiry = toMs(document.expiryDate);
+    return expiry > 0 && expiry <= cutoff;
+  });
+}
+
 function renderExpiring() {
   const body = document.getElementById('rpBody');
   if (!body) return;
 
   const now = Date.now();
-  const cutoff = now + 30 * 24 * 60 * 60 * 1000;
-
-  const expiring = documentsCache.filter(d => {
-    const e = toMs(d.expiryDate);
-    return e > 0 && e <= cutoff;
-  });
+  const expiring = getExpiringDocuments(now);
 
   const typeCounts = {};
   const byBoat = {};
@@ -309,29 +368,18 @@ function renderOccupancy() {
   const body = document.getElementById('rpBody');
   if (!body) return;
 
-  const now = Date.now();
-  let occupied = 0, available = 0, maintenance = 0;
-  const durations = [];
-
-  for (const berth of berthsCache) {
-    const s = String(berth.status || '').toUpperCase();
-    if (s === 'OCCUPIED') {
-      occupied++;
-      if (berth.assignedDate) {
-        const end = berth.expectedEndDate ? Number(berth.expectedEndDate) : now;
-        durations.push(Math.floor((end - Number(berth.assignedDate)) / (24 * 60 * 60 * 1000)));
-      }
-    } else if (s === 'MAINTENANCE') maintenance++;
-    else available++;
+  const exportButton = document.getElementById('rpExport');
+  if (exportButton) exportButton.disabled = !occupancy;
+  if (!occupancy) {
+    body.textContent = tr("Couldn't load berths");
+    return;
   }
 
-  const total = berthsCache.length;
-  const rate = total > 0 ? (occupied * 100 / total) : 0;
+  const { total, occupied, available, maintenance, booked, rate, occupiedBerths } = occupancy.summary;
+  const durations = occupiedBerths.filter(berth => berth.assignedDate).map(berth =>
+    Math.floor(((berth.expectedEndDate || occupancy.viewedAt) - berth.assignedDate) / 86400000));
   const avgStay = durations.length
-    ? durations.reduce((a, b) => a + b, 0) / durations.length
-    : 0;
-
-  const occupiedBerths = berthsCache.filter(b => String(b.status || '').toUpperCase() === 'OCCUPIED');
+    ? durations.reduce((sum, days) => sum + days, 0) / durations.length : 0;
 
   body.innerHTML = `
     <div class="rp-summary">
@@ -340,6 +388,7 @@ function renderOccupancy() {
         <button class="rp-info-icon" id="rpHelpIcon" aria-label="${tr("Help")}">ⓘ</button>
       </div>
       <div class="rp-summary-value">${rate.toFixed(1)}%</div>
+      <div class="rp-summary-label">${tr("Date")}: ${escapeHtml(fmtDate(occupancy.viewedAt))}</div>
     </div>
 
     <div class="rp-section-title">${tr("By Status")}</div>
@@ -350,6 +399,10 @@ function renderOccupancy() {
     <div class="rp-status-row">
       <span class="rp-status-label">${tr("Occupied")}</span>
       <span class="rp-status-amount" style="color:#FF4444;">${occupied}</span>
+    </div>
+    <div class="rp-status-row">
+      <span class="rp-status-label">${tr("Booked")}</span>
+      <span class="rp-status-amount">${booked}</span>
     </div>
     <div class="rp-status-row">
       <span class="rp-status-label">${tr("Available")}</span>
@@ -364,22 +417,19 @@ function renderOccupancy() {
       <span class="rp-status-amount">${avgStay.toFixed(1)} ${itUI("days")}</span>
     </div>
 
-    ${occupiedBerths.length ? `
+    ${occupancy.rows.length ? `
       <div class="rp-section-title">${tr("Occupied Berths")}</div>
-      ${occupiedBerths.map(b => {
-        const boatName = b.boatId ? (boatsCache[Number(b.boatId)] || 'Unknown') : 'Unknown';
-        const since = b.assignedDate ? ` since ${fmtDate(b.assignedDate)}` : '';
-        return `
-          <div class="rp-detail-row">
-            <div class="rp-detail-emoji">🟢</div>
-            <div class="rp-detail-info">
-              <div class="rp-detail-title">${escapeHtml(b.berthNumber || '')}</div>
-              <div class="rp-detail-desc">${escapeHtml(boatName)}${escapeHtml(since)}</div>
-            </div>
-            <div class="rp-detail-value">${tr("Occupied")}</div>
+      ${occupancy.rows.map(row => `
+        <div class="rp-detail-row">
+          <div class="rp-detail-emoji">🟢</div>
+          <div class="rp-detail-info">
+            <div class="rp-detail-title">${escapeHtml(row.berth)}</div>
+            <div class="rp-detail-desc">${escapeHtml(row.vessel || tr('Unknown vessel'))}${row.since ? ` · ${escapeHtml(fmtDate(row.since))}` : ''}</div>
+            <div class="rp-detail-desc">${tr('Member')}: ${escapeHtml(memberLabel(row))}</div>
           </div>
-        `;
-      }).join('')}
+          <div class="rp-detail-value">${tr("Occupied")}</div>
+        </div>
+      `).join('')}
     ` : ''}
   `;
 
@@ -549,6 +599,39 @@ function escapeHtml(s) {
 }
 
 async function exportReport(tab) {
+  const generation = reportGeneration;
+  let snapshot = occupancy;
+  if (tab === 1) {
+    const viewedAt = Date.now();
+    snapshot = {
+      clientId: Number(store.activeClientId),
+      uid: store.authUser?.uid,
+      marina: store.activeMarina?.name || String(store.activeClientId),
+      viewedAt,
+      rows: getExpiringDocuments(viewedAt).map(document => {
+        const expiry = toMs(document.expiryDate);
+        return {
+          vessel: boatsCache[Number(document.boatId)] || itUI('Unknown boat'),
+          name: document.name || tr('Untitled'),
+          type: tr(document.type || 'Other'),
+          expiryDate: fmtDate(expiry),
+          expired: expiry < viewedAt
+        };
+      })
+    };
+  }
+  try {
+    await downloadReport(tab, generation, snapshot);
+  } catch (error) {
+    console.error('[reports] PDF export failed', error);
+    if (generation === reportGeneration) {
+      toast(tr('Could not load PDF export. Try again.'), { kind: 'error' });
+    }
+  }
+}
+
+async function downloadReport(tab, generation, snapshot) {
+  if (tab === 2 && !snapshot) return;
   if (!window.jspdf?.jsPDF) {
     await new Promise((resolve, reject) => {
       const s = document.createElement('script');
@@ -559,6 +642,15 @@ async function exportReport(tab) {
     });
   }
   const { jsPDF } = window.jspdf;
+  if (generation !== reportGeneration) return;
+  if (tab === 1) {
+    await downloadExpiringDocuments(jsPDF, snapshot, generation);
+    return;
+  }
+  if (tab === 2) {
+    await downloadOccupancy(jsPDF, snapshot, generation);
+    return;
+  }
   const titles = ['Unpaid Invoices', 'Expiring Documents', 'Occupancy', 'Revenue', 'Inspections'];
   const title = titles[tab] || itUI('Report');
   const generated = new Date().toLocaleString(uiLocale());
@@ -589,6 +681,123 @@ async function exportReport(tab) {
   toast(tr('Report exported'), { kind: 'success' });
 }
 
+async function createTableReport(JsPdf, snapshot, generation, labels, widths) {
+  // Embed a Unicode font for translated labels and names entered by marina staff.
+  const response = await fetch(new URL('../../assets/fonts/DejaVuSans.ttf', import.meta.url));
+  if (!response.ok) throw new Error('Report PDF font unavailable');
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  let font = '';
+  for (const byte of bytes) font += String.fromCharCode(byte);
+  if (generation !== reportGeneration || Number(store.activeClientId) !== snapshot.clientId
+      || store.authUser?.uid !== snapshot.uid) return;
+
+  const pdf = new JsPdf({ putOnlyUsedFonts: true });
+  pdf.addFileToVFS('DejaVuSans.ttf', btoa(font));
+  pdf.addFont('DejaVuSans.ttf', 'DejaVuSans', 'normal');
+  pdf.setFont('DejaVuSans', 'normal');
+  const right = pdf.internal.pageSize.getWidth() - 14;
+  const bottom = pdf.internal.pageSize.getHeight() - 14;
+  const rtl = uiLocale()?.startsWith('ar-');
+  let y = 20;
+
+  function paragraph(text, size = 10) {
+    pdf.setFontSize(size);
+    const lines = pdf.splitTextToSize(text, right - 14);
+    pdf.text(lines, rtl ? right : 14, y, { align: rtl ? 'right' : 'left' });
+    y += lines.length * (size > 12 ? 8 : 5);
+  }
+
+  function tableRow(values, heading = false) {
+    pdf.setFontSize(9);
+    const cells = values.map((value, index) => pdf.splitTextToSize(String(value), widths[index] - 3));
+    const rowHeight = Math.max(...cells.map(lines => lines.length)) * 4.5 + 3;
+    if (y + rowHeight > bottom && !heading) {
+      pdf.addPage();
+      y = 20;
+      tableRow(labels, true);
+    }
+
+    let x = rtl ? right : 14;
+    cells.forEach((lines, index) => {
+      pdf.text(lines, x, y, { align: rtl ? 'right' : 'left', lineHeightFactor: 1.35 });
+      x += (rtl ? -1 : 1) * widths[index];
+    });
+    y += rowHeight;
+    pdf.setDrawColor(heading ? 125 : 218);
+    pdf.line(14, y - 4, right, y - 4);
+  }
+
+  function heading(title) {
+    paragraph(title, 18);
+    paragraph(snapshot.marina);
+    paragraph(`${tr('Date')}: ${fmtDate(snapshot.viewedAt)}`);
+    if (rtl) {
+      paragraph(tr('Generated:'));
+      paragraph(new Date().toLocaleString('en-GB', { hourCycle: 'h23' }));
+    } else {
+      paragraph(`${tr('Generated:')} ${new Date().toLocaleString(uiLocale())}`);
+    }
+    y += 3;
+  }
+
+  function table(title, rows) {
+    y += 3;
+    if (y + 23 > bottom) {
+      pdf.addPage();
+      y = 20;
+    }
+    paragraph(title, 13);
+    tableRow(labels, true);
+    for (const row of rows) tableRow(row);
+  }
+
+  function save(filename) {
+    pdf.save(filename);
+    toast(tr('Report exported'), { kind: 'success' });
+  }
+
+  return { heading, paragraph, table, save };
+}
+
+async function downloadExpiringDocuments(JsPdf, snapshot, generation) {
+  const report = await createTableReport(JsPdf, snapshot, generation,
+    ['Vessel', 'Document Name', 'Type', 'Expiry Date', 'Status'].map(label => tr(label)),
+    [32, 49, 43, 30, 28]);
+  if (!report) return;
+
+  const expired = snapshot.rows.filter(row => row.expired).length;
+  report.heading(tr('Expiring Documents'));
+  report.paragraph(tr('By Status'), 13);
+  report.paragraph(`${tr('Total Expiring')}: ${snapshot.rows.length}`);
+  report.paragraph(`${tr('Expired')}: ${expired}`);
+  report.paragraph(`${tr('Expiring')}: ${snapshot.rows.length - expired}`);
+  report.table(tr('Details'), snapshot.rows.map(row => [
+    row.vessel, row.name, row.type, row.expiryDate, tr(row.expired ? 'Expired' : 'Expiring')
+  ]));
+  report.save('Expiring-Document.pdf');
+}
+
+async function downloadOccupancy(JsPdf, snapshot, generation) {
+  const report = await createTableReport(JsPdf, snapshot, generation,
+    ['Berth', 'Vessel', 'Member', 'Status'].map(label => tr(label)), [34, 51, 61, 36]);
+  if (!report) return;
+
+  const { summary } = snapshot;
+  report.heading(tr('Occupancy'));
+  report.paragraph(tr('By Status'), 13);
+  for (const [key, value] of [
+    ['Occupancy Rate', `${summary.rate.toFixed(1)}%`],
+    ['Total Berths', summary.total], ['Occupied', summary.occupied],
+    ['Booked', summary.booked], ['Available', summary.available], ['Maintenance', summary.maintenance]
+  ]) {
+    report.paragraph(`${tr(key)}: ${value}`);
+  }
+  report.table(tr('Occupied Berths'), snapshot.rows.map(row => [
+    row.berth, row.vessel || tr('Unknown vessel'), memberLabel(row), tr('Occupied')
+  ]));
+  report.save('Occupancy.pdf');
+}
+
 function getDetailRows(tab) {
   const rows = [];
 
@@ -599,29 +808,6 @@ function getDetailRows(tab) {
         left: inv.boatName || itUI('Unknown boat'),
         mid: `${inv.description || ''} – Due: ${fmtDate(inv.dueDate)}`,
         right: fmtMoney(inv.amount, inv.currency)
-      });
-    });
-  } else if (tab === 1) {
-    const now = Date.now();
-    const cutoff = now + 30 * 24 * 60 * 60 * 1000;
-    const expiring = documentsCache.filter(d => {
-      const e = toMs(d.expiryDate);
-      return e > 0 && e <= cutoff;
-    });
-    expiring.forEach(d => {
-      rows.push({
-        left: boatsCache[Number(d.boatId)] || itUI('Unknown boat'),
-        mid: `${d.name || ''} (${d.type || ''})`,
-        right: `Expires ${fmtDate(toMs(d.expiryDate))}`
-      });
-    });
-  } else if (tab === 2) {
-    const occupied = berthsCache.filter(b => String(b.status || '').toUpperCase() === 'OCCUPIED');
-    occupied.forEach(b => {
-      rows.push({
-        left: b.berthNumber || '',
-        mid: b.boatId ? (boatsCache[Number(b.boatId)] || 'Unknown') : 'Unknown',
-        right: 'Occupied'
       });
     });
   } else if (tab === 3) {

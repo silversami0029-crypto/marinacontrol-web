@@ -1,6 +1,8 @@
 /* Loaded after the existing styles. English retains its original layout. */
 .language-picker { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-block:14px; }
 .language-picker select { color:inherit; background:var(--color-surface,#151a20); border:1px solid #388dcc; border-radius:8px; padding:8px 12px; font:inherit; }
+.account-card .language-picker { flex-wrap:wrap; padding-inline:16px; }
+.account-card .language-picker select { min-width:0; max-width:100%; }
 html[dir="rtl"] body { font-family:Tahoma,Arial,sans-serif; }
 html[dir="rtl"] .drawer { left:auto; right:0; border-right:0; border-left:1px solid var(--color-divider); transform:translateX(100%); }
 html[dir="rtl"] .drawer.is-open { transform:translateX(0); }

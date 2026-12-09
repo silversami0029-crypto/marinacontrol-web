@@ -1,3 +1,4 @@
+import { summarizeCurrentBerths } from '../util/BerthSummary.js';
 import { isDockMaster } from '../roles.js';
 import { sheetCloseButton } from '../ui/sheetClose.js';
 import { italianUI as itUI } from '../i18n.js';
@@ -57,7 +58,7 @@ export function unmountBerthsScreen() {
   pierMap?.destroy();
   pierMap = null;
 }
-let berthDateView = { mode: 'TODAY', start: null, end: null, label: 'Viewing: Today' };
+let berthDateView = { mode: 'TODAY', start: null, end: null, label: t('Viewing: Today') };
 
 export function mountBerthsScreen() {
   if (!store.activeClientId) {
@@ -71,7 +72,7 @@ export function mountBerthsScreen() {
 
   unmountBerthsScreen();
   searchQuery = '';
-  berthDateView = { mode: 'TODAY', start: null, end: null, label: 'Viewing: Today' };
+  berthDateView = { mode: 'TODAY', start: null, end: null, label: t('Viewing: Today') };
   store.berthBookings = [];
 
   const screen = document.getElementById('screen');
@@ -237,7 +238,7 @@ function showBerthDateFilterSheet() {
   sheet.querySelector('.berth-date-cancel').addEventListener('click', close);
   sheet.querySelector('#dateViewToday').addEventListener('click', () => {
     close();
-    berthDateView = { mode: 'TODAY', start: null, end: null, label: 'Viewing: Today' };
+    berthDateView = { mode: 'TODAY', start: null, end: null, label: t('Viewing: Today') };
     updateDateFilterLabel();
     renderBerthGrid();
     updateSummary();
@@ -327,9 +328,11 @@ function showDateInputSheet(isRange) {
     }
 
     const end = isRange ? selectedEnd : nextLocalDay(start);
-    const label = isRange
-      ? `Stay: ${formatShortDate(start)} – ${formatShortDate(selectedEnd)}`
-      : `Viewing: ${formatLongDate(start)}`;
+    const label = getLocale().startsWith('ar')
+      ? (isRange
+        ? t('Stay: {start} – {end}', { start: formatShortDate(start), end: formatShortDate(selectedEnd) })
+        : t('Viewing: {date}', { date: formatLongDate(start) }))
+      : (isRange ? `Stay: ${formatShortDate(start)} – ${formatShortDate(selectedEnd)}` : `Viewing: ${formatLongDate(start)}`);
 
     berthDateView = { mode: isRange ? 'RANGE' : 'DATE', start, end, label };
     updateDateFilterLabel();
@@ -449,15 +452,10 @@ function updateSummary() {
     return;
   }
 
-  const occupied = berths.filter(b => b.status === 'OCCUPIED').length;
-  const maintenance = berths.filter(b => b.status === 'MAINTENANCE').length;
-  const available = berths.filter(b => b.status === 'AVAILABLE').length;
-  const booked = (store.berthBookings || [])
-    .filter(b => String(b.status || '').toUpperCase() === 'CONFIRMED')
-    .reduce((ids, b) => ids.add(Number(b.berthId)), new Set()).size;
+  const { occupied, maintenance, available, booked, rate } =
+    summarizeCurrentBerths(berths, store.berthBookings || []);
   const alerts = 0;
-
-  const pct = total > 0 ? Math.round((occupied * 100) / total) : 0;
+  const pct = Math.round(rate);
 
   el.innerHTML = `
     <div>${t("Occupied:")} <b>${occupied}</b> (${pct}${itUI("%) Total:")} <b>${total}</b></div>

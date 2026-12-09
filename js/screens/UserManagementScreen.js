@@ -1,3 +1,4 @@
+import { showImportUsersSheet } from './ImportUsersSheet.js';
 import { roleLabel } from '../roles.js';
 import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
@@ -125,7 +126,7 @@ if (umHelpBtn) umHelpBtn.addEventListener('click', showUserManagementHelp);
 
   document
     .getElementById('umFabAdd')
-    .addEventListener('click', showAddUserSheet);
+    .addEventListener('click', showAddUserChooser);
 
   document
     .getElementById('umBulkBtn')
@@ -795,6 +796,120 @@ function showRoleSheet(user) {
 /* ============================================================
    ADD USER SHEET
    ============================================================ */
+
+function showAddUserChooser() {
+  const clientId = Number(store.activeClientId);
+  const backdrop = document.createElement('div');
+  backdrop.className = 'sheet-backdrop';
+
+  const sheet = document.createElement('div');
+  sheet.className = 'sheet';
+
+  sheet.innerHTML = `
+   
+      <div class="user-sheet-header"
+  style="position:sticky;top:0;z-index:2;flex-shrink:0;display:flex;align-items:center;min-height:48px;background:var(--color-surface, #1C222A);">
+
+ <div class="sheet-title"
+    style="flex:1;margin:0;padding:12px 48px;text-align:center;">
+    ${tr("Add User")}
+  </div>
+
+  <button type="button" id="iv-close" aria-label="${itUI("Close user sheet")}"
+    style="position:absolute;right:0;top:2px;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:8px;background:transparent;color:#F5F7F9;cursor:pointer;">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+      stroke="currentColor" stroke-width="2" stroke-linecap="round"
+      aria-hidden="true">
+      <path d="M6 6l12 12M18 6L6 18"/>
+    </svg>
+  </button>
+</div>
+
+    <div class="sheet-gap-8"></div>
+
+    <div class="sheet-item" id="umAddSingle">
+      <div class="sheet-item-icon">
+        <svg class="sheet-icon" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+      </div>
+      <div class="sheet-item-text">
+        <div class="sheet-item-title">${tr("Add Single User")}</div>
+        <div class="sheet-item-subtitle">${tr("Add one user manually with all details")}</div>
+      </div>
+      <div class="sheet-chevron">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+             stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 6 15 12 9 18"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="sheet-gap-8"></div>
+
+    <div class="sheet-item" id="umBulkImport">
+      <div class="sheet-item-icon">
+        <svg class="sheet-icon" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+      </div>
+      <div class="sheet-item-text">
+        <div class="sheet-item-title">${tr("Bulk Import")}</div>
+        <div class="sheet-item-subtitle">${tr("Import multiple users from a CSV file")}</div>
+      </div>
+      <div class="sheet-chevron">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+             stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 6 15 12 9 18"/>
+        </svg>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('modalRoot').append(backdrop, sheet);
+  requestAnimationFrame(() => {
+    backdrop.classList.add('is-open');
+    sheet.classList.add('is-open');
+  });
+
+  let closing = false;
+  const close = (openNext) => {
+    if (closing) return;
+    closing = true;
+    backdrop.classList.remove('is-open');
+    sheet.classList.remove('is-open');
+    setTimeout(() => {
+      const stillMounted = sheet.isConnected;
+      backdrop.remove();
+      sheet.remove();
+      if (stillMounted && clientId === Number(store.activeClientId) && store.activeRole === 'admin') openNext?.();
+    }, 220);
+  };
+
+  backdrop.addEventListener('click', () => close());
+  sheet.querySelector('#iv-close').addEventListener('click', () => close());
+  sheet.querySelector('#umAddSingle').addEventListener('click', () => close(showAddUserSheet));
+  sheet.querySelector('#umBulkImport').addEventListener('click', () => {
+    close(() => {
+      showImportUsersSheet({
+        clientId,
+        roles: ADD_ROLES,
+        createUser: httpsCallable(functions, 'createMarinaUser'),
+        listUsers: httpsCallable(functions, 'listMarinaUsers'),
+        refreshUsers: loadUsers
+      });
+    });
+  });
+}
 
 function showAddUserSheet() {
   const backdrop = document.createElement('div');

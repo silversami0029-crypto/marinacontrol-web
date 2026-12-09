@@ -2,7 +2,7 @@ import {onActiveBoatRows} from '../util/BoatLifecycle.js';
 import { italianUI as itUI } from '../i18n.js';
 import {readYardWorkPackages,maintenanceScope,launchLabel} from '../util/YardWorkPackageApi.js';
 import { maintenanceColours, maintenanceVisible, isFleetOpenMaintenance } from '../util/MaintenanceState.js';
-import { t as tr, getLocale as uiLocale } from '../i18n.js';
+import { t as tr, getLocale as uiLocale, dockWalkRecordLabel } from '../i18n.js';
 // js/screens/MaintenanceScreen.js
 import { store } from '../store.js';
 import { toast } from '../ui/toast.js';
@@ -361,7 +361,7 @@ function renderList() {
         </div>
 
         <div class="mt-info">
-          <div class="mt-title">${escapeHtml(m.type || itUI('Maintenance'))}</div>
+          <div class="mt-title">${escapeHtml(dockWalkRecordLabel(m.type) || itUI('Maintenance'))}</div>
           ${m.archived ? `<div class="mt-assigned maintenance-archived">${tr('Archived')}</div>` : ''}
           ${m.workPackageName?`<div class="mt-assigned">${itUI("Work package:")} ${escapeHtml(m.workPackageName)}</div>`:''}
           <div class="mt-assigned">${escapeHtml(launchLabel(m))}</div>

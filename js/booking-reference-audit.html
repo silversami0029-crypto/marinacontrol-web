@@ -28,7 +28,7 @@
 import { db, auth } from './firebase.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { collection, query, where, limit, startAfter, getDocsFromServer, doc, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
-import { getLanguage } from './i18n.js';
+import { getLanguage, t } from './i18n.js';
 import { auditBookingReferences } from './util/BookingReferenceAudit.js';
 
 const words = {
@@ -38,7 +38,8 @@ const words = {
   ar: ['تدقيق مراجع الحجوزات','للقراءة فقط. لا يتم تغيير أي سجلات.','معرف المارينا','بدء التدقيق','تنزيل التقرير (JSON)','العودة إلى التطبيق','سجل الدخول إلى التطبيق أولاً ثم عد إلى هذه الصفحة.','جارٍ قراءة سجلات الخادم…','فشل التدقيق. لم يتم إنشاء تقرير كامل.','لم يتم العثور على مشاكل مراجع في هذه اللقطة.','القارب / الحجز','النتيجة','المرجع / الخيارات','جاهز. ابدأ التدقيق للمارينا المحددة.','معرف المارينا غير صالح.','تغير تسجيل الدخول. أعد تشغيل التدقيق.']
 };
 const language = getLanguage();
-const text = words[language] || words.en;
+const text = ['fr', 'el'].includes(language) ? words.en.map(key => t(key)) : words[language] || words.en;
+if (['fr', 'el'].includes(language)) document.title = `MarinaControl — ${text[0]}`;
 document.documentElement.lang = language;
 document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
 const ids = ['heading','intro','marinaLabel','run','download','back'];
@@ -93,7 +94,7 @@ button.addEventListener('click', async () => {
     report = auditBookingReferences({clientId,bookings,berths,requests});
     report.marinaName = String(marina.data().name || '');
     summary.textContent = `${report.marinaName} · ${JSON.stringify(report.counts)} · ${report.generatedAt}`;
-    status.textContent = report.issues.length ? 'Review the findings below. Candidate berths are suggestions for investigation, not approved corrections.' : text[9];
+    status.textContent = report.issues.length ? t('Review the findings below. Candidate berths are suggestions for investigation, not approved corrections.') : text[9];
     for (const issue of report.issues) {
       const row = document.createElement('tr');
       for (const value of [

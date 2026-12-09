@@ -3,6 +3,7 @@ import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 import { t } from '../i18n.js';
 // js/components/TopBar.js
+import { renderHeaderLogo } from '../headerLogo.js';
 import { store } from '../store.js';
 import { toggleDrawer, goHome } from './Drawer.js';
 import {
@@ -27,6 +28,7 @@ export function renderTopBar(route) {
   if (titleEl) titleEl.textContent = store.activeMarina?.name || TITLES[route] || itUI('MarinaControl');
 
   wireDrawerButton();
+  renderHeaderLogo(store.authUser ? store.activeClientId : 0);
   wireHomeLinks();
   renderMarinaSelector();
   const syncEl = document.getElementById('topbarSync');
@@ -206,6 +208,7 @@ function renderMarinaSelector() {
 }
 
 export function resetTopBarNotifications() {
+  renderHeaderLogo(0);
   notificationUnsubscribe?.();
   notificationUnsubscribe = null;
   notificationKey = '';

@@ -6,6 +6,7 @@ import { t, getLocale, languagePicker, getLanguage } from '../i18n.js';
 import { store } from '../store.js';
 import { auth } from '../firebase.js';
 import { getMyMarinas } from '../db.js';
+import { readHeaderLogo, readLogoFile, renderHeaderLogo, saveHeaderLogo } from '../headerLogo.js';
 import { esc } from '../utils.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
 
@@ -117,6 +118,7 @@ export function showManageMarinasSheet() {
         ${m.role === 'admin' && Number(m.isActive) === 1 && !m.archived ? `
           <div style="display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-top:8px;">
             <button type="button" data-invite="${Number(m.id)}" style="${buttonStyle}">${t("Show Invite Code")}</button>
+            ${m.lifecycle !== 'DELETING' ? `<button type="button" data-header-logo="${Number(m.id)}" style="${buttonStyle}">${t('Header Logo')}</button>` : ''}
             <div data-invite-panel="${Number(m.id)}" hidden style="flex:1;min-width:200px;border:1px solid #0A8EF7;border-radius:8px;padding:10px;background:#151A20;">
               <div data-invite-message role="status" aria-live="polite" style="font-size:13px;overflow-wrap:anywhere;"></div>
               <div data-invite-controls hidden>
@@ -129,6 +131,12 @@ export function showManageMarinasSheet() {
           </div>` : ''}
         ${m.role === 'admin' ? `<div class="ml-actions">${m.lifecycle === 'DELETING' ? (m.canResume ? `<button type="button" data-resume="${Number(m.id)}" style="${buttonStyle}">${lt('Resume deletion', 'استئناف الحذف')}</button>` : '') : `<button type="button" data-lifecycle="${m.archived ? 'RESTORE' : 'ARCHIVE'}" data-marina="${Number(m.id)}" style="${buttonStyle}color:var(--accent-teal,#26A69A);">${m.archived ? lt('Restore marina', 'استعادة المارينا') : lt('Archive marina', 'أرشفة المارينا')}</button><button type="button" data-lifecycle="DELETE" data-marina="${Number(m.id)}" style="${buttonStyle}color:var(--color-danger,#FF8A80);">${lt('Delete marina', 'حذف المارينا')}</button>`}</div>` : ''}
       </div>`).join('') || `<p class="ml-empty">${!hasManaged ? lt('Loading marinas…', 'جارٍ تحميل المارينات…') : visibility === 'archived' ? lt('No archived marinas.', 'لا توجد مارينات مؤرشفة.') : lt('No marinas in this view.', 'لا توجد مارينات في هذا العرض.')}</p>`;
+    $('#mmList').querySelectorAll('[data-header-logo]').forEach(button => {
+      button.onclick = () => {
+        const marina = managed.find(m => Number(m.id) === Number(button.dataset.headerLogo));
+        if (marina) showHeaderLogoForm(marina);
+      };
+    });
     $('#mmList').querySelectorAll('[data-lifecycle]').forEach(button => button.onclick = () => run(async () => {
       const clientId = Number(button.dataset.marina), action = button.dataset.lifecycle;
       const preview = await call('getMarinaLifecyclePreview', {clientId, sourceClientId});
@@ -261,6 +269,59 @@ export function showManageMarinasSheet() {
   $('#mmRefresh').addEventListener('click', () => run(async () => {
     await loadManaged(); status(lt('Marina list refreshed.', 'تم تحديث قائمة المارينات.'));
   }));
+  function showHeaderLogoForm(marina, focus = true) {
+    const clientId = Number(marina.id);
+    const settings = readHeaderLogo(clientId);
+    const form = $('#mmForm');
+    form.innerHTML = `
+      <div class="ml-actions" style="margin-top:16px;">
+        <strong style="width:100%;">${t('Header Logo')} · ${esc(marina.name)}</strong>
+        <p style="width:100%;margin:0;color:#AEB6C1;">${t('Saved for this marina in this browser.')}</p>
+        <button type="button" data-logo-default style="${buttonStyle}" aria-pressed="${!settings.enabled}">${t('MarinaControl logo')}</button>
+        ${settings.image ? `<button type="button" data-logo-saved style="${buttonStyle}" aria-pressed="${settings.enabled}">${t('Use saved marina logo')}</button>` : ''}
+        <button type="button" data-logo-upload style="${buttonStyle}">${t(settings.image ? 'Replace marina logo' : 'Upload marina logo')}</button>
+        <input type="file" accept="image/png,image/jpeg,image/webp" hidden>
+      </div>`;
+    const defaultButton = form.querySelector('[data-logo-default]');
+    const upload = form.querySelector('[data-logo-upload]');
+    const file = form.querySelector('input');
+    if (focus) {
+      status('');
+      form.scrollIntoView({ block: 'nearest' });
+      defaultButton.focus({ preventScroll: true });
+    }
+
+    function apply(value, message, control) {
+      validSession();
+      const target = managed.find(m => Number(m.id) === clientId);
+      if (target?.role !== 'admin' || Number(target.isActive) !== 1
+          || target.archived || target.lifecycle === 'DELETING') {
+        throw new Error(t('This marina is no longer available for editing.'));
+      }
+      saveHeaderLogo(clientId, value);
+      renderHeaderLogo(store.activeClientId);
+      showHeaderLogoForm(target, false);
+      form.querySelector(control)?.focus({ preventScroll: true });
+      status(t(message));
+      $('#mmStatus').scrollIntoView({ block: 'nearest' });
+    }
+
+    defaultButton.onclick = () => run(() => apply(
+      { ...readHeaderLogo(clientId), enabled: false }, 'MarinaControl logo selected.', '[data-logo-default]'));
+    const saved = form.querySelector('[data-logo-saved]');
+    if (saved) saved.onclick = () => run(() => apply(
+      { ...readHeaderLogo(clientId), enabled: true }, 'Marina logo selected.', '[data-logo-saved]'));
+    upload.onclick = () => file.click();
+    file.onchange = () => {
+      const selected = file.files[0];
+      file.value = '';
+      if (selected) run(async () => {
+        const image = await readLogoFile(selected);
+        apply({ image, enabled: true }, 'Marina logo saved.', '[data-logo-upload]');
+      });
+    };
+  }
+
   function showForm(mode) {
     const adding = mode === 'add';
     $('#mmForm').innerHTML = `

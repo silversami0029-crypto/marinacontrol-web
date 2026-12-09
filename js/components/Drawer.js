@@ -73,10 +73,11 @@ const SECTIONS = [
   },
   {
     id: 'customers',
-    title: 'CUSTOMERS',
+   // title: 'CUSTOMERS',
+    title: 'MEMBERS',
     icon: ICONS.customers,
     items: [
-      { id: 'customer-dir', label: 'Customer Directory', route: '#/customer-directory' },
+      { id: 'customer-dir', label: 'Member Directory', route: '#/customer-directory' },
       { id: 'live-360',     label: '360° Client View',  route: '#/client-360' }
     ]
   },

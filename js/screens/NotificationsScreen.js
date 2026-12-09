@@ -1,7 +1,7 @@
 import {serviceLabel as serviceText} from './BookingServiceLabels.js';
 import { isStaffWorkUser, isInspectorUser } from '../roles.js';
 import { italianUI as itUI } from '../i18n.js';
-import { t as tr, getLocale as uiLocale } from '../i18n.js';
+import { t as tr, getLocale as uiLocale, dockWalkRecordLabel } from '../i18n.js';
 // js/screens/NotificationsScreen.js
 import { store } from '../store.js';
 import { doc, updateDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
@@ -126,6 +126,9 @@ function formatType(type) {
 
 function notificationMessage(item) {
   const raw = String(item.message || '');
+  if (['DOCK_WALK_REVIEW', 'STAFF_WORK'].includes(item.type)) {
+    return `<bdi dir="auto">${escapeHtml(dockWalkRecordLabel(raw, item.type === 'DOCK_WALK_REVIEW'))}</bdi>`;
+  }
   // Translate generated labels only; isolate vessel names and references.
   if (!String(item.type || '').startsWith('BOOKING')) {
     return `<bdi dir="auto">${escapeHtml(raw)}</bdi>`;

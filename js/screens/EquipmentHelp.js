@@ -1,8 +1,9 @@
-import { italianUI as itUI } from '../i18n.js';
-import { t as tr, getLocale as uiLocale } from '../i18n.js';
+import { t as tr, getLanguage } from '../i18n.js';
+import { equipmentHelpCopy } from './EquipmentHelpCopy.js';
 // js/screens/EquipmentHelp.js
 
 export function showEquipmentHelp() {
+  const copy = equipmentHelpCopy[getLanguage()] ?? equipmentHelpCopy.en;
   const backdrop = document.createElement('div');
   backdrop.className = 'help-backdrop';
 
@@ -27,30 +28,27 @@ export function showEquipmentHelp() {
       <div class="help-section-title">${tr("What can you track?")}</div>
 
       <div class="help-cat-grid">
-        <div class="help-cat">${tr("⚙️ Engine")}</div>
-        <div class="help-cat">${tr("🧭 Navigation")}</div>
-        <div class="help-cat">${tr("📻 Communication")}</div>
-        <div class="help-cat">${tr("🛟 Safety")}</div>
-        <div class="help-cat">${tr("⚓ Ground Tackle")}</div>
-        <div class="help-cat">${tr("🔋 Electrical")}</div>
-        <div class="help-cat">${tr("🚽 Plumbing")}</div>
-        <div class="help-cat">${tr("🌀 HVAC")}</div>
+        ${[
+          'Engine', 'Generator', 'Navigation', 'Electronics', 'Safety', 'Galley',
+          'HVAC', 'Refrigeration', 'Deck', 'Rigging', 'Electrical - Battery', 'Plumbing - Pumps'
+        ].map(type => `<div class="help-cat">${tr(type)}</div>`).join('')}
       </div>
 
       <div class="help-divider"></div>
 
       <div class="help-section-title">${tr("How to add equipment?")}</div>
 
-      ${step('1', itUI('Type'), itUI('Select equipment type (Engine, Navigation, Safety, etc.)'))}
-      ${step('2', itUI('Manufacturer'), itUI('Enter manufacturer name (Yanmar, Garmin, Icom, etc.)'))}
-      ${step('3', itUI('Location'), itUI('Specify location (Engine Room, Flybridge, Pilothouse, etc.)'))}
-      ${step('4', itUI('Model'), itUI('Add model number (optional but recommended)'))}
-      ${step('5', itUI('Notes'), itUI('Add notes (serial number, installation date, warranty info)'))}
+      ${step('1', `${tr('Type')} / ${tr('Manufacturer')}`, copy.required)}
+      ${step('2', tr('Status'), copy.optional)}
+      ${step('3', tr('Notes'), copy.notes)}
 
       <div class="help-divider"></div>
 
       <div class="help-section-title">${tr("💡 Pro Tips")}</div>
-      <div class="help-tips">${tr("• Include serial numbers for warranty claims • Take photos of equipment nameplates • Add purchase date and cost for insurance • Link Inventory records to each equipment • Update when equipment is serviced or replaced")}</div>
+      <div class="help-tips">
+        <div>• ${copy.photo}</div>
+        <div>• ${copy.condition}</div>
+      </div>
 
       <div class="help-footer">${tr("Need help? support@marinacontrol.co.uk")}</div>
     </div>

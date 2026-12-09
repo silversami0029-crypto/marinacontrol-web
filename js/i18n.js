@@ -1,6 +1,11 @@
+import { arabicLabels } from './i18n-ar.js';
+import { memberOperationsTranslations } from './i18n-member-operations.js';
+import { windowHelpTranslations } from './i18n-window-help.js';
 import { recentTranslations } from './i18n-recent.js';
 import { it } from './i18n-it.js';
 import { tr } from './i18n-tr.js';
+import { fr } from './i18n-fr.js';
+import { el } from './i18n-el.js';
 // UI translations only. Stored values and user content are never translated.
 const ar = {
   "Shore power": "كهرباء الرصيف",
@@ -1603,48 +1608,7 @@ const ar = {
   "Failed to save reading.": "تعذّر حفظ القراءة.",
   "Add Berth Reading": "إضافة قراءة للرصيف {berth}"
 };
-Object.assign(ar, {
-  "Booked total": "إجمالي الحجز",
-  "Bookings": "الحجوزات",
-  "Remove read notifications": "حذف الإشعارات المقروءة",
-  "One berth-day": "يوم رصيف واحد",
-  "Arrival and departure": "الوصول والمغادرة",
-  "Monthly allocation": "التوزيع الشهري",
-  "Included bookings": "الحجوزات المشمولة",
-  "Overlapping bookings": "الحجوزات المتداخلة",
-  "What the total means": "ماذا يعني الإجمالي؟",
-  "Reporting notes": "ملاحظات التقرير",
-  "Selected period": "الفترة المحددة",
-  "Incomplete records": "السجلات غير المكتملة",
-  "Reading checks": "فحص القراءات",
-  "How this metric is calculated": "كيفية حساب هذا المؤشر",
-  "Understand how your marina records contribute to each monthly total.": "تعرّف على كيفية احتساب سجلات المارينا ضمن إجمالي كل شهر.",
-  "One berth booked for one day contributes one berth-day. Several berths booked on the same day each contribute, so a monthly total can exceed 30 or 31.": "حجز رصيف واحد ليوم واحد يساوي يوم رصيف واحد. تُحتسب الأرصفة المختلفة المحجوزة في اليوم نفسه كلٌّ على حدة، لذلك قد يتجاوز الإجمالي الشهري 30 أو 31.",
-  "Arrival is included; departure is excluded. A booking from 18–21 November contributes 3 berth-days: the 18th, 19th and 20th. Two different berths booked for those dates contribute 6.": "يُحتسب يوم الوصول ولا يُحتسب يوم المغادرة. الحجز من 18 إلى 21 نوفمبر يساوي 3 أيام رصيف: 18 و19 و20. وحجز رصيفين مختلفين للفترة نفسها يساوي 6 أيام رصيف.",
-  "Each booked day belongs to its own month. A 30 November–2 December booking contributes 1 berth-day to November and 1 to December. Only days inside the selected reporting period count.": "يُحتسب كل يوم حجز ضمن شهره. الحجز من 30 نوفمبر إلى 2 ديسمبر يضيف يوم رصيف واحداً إلى نوفمبر ويوماً واحداً إلى ديسمبر. تُحتسب الأيام الواقعة ضمن فترة التقرير المحددة فقط.",
-  "Bookings must link to a known berth and have status CONFIRMED, CHECKED_IN or CHECKED_OUT. Pending enquiries, cancelled bookings, invalid dates and missing berth links do not contribute.": "يجب أن يرتبط الحجز برصيف معروف وأن تكون حالته مؤكداً أو تم تسجيل الوصول أو تم تسجيل المغادرة. تُستبعد الطلبات المعلقة والحجوزات الملغاة والتواريخ غير الصحيحة والحجوزات غير المرتبطة برصيف.",
-  "Overlapping bookings for the same berth on the same day count once.": "تُحتسب الحجوزات المتداخلة للرصيف نفسه في اليوم نفسه مرة واحدة فقط.",
-  "This shows booked demand from recorded reservations. It is not a prediction of new bookings, proof of actual occupancy or an occupancy percentage. A percentage would also require available berth-days for the same period.": "يعرض هذا المؤشر الطلب المحجوز وفق الحجوزات المسجلة. وهو ليس توقعاً لحجوزات جديدة أو إثباتاً للإشغال الفعلي أو نسبة إشغال. يتطلب حساب نسبة الإشغال معرفة أيام الأرصفة المتاحة للفترة نفسها أيضاً.",
-  "Custom dates include both selected days. First and last monthly bars may cover only part of a month.": "تشمل الفترة يومي البداية والنهاية. قد يمثل العمود الأول والأخير جزءاً من الشهر فقط.",
-  "Custom dates include both selected days. First and last monthly bars may cover only part of a month. Consumption counts when the later reading falls inside the range; the earlier baseline may be outside it.": "تشمل الفترة يومي البداية والنهاية. قد يمثل العمود الأول والأخير جزءاً من الشهر فقط. يُحتسب الاستهلاك عندما تقع القراءة الأحدث ضمن الفترة، حتى لو كانت القراءة السابقة خارجها.",
-  "The current month is incomplete. Missing records do not prove zero activity. Future consumption and income are recorded data, not forecasts.": "الشهر الحالي غير مكتمل. غياب السجلات لا يعني عدم وجود نشاط. الاستهلاك والدخل في الفترات القادمة بيانات مسجلة وليست توقعات.",
-  "• Reporting dates use UTC. • Only records for the selected marina are included. • Reopen this screen to refresh the data.": "• تستخدم تواريخ التقارير التوقيت العالمي UTC.\n• تُعرض سجلات المارينا المحددة فقط.\n• أعد فتح الشاشة لتحديث البيانات.",
-  "One berth booked for one day = one berth-day. Totals combine booked days across berths, so a month can exceed 30 or 31. Arrival counts; departure does not. Tap ⓘ for calculation details.": "حجز رصيف واحد ليوم واحد = يوم رصيف واحد. يجمع الإجمالي أيام الحجز لجميع الأرصفة، لذا قد يتجاوز 30 أو 31 في الشهر. يُحتسب يوم الوصول دون يوم المغادرة. اضغط على ⓘ لعرض تفاصيل الحساب.",
-  "New berth booking request": "طلب حجز رصيف جديد",
-  "Owner replied to date proposal": "رد المالك على التواريخ المقترحة",
-  "WhatsApp reply needs review": "رد واتساب يحتاج إلى مراجعة",
-  "Booking request": "طلب حجز",
-  "Owner reply": "رد المالك",
-  "Reply needs review": "رد يحتاج إلى مراجعة",
-  "Notification": "إشعار",
-  "Vessel details awaiting review": "بيانات القارب بانتظار المراجعة",
-  "Booking enquiry": "استفسار حجز",
-  "Enquiry": "استفسار",
-  "Reference": "المرجع",
-  "Review the owner’s response": "راجع رد المالك",
-  "Open Booking Requests to match this reply.": "افتح طلبات الحجز لربط هذا الرد بالطلب الصحيح.",
-  "Unknown sender": "مرسل غير معروف"
-});
+Object.assign(ar, arabicLabels);
 Object.assign(ar, {
   "Declined booking demand": "الطلب المرفوض على الحجوزات",
   "Decline reason": "سبب الرفض",
@@ -1805,18 +1769,190 @@ const turkishPatterns = [
   [/^(.*) coming (?:next|soon)$/, (_, label) => `${t(label)} yakında`]
 ];
 
+const frenchPatterns = [
+  [/^Overdue by (\d+) days?$/, 'En retard de $1 j'],
+  [/^Due in (\d+) days?$/, 'À échéance dans $1 j'],
+  [/^(\d+) days? ago$/, 'Il y a $1 j'],
+  [/^(\d+) hours? ago$/, 'Il y a $1 h'],
+  [/^(\d+) minutes? ago$/, 'Il y a $1 min'],
+  [/^Overdue for review \((.*)\)$/, 'Vérification en retard ($1)'],
+  [/^Today \((.*)\)$/, 'Aujourd’hui ($1)'],
+  [/^Tomorrow \((.*)\)$/, 'Demain ($1)'],
+  [/^In (\d+) days \((.*)\)$/, 'Dans $1 j ($2)'],
+  [/^Quantity updated to (.*)$/, 'Nouvelle quantité : $1'],
+  [/^Customer added: (.*)$/, 'Client ajouté : $1'],
+  [/^Crew added: (.*)$/, 'Membre d’équipage ajouté : $1'],
+  [/^Received (\d+) items?$/, 'Articles reçus : $1'],
+  [/^Imported (\d+) documents?$/, 'Documents importés : $1'],
+  [/^Imported (\d+) safety items?$/, 'Équipements de sécurité importés : $1'],
+  [/^Imported (\d+) crew members?$/, 'Membres d’équipage importés : $1'],
+  [/^Imported (\d+) customers?$/, 'Clients importés : $1'],
+  [/^Imported (\d+) boats?$/, 'Bateaux importés : $1'],
+  [/^Assigned to (.*)$/, 'Attribué à $1'],
+  [/^Delete (\d+) customers?\?$/, 'Supprimer les clients sélectionnés ($1) ?'],
+  [/^Delete (\d+) users?\?$/, 'Supprimer les utilisateurs sélectionnés ($1) ?'],
+  [/^Delete (\d+) boats?\?$/, 'Supprimer les bateaux sélectionnés ($1) ?'],
+  [/^Deleted (\d+) boats?$/, 'Bateaux supprimés : $1'],
+  [/^Deleted (\d+) berths$/, 'Places d’amarrage supprimées : $1'],
+  [/^Deleted (.*)$/, 'Suppression : $1'],
+  [/^Exported (\d+) berths$/, 'Places d’amarrage exportées : $1'],
+  [/^Berth (.*) set to (.*)$/, (_, berth, status) => `Place ${berth} · ${t(status.charAt(0).toUpperCase() + status.slice(1))}`],
+  [/^Berth (.*) updated$/, 'Place $1 mise à jour'],
+  [/^Berth (.*) deleted$/, 'Place $1 supprimée'],
+  [/^Delete berth (.*)\? This cannot be undone\.$/, 'Supprimer la place $1 ? Cette action est irréversible.'],
+  [/^Release (.*) from berth (.*)\?$/, 'Libérer la place $2 occupée par $1 ?'],
+  [/^Role updated(?: to|:) (.*)$/, (_, role) => `Nouveau rôle : ${t(role)}`],
+  [/^Booking confirmed for (.*) at berth (.*)$/, 'Réservation confirmée pour $1 à la place $2'],
+  [/^Decline the berth request for (.*)\?$/, 'Refuser la demande de réservation pour $1 ?'],
+  [/^This will permanently remove (.*)\. This cannot be undone\.$/, '$1 sera supprimé définitivement. Cette action est irréversible.'],
+  [/^Are you sure you want to delete "(.*)"\? This action cannot be undone\.$/, 'Supprimer « $1 » ? Cette action est irréversible.'],
+  [/^Imported (\d+) (?:Â·|·) skipped (\d+) (?:Â·|·) failed (\d+)$/, 'Importés : $1 · Ignorés : $2 · Échecs : $3'],
+  [/^(.*) • Individual marina$/, '$1 • Marina individuelle'],
+  [/^(.*) • (\d+) marinas?$/, '$1 • $2 marina(s)'],
+  [/^(\d+)% portfolio occupancy$/, 'Taux d’occupation du portefeuille : $1 %'],
+  [/^Expires (.*)$/, 'Expire le $1'],
+  [/^No activity matches "(.*)"$/, 'Aucune activité ne correspond à « $1 »'],
+  [/^Maintenance completed: (.*)$/, 'Maintenance terminée : $1'],
+  [/^Maintenance outstanding: (.*)$/, 'Maintenance en attente : $1'],
+  [/^Document: (.*)$/, 'Document : $1'],
+  [/^Safety: (.*)$/, 'Sécurité : $1'],
+  [/^Assigned to berth (.*)$/, 'Attribué à la place $1'],
+  [/^Due (.*)$/, 'Échéance : $1'],
+  [/^(.*) checked in$/, 'Arrivée de $1 enregistrée'],
+  [/^(.*) checked out$/, 'Départ de $1 enregistré'],
+  [/^(.*) assigned to berth (.*)$/, '$1 affecté à la place $2'],
+  [/^(.*) released from berth (.*)$/, 'Place $2 libérée par $1'],
+  [/^(.*) is now active$/, '$1 est désormais actif'],
+  [/^(.*) added to MarinaControl$/, '$1 ajouté à MarinaControl'],
+  [/^(.*) deleted$/, 'Suppression : $1'],
+  [/^(.*) added$/, 'Ajout : $1'],
+  [/^(.*) updated$/, 'Mise à jour : $1'],
+  [/^(.*) coming (?:next|soon)$/, (_, label) => `Bientôt disponible : ${t(label)}`]
+];
+
+const greekPatterns = [
+  [/^Overdue by (\d+) days?$/, "Καθυστέρηση: $1 ημ."],
+  [/^Due in (\d+) days?$/, "Λήγει σε $1 ημ."],
+  [/^(\d+) days? ago$/, "Πριν από $1 ημ."],
+  [/^(\d+) hours? ago$/, "Πριν από $1 ώρ."],
+  [/^(\d+) minutes? ago$/, "Πριν από $1 λεπ."],
+  [/^Overdue for review \((.*)\)$/, "Εκπρόθεσμος έλεγχος ($1)"],
+  [/^Today \((.*)\)$/, "Σήμερα ($1)"],
+  [/^Tomorrow \((.*)\)$/, "Αύριο ($1)"],
+  [/^In (\d+) days \((.*)\)$/, "Σε $1 ημ. ($2)"],
+  [/^Quantity updated to (.*)$/, "Νέα ποσότητα: $1"],
+  [/^Customer added: (.*)$/, "Προστέθηκε πελάτης: $1"],
+  [/^Crew added: (.*)$/, "Προστέθηκε μέλος πληρώματος: $1"],
+  [/^Received (\d+) items?$/, "Παραλήφθηκαν: $1 είδη"],
+  [/^Imported (\d+) documents?$/, "Εισήχθησαν έγγραφα: $1"],
+  [/^Imported (\d+) safety items?$/, "Εισήχθησαν είδη ασφαλείας: $1"],
+  [/^Imported (\d+) crew members?$/, "Εισήχθησαν μέλη πληρώματος: $1"],
+  [/^Imported (\d+) customers?$/, "Εισήχθησαν πελάτες: $1"],
+  [/^Imported (\d+) boats?$/, "Εισήχθησαν σκάφη: $1"],
+  [/^Assigned to (.*)$/, "Ανάθεση σε $1"],
+  [/^Delete (\d+) customers?\?$/, "Να διαγραφούν οι επιλεγμένοι πελάτες ($1);"],
+  [/^Delete (\d+) users?\?$/, "Να διαγραφούν οι επιλεγμένοι χρήστες ($1);"],
+  [/^Delete (\d+) boats?\?$/, "Να διαγραφούν τα επιλεγμένα σκάφη ($1);"],
+  [/^Deleted (\d+) boats?$/, "Διαγράφηκαν σκάφη: $1"],
+  [/^Deleted (\d+) berths$/, "Διαγράφηκαν θέσεις ελλιμενισμού: $1"],
+  [/^Deleted (.*)$/, "Διαγράφηκε: $1"],
+  [/^Exported (\d+) berths$/, "Εξήχθησαν θέσεις ελλιμενισμού: $1"],
+  [/^Berth (.*) set to (.*)$/, (_, berth, status) => `Θέση ${berth} · ${t(status.charAt(0).toUpperCase() + status.slice(1))}`],
+  [/^Berth (.*) updated$/, "Ενημερώθηκε η θέση $1"],
+  [/^Berth (.*) deleted$/, "Διαγράφηκε η θέση $1"],
+  [/^Delete berth (.*)\? This cannot be undone\.$/, "Να διαγραφεί η θέση $1; Η ενέργεια είναι μη αναστρέψιμη."],
+  [/^Release (.*) from berth (.*)\?$/, "Να ελευθερωθεί η θέση $2 από το σκάφος $1;"],
+  [/^Role updated(?: to|:) (.*)$/, (_, role) => `Νέος ρόλος: ${t(role)}`],
+  [/^Booking confirmed for (.*) at berth (.*)$/, "Η κράτηση για το σκάφος $1 στη θέση $2 επιβεβαιώθηκε"],
+  [/^Decline the berth request for (.*)\?$/, "Να απορριφθεί το αίτημα θέσης για το σκάφος $1;"],
+  [/^This will permanently remove (.*)\. This cannot be undone\.$/, "Οριστική διαγραφή: $1. Η ενέργεια είναι μη αναστρέψιμη."],
+  [/^Are you sure you want to delete "(.*)"\? This action cannot be undone\.$/, "Να διαγραφεί το στοιχείο «$1»; Η ενέργεια είναι μη αναστρέψιμη."],
+  [/^Imported (\d+) (?:Â·|·) skipped (\d+) (?:Â·|·) failed (\d+)$/, "Εισήχθησαν: $1 · Παραλείφθηκαν: $2 · Απέτυχαν: $3"],
+  [/^(.*) • Individual marina$/, "$1 • Μεμονωμένη μαρίνα"],
+  [/^(.*) • (\d+) marinas?$/, "$1 • Μαρίνα/μαρίνες: $2"],
+  [/^(\d+)% portfolio occupancy$/, "Πληρότητα χαρτοφυλακίου: $1%"],
+  [/^Expires (.*)$/, "Λήξη: $1"],
+  [/^No activity matches "(.*)"$/, "Καμία δραστηριότητα για «$1»"],
+  [/^Maintenance completed: (.*)$/, "Ολοκληρώθηκε η συντήρηση: $1"],
+  [/^Maintenance outstanding: (.*)$/, "Εκκρεμεί συντήρηση: $1"],
+  [/^Document: (.*)$/, "Έγγραφο: $1"],
+  [/^Safety: (.*)$/, "Ασφάλεια: $1"],
+  [/^Assigned to berth (.*)$/, "Αντιστοιχίστηκε στη θέση $1"],
+  [/^Due (.*)$/, "Προθεσμία: $1"],
+  [/^(.*) checked in$/, "Καταχωρίστηκε η άφιξη του σκάφους $1"],
+  [/^(.*) checked out$/, "Καταχωρίστηκε η αναχώρηση του σκάφους $1"],
+  [/^(.*) assigned to berth (.*)$/, "Το σκάφος $1 αντιστοιχίστηκε στη θέση $2"],
+  [/^(.*) released from berth (.*)$/, "Η θέση $2 ελευθερώθηκε από το σκάφος $1"],
+  [/^(.*) is now active$/, "Ενεργό σκάφος: $1"],
+  [/^(.*) added to MarinaControl$/, "Προστέθηκε στο MarinaControl: $1"],
+  [/^(.*) deleted$/, "Διαγράφηκε: $1"],
+  [/^(.*) added$/, "Προστέθηκε: $1"],
+  [/^(.*) updated$/, "Ενημερώθηκε: $1"],
+  [/^(.*) coming (?:next|soon)$/, (_, label) => `Σύντομα διαθέσιμο: ${t(label)}`],
+];
+
 const locales = new Map([
-  ['en', 'en-GB'], ['ar', 'ar-QA-u-nu-latn'], ['it', 'it-IT'], ['tr', 'tr-TR']
+  ['en', 'en-GB'], ['ar', 'ar-QA-u-nu-latn'], ['it', 'it-IT'], ['tr', 'tr-TR'], ['fr', 'fr-FR'], ['el', 'el-GR']
 ]);
-const translations = { ar, it, tr };
+const translations = { ar, it, tr, fr, el };
 // Fill gaps without replacing established translations.
-for (const [locale, additions] of Object.entries(recentTranslations)) {
-  for (const [key, value] of Object.entries(additions)) {
-    if (!Object.hasOwn(translations[locale], key)) {
-      translations[locale][key] = value;
+for (const additionsByLocale of [recentTranslations, memberOperationsTranslations, windowHelpTranslations]) {
+  for (const [locale, additions] of Object.entries(additionsByLocale)) {
+    for (const [key, value] of Object.entries(additions)) {
+      if (!Object.hasOwn(translations[locale], key)) {
+        translations[locale][key] = value;
+      }
     }
   }
 }
+
+Object.assign(ar, {
+  "Map": "الخريطة",
+  "Berth map": "خريطة الأرصفة",
+  "Berth map options": "خيارات خريطة الأرصفة",
+  "Edit layout": "تعديل المخطط",
+  "Refresh layout": "تحديث المخطط",
+  "Edit berth layout": "تعديل مخطط الأرصفة",
+  "Viewing: Today": "عرض: اليوم",
+  "Viewing: {date}": "عرض: {date}",
+  "Stay: {start} – {end}": "الإقامة: {start} – {end}",
+  "%) Total:": "٪) · الإجمالي:",
+  "Dock Walk issue needs review": "ملاحظة من جولة تفقد الأرصفة تحتاج إلى مراجعة",
+  "Dock Walk review": "مراجعة جولة تفقد الأرصفة",
+  "Dock Walk: {berth}": "جولة تفقد الأرصفة: {berth}",
+  "Berth {berth}": "الرصيف {berth}",
+  "Bollards": "مرابط القوارب",
+  "Shore Power": "كهرباء الرصيف",
+  "Pontoon": "الرصيف العائم",
+  "Loading layout…": "جارٍ تحميل المخطط…",
+  "Loading saved layout…": "جارٍ تحميل المخطط المحفوظ…",
+  "Could not load map editor.": "تعذّر فتح محرر الخريطة.",
+  "Could not prepare image.": "تعذّر تجهيز الصورة.",
+  "Could not rotate plan.": "تعذّر تدوير المخطط.",
+  "Save failed.": "تعذّر الحفظ.",
+  "An admin or manager of an active marina can edit this map.": "يمكن لمسؤول المارينا النشطة أو مديرها تعديل هذه الخريطة.",
+  "Save draft": "حفظ المسودة",
+  "Saved draft": "مسودة محفوظة",
+  "Publish layout": "نشر المخطط",
+  "Published layout": "المخطط المنشور",
+  "Saving draft…": "جارٍ حفظ المسودة…",
+  "Publishing layout…": "جارٍ نشر المخطط…",
+  "Draft saved": "تم حفظ المسودة",
+  "Preview": "معاينة",
+  "Back to editing": "العودة إلى التعديل",
+  "Reset view": "إعادة ضبط العرض",
+  "Layout options": "خيارات المخطط",
+  "Select block": "تحديد مجموعة",
+  "Select pier": "اختر المرسى",
+  "Pier / dock": "المرسى / الرصيف",
+  "All piers / docks": "جميع الأرصفة والمراسي",
+  "Upload plan": "رفع المخطط",
+  "Remove plan": "إزالة المخطط",
+  "Find berth": "البحث عن رصيف",
+  "Choose berth": "اختر رصيفًا",
+  "Needs review": "بحاجة إلى مراجعة",
+  "Enquiry reference": "مرجع الاستفسار"
+});
 
 let language = 'en';
 try { const saved = localStorage.getItem('marinacontrol.language'); language = locales.has(saved) ? saved : 'en'; } catch {}
@@ -1840,16 +1976,38 @@ export function t(key, values = {}) {
     }
   }
   if (language === 'it' && text === key) text = italianPattern(key);
+  if (['fr', 'el'].includes(language) && text === key) {
+    const rule = (language === 'el' ? greekPatterns : frenchPatterns).find(([pattern]) => pattern.test(key));
+    if (rule) text = key.replace(...rule);
+  }
   if (language === 'tr' && text === key) {
     const rule = turkishPatterns.find(([pattern]) => pattern.test(key));
     if (rule) text = key.replace(...rule);
   }
   return text.replace(/\{(\w+)\}/g, (match, name) => String(values[name] ?? match));
 }
+const dockWalkFaultLabels = new Set(['Lighting', 'Shore Power', 'Water', 'Bollards', 'Pontoon']);
+
+export function dockWalkRecordLabel(value, review = false) {
+  if (!['ar', 'fr', 'el'].includes(language)) return value;
+  const raw = String(value ?? '');
+  const match = review
+    ? /^Berth (.+?) · (.+)$/.exec(raw)
+    : /^Dock Walk: (.+?)(?: - (.+))?$/.exec(raw);
+  if (!match) return value;
+  const [, berth, faults] = match;
+  const labels = faults ? faults.split(',').map(label => label.trim()) : [];
+  if (labels.some(label => !dockWalkFaultLabels.has(label))) return value;
+  const heading = t(review ? 'Berth {berth}' : 'Dock Walk: {berth}', {berth});
+  return labels.length ? heading + ' · ' + labels.map(label => t(label)).join(', ') : heading;
+}
+
 export function languagePicker() {
-  return `<label class="language-picker">${language === 'ar' ? 'اللغة' : language === 'it' ? 'Lingua' : t('Language')}
-    <select data-language-picker aria-label="${language === 'ar' ? 'لغة الواجهة' : language === 'it' ? 'Lingua dell’interfaccia' : t('Interface language')}">
+  return `<label class="language-picker">${t('Language')}
+    <select data-language-picker aria-label="${t('Interface language')}">
       <option value="en" ${language === 'en' ? 'selected' : ''}>English</option>
+      <option value="fr" ${language === 'fr' ? 'selected' : ''}>Français</option>
+      <option value="el" ${language === 'el' ? 'selected' : ''}>Ελληνικά</option>
       <option value="it" ${language === 'it' ? 'selected' : ''}>Italiano</option>
       <option value="tr" ${language === 'tr' ? 'selected' : ''}>Türkçe</option>
       <option value="ar" ${language === 'ar' ? 'selected' : ''}>العربية</option>
@@ -1858,6 +2016,10 @@ export function languagePicker() {
 export function initLanguage() {
   document.documentElement.lang = language;
   document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+  if (['fr', 'el'].includes(language)) {
+    document.getElementById('btnTopMenu')?.setAttribute('aria-label', t('Menu'));
+    document.getElementById('btnBell')?.setAttribute('aria-label', t('Notifications'));
+  }
   document.addEventListener('change', event => {
     if (!event.target.matches('[data-language-picker]')) return;
     const next = event.target.value;
@@ -1926,7 +2088,7 @@ function italianPattern(key) {
 
 // Static UI strings. Keep the export name for existing callers.
 export function italianUI(text) {
-  if (language !== 'it' && language !== 'tr') return text;
+  if (language === 'en') return text;
   const key = String(text ?? '');
   const clean = key.replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
   const dictionary = translations[language];

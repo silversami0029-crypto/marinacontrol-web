@@ -1,3 +1,4 @@
+import { store } from '../store.js';
 import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/screens/Client360Help.js
@@ -24,6 +25,8 @@ export function showClient360Help() {
       ${step('5', itUI('Financial Snapshot'), itUI('Outstanding balance, last payment, and account status at a glance.'))}
       ${step('6', itUI('Recent Activity'), itUI('Timeline of key events: invoice payments, berth assignments, document uploads, and maintenance completions.'))}
       ${step('7', itUI('Quick Actions'), itUI('One-tap access to: Message Client, Create Invoice, Move Berth, Add Note.'))}
+
+      ${['admin', 'manager'].includes(store.activeRole) ? step('8', tr('Communication History'), tr('Log calls, emails and WhatsApp conversations manually, then filter the latest entries by channel.')) : ''}
 
       <div class="help-divider"></div>
 

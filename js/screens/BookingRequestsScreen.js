@@ -1,3 +1,5 @@
+import { toast } from '../ui/toast.js';
+import { mountBookingRequestMember } from './BookingRequestMember.js';
 import {showBookingServices, canManageBookingServices, bookingServicesTitle} from './BookingServices.js';
 import { showArrivalInformation, canManageArrival, arrivalInformationTitle } from './ArrivalInformation.js';
 import { italianUI as itUI } from '../i18n.js';
@@ -85,6 +87,7 @@ export function mountBookingRequestsScreen() {
   `;
 
   setupSearch();
+  let linkedRequestId = new URLSearchParams(location.hash.split('?')[1]).get('requestId');
   const refreshReplyReview = mountWhatsAppReplyReview(screen.querySelector("#bkrReplyReview"));
 
   const reviewRoot = screen.querySelector('#bkrReplyReview');
@@ -107,6 +110,15 @@ export function mountBookingRequestsScreen() {
     store.bookingRequests = requests;
     renderList();
     refreshReplyReview();
+    if (linkedRequestId) {
+      const linked = requests.find(request => String(request._docId) === linkedRequestId);
+      linkedRequestId = null;
+      if (linked) {
+        showDetail(linked);
+        return;
+      }
+      toast(t('Booking request unavailable'), { kind: 'error' });
+    }
     const selected = requests.find(r => String(r._docId) === String(openRequestDocId));
     if (selected && window.matchMedia("(min-width: 1100px)").matches) showDetail(selected);
     else if (!selected) { openRequestDocId = null; const panel = document.getElementById("bkrWorkspaceDetail"); if (panel) panel.innerHTML = `<p>${t("Select a request to view its details")}</p>`; }
@@ -279,6 +291,13 @@ async function showDetail(r) {
       <div class="bkr-detail-row"><span>${t("Vessel")}</span><b>${esc(vessel)}</b></div>
       <div class="bkr-detail-row"><span>${t("Enquiry reference")}</span><b dir="ltr" style="font-size:12px;overflow-wrap:anywhere;max-width:70%;">${esc(r.requestUuid || r._docId)}</b></div>
       <div class="bkr-detail-row"><span>${t("From")}</span><b>${esc(sender)}</b></div>
+      ${(r.approvedBookingDocId || r.approvedBookingUuid) ? `
+        <div data-booking-member>
+          <div class="bkr-detail-row"><span>${esc(t('Member'))}</span><b></b></div>
+          <button type="button" class="view-berth-generate" hidden></button>
+          <div role="status" aria-live="polite"></div>
+        </div>` : ''}
+
       <div class="bkr-detail-row"><span>${t("Phone")}</span><b>${esc(phone)}</b></div>
       <div class="bkr-detail-row"><span>${t("Arrival")}</span><b>${esc(arrival)}</b></div>
       <div class="bkr-detail-row"><span>${t("Departure")}</span><b>${esc(departure)}</b></div>
@@ -313,6 +332,7 @@ async function showDetail(r) {
 
   if (inline) document.getElementById('bkrWorkspaceDetail').replaceChildren(sheet);
   else document.getElementById('modalRoot').append(backdrop, sheet);
+  mountBookingRequestMember(sheet.querySelector('[data-booking-member]'), r);
   requestAnimationFrame(() => {
     backdrop.classList.add('is-open');
     sheet.classList.add('is-open');

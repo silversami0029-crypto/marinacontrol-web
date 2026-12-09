@@ -1,6 +1,7 @@
+import { showStaffBookingMember } from './StaffBookingMember.js';
 import { app } from '../firebase.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
-import { getLanguage } from '../i18n.js';
+import { getLanguage, t } from '../i18n.js';
 import { store } from '../store.js';
 import { arrivalLabel as label, setArrivalLanguage, escapeArrival as escape, safeMapUrl,
   arrivalRows, renderArrival, arrivalFields, arrivalStyle } from './ArrivalContent.js';
@@ -25,11 +26,24 @@ export function showArrivalInformation({ booking }) {
   const backdrop = document.createElement('div');
   backdrop.className = 'sheet-backdrop';
   const sheet = document.createElement('div');
-  sheet.className = 'sheet';
+  sheet.className = 'sheet arrival-admin-sheet';
   sheet.setAttribute('role', 'dialog');
   sheet.setAttribute('aria-modal', 'true');
   sheet.setAttribute('aria-label', label('Arrival information'));
-  sheet.innerHTML = `<style>${arrivalStyle}</style><div class="sheet-title">${escape(label('Arrival information'))}</div><div data-arrival-body></div><p data-arrival-error role="status"></p><div class="arrival-controls"><button class="csv-btn csv-btn--cancel" data-arrival-close>${escape(label('Close'))}</button></div>`;
+  sheet.innerHTML = `<style>${arrivalStyle}
+    .arrival-admin-sheet .arrival-controls .csv-btn {
+      color:var(--color-text-primary,#F5F7F9);
+      background:var(--color-bg,#151A20);
+      border:1px solid var(--color-water-blue,#2196F3);
+      padding-inline:12px;
+      cursor:pointer;
+    }
+    .arrival-admin-sheet .arrival-controls .csv-btn:hover:not(:disabled) { background:#26313C; }
+  </style><div class="sheet-title">${escape(label('Arrival information'))}</div><section data-arrival-member style="margin:0 16px 12px;">
+    <h3 style="margin:0 0 4px;">${escape(t('Member details (staff only)'))}</h3>
+    <div class="bkr-detail-row"><span>${escape(t('Member'))}</span><b data-member-value role="status">${escape(t('Loading...'))}</b></div>
+    <div data-member-contacts></div>
+  </section><div data-arrival-body></div><p data-arrival-error role="status"></p><div class="arrival-controls"><button class="csv-btn csv-btn--cancel" data-arrival-close>${escape(label('Close'))}</button></div>`;
   const body = sheet.querySelector('[data-arrival-body]');
   const message = sheet.querySelector('[data-arrival-error]');
   const previousFocus = document.activeElement;
@@ -84,7 +98,7 @@ export function showArrivalInformation({ booking }) {
   }
   function preview() {
     if (closed) return;
-    body.innerHTML = `${renderArrival(arrivalRows(state.booking, state.berth, state.marina), state.details)}
+    body.innerHTML = `<h3 style="margin:0 16px 8px;">${escape(t('Guest preview'))}</h3>${renderArrival(arrivalRows(state.booking, state.berth, state.marina), state.details)}
       <div class="arrival-controls"><button class="csv-btn" data-edit>${escape(label('Marina arrival details'))}</button>
       <button class="csv-btn" data-create>${escape(label(state.link.active ? 'Replace guest link' : 'Create guest link'))}</button>
       ${state.link.active ? `<button class="csv-btn" data-revoke>${escape(label('Revoke link'))}</button>` : ''}</div>
@@ -137,7 +151,15 @@ export function showArrivalInformation({ booking }) {
   requestAnimationFrame(() => { backdrop.classList.add('is-open'); sheet.classList.add('is-open'); });
   body.textContent = label('Loading arrival information…');
   sheet.querySelector('[data-arrival-close]').focus();
-  request('GET').then(data => { state = data; preview(); }).catch(error => {
+  request('GET').then(data => {
+    state = data;
+    preview();
+    void showStaffBookingMember(sheet.querySelector('[data-arrival-member]'), {
+      bookingId: String(booking._docId), clientId: context.clientId,
+      current: () => !closed && current(), close, showContacts: true
+    });
+  }).catch(error => {
+    sheet.querySelector('[data-arrival-member]').remove();
     if (!closed) message.textContent = errorText(error, 'Unable to load arrival information.');
   });
 }

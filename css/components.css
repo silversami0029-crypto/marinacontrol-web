@@ -476,6 +476,22 @@
 #topbarLogo {
   display: none !important;
 }
+@media (max-width: 767px) {
+  #topbarLogo.has-marina-header-logo {
+    display: grid !important;
+    place-items: center;
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+    background: none;
+  }
+  #topbarLogo.has-marina-header-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
 
 #appDrawer .drawer-item[data-item-id="home"].is-active svg {
   color: #000;

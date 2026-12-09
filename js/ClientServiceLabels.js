@@ -1,4 +1,7 @@
 // Shared public labels: deliberately no store, authentication or analytics imports.
+import {fr} from './i18n-fr.js';
+import {el} from './i18n-el.js';
+
 const words = {
   'Request a service': ['Richiedi un servizio', 'Hizmet talep et', 'طلب خدمة'],
   'Your requests': ['Le tue richieste', 'Talepleriniz', 'طلباتك'],
@@ -41,6 +44,8 @@ const words = {
   'Your earlier submission is ready to retry. Check your requests first.': ['Il precedente invio è pronto per un nuovo tentativo. Controlla prima le tue richieste.', 'Önceki gönderiminiz yeniden denemeye hazır. Önce taleplerinizi kontrol edin.', 'يمكن إعادة محاولة إرسال طلبك السابق. تحقق من طلباتك أولاً.']
 };
 export function clientServiceLabel(key, language = 'en') {
+  if (language === 'fr') return Object.hasOwn(fr, key) ? fr[key] : key;
+  if (language === 'el') return Object.hasOwn(el, key) ? el[key] : key;
   const index = {it: 0, tr: 1, ar: 2}[language];
   return index == null ? key : words[key]?.[index] || key;
 }

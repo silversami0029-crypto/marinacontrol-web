@@ -1,7 +1,7 @@
 import { italianUI as itUI } from '../i18n.js';
 import {launchLabel} from '../util/YardWorkPackageApi.js';
 import { maintenanceColours, maintenanceStatusColour } from '../util/MaintenanceState.js';
-import { t as tr, getLocale as uiLocale } from '../i18n.js';
+import { t as tr, getLocale as uiLocale, dockWalkRecordLabel } from '../i18n.js';
 // js/screens/MaintenanceDetailSheet.js
 
 export function showMaintenanceDetail(item) {
@@ -20,7 +20,7 @@ export function showMaintenanceDetail(item) {
   style="position:sticky;top:0;z-index:2;flex-shrink:0;display:flex;align-items:center;min-height:48px;background:var(--color-surface, #1C222A);">
 
      <div class="sheet-title" style="width:100%;box-sizing:border-box;padding:0 48px;text-align:center;">
-${escapeHtml(tr(item.type || itUI('Maintenance Details')))}
+${escapeHtml(tr(dockWalkRecordLabel(item.type) || itUI('Maintenance Details')))}
 </div>
 
   <button type="button" id="iv-close" aria-label="${itUI("Close invoice sheet")}"

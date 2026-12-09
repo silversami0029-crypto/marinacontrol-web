@@ -11,17 +11,6 @@ export function showDocumentDetail(item) {
   const sheet = document.createElement('div');
   sheet.className = 'sheet';
 
-  const now = Date.now();
-  const thirtyDays = 30 * 24 * 60 * 60 * 1000;
-  let statusText = itUI('No expiry');
-  let statusColor = '#737D89';
-
-  if (item.expiryDate) {
-    if (item.expiryDate < now) { statusText = itUI('Expired'); statusColor = '#F44336'; }
-    else if (item.expiryDate <= now + thirtyDays) { statusText = itUI('Expiring soon'); statusColor = '#FF9800'; }
-    else { statusText = itUI('Valid'); statusColor = '#4CAF50'; }
-  }
-
   sheet.innerHTML = `
     
   
@@ -43,16 +32,21 @@ export function showDocumentDetail(item) {
 
 
     <div class="md-body">
-      <div class="md-line"><span class="md-label">${tr("Type:")}</span> <span class="md-value">${escapeHtml(tr(item.type || '—'))}</span></div>
-      <div class="md-line"><span class="md-label">${tr("Status:")}</span> <span class="md-value" style="color:${statusColor};">${escapeHtml(tr(statusText))}</span></div>
-      ${item.expiryDate ? `<div class="md-line"><span class="md-label">${tr("Expiry:")}</span> <span class="md-value">${escapeHtml(formatDate(item.expiryDate))}</span></div>` : ''}
-      ${item.assignedTo ? `<div class="md-line"><span class="md-label">${tr("Responsible person:")}</span> <span class="md-value">${escapeHtml(item.assignedTo)}</span></div>` : ''}
-      ${item.notes ? `<div class="md-spacer"></div><div class="md-line"><span class="md-label">${tr("Notes:")}</span> <span class="md-value">${escapeHtml(item.notes)}</span></div>` : ''}
     </div>
 
     ${canManageWork()?`<button type="button" class="md-close-btn" id="docAssignWork">${tr('Assign work / view tasks')}</button>`:''}
     <button type="button" class="md-close-btn" id="docDetailClose">${tr("Close")}</button>
   `;
+
+  let current = item;
+  let closed = false;
+  function update(document) {
+    if (closed) return;
+    if (!document) { close(); return; }
+    current = document;
+    sheet.querySelector('.sheet-title').textContent = current.name || tr('Document');
+    sheet.querySelector('.md-body').innerHTML = documentDetails(current);
+  }
 
   document.getElementById('modalRoot').append(backdrop, sheet);
   requestAnimationFrame(() => {
@@ -61,15 +55,40 @@ export function showDocumentDetail(item) {
   });
 
   const close = () => {
+    if (closed) return;
+    closed = true;
     backdrop.classList.remove('is-open');
     sheet.classList.remove('is-open');
     setTimeout(() => { backdrop.remove(); sheet.remove(); }, 220);
   };
 
-  sheet.querySelector('#docAssignWork')?.addEventListener('click',()=>{close();setTimeout(()=>showDocumentWork(item),250);});
+  sheet.querySelector('#docAssignWork')?.addEventListener('click',()=>{close();setTimeout(()=>showDocumentWork(current),250);});
   backdrop.addEventListener('click', close);
   sheet.querySelector('#docDetailClose').addEventListener('click', close);
   sheet.querySelector('#iv-close').addEventListener('click', close);
+  update(item);
+  return update;
+}
+
+function documentDetails(item) {
+  const now = Date.now();
+  const thirtyDays = 30 * 24 * 60 * 60 * 1000;
+  let statusText = tr('No expiry');
+  let statusColor = '#737D89';
+
+  if (item.expiryDate) {
+    if (item.expiryDate < now) { statusText = tr('Expired'); statusColor = '#F44336'; }
+    else if (item.expiryDate <= now + thirtyDays) { statusText = tr('Expiring soon'); statusColor = '#FF9800'; }
+    else { statusText = tr('Valid'); statusColor = '#4CAF50'; }
+  }
+
+  return `
+      <div class="md-line"><span class="md-label">${tr("Type:")}</span> <span class="md-value">${escapeHtml(tr(item.type || '—'))}</span></div>
+      <div class="md-line"><span class="md-label">${tr("Status:")}</span> <span class="md-value" style="color:${statusColor};">${escapeHtml(statusText)}</span></div>
+      ${item.expiryDate ? `<div class="md-line"><span class="md-label">${tr("Expiry:")}</span> <span class="md-value">${escapeHtml(formatDate(item.expiryDate))}</span></div>` : ''}
+      ${item.assignedTo ? `<div class="md-line"><span class="md-label">${tr("Responsible person:")}</span> <span class="md-value">${escapeHtml(item.assignedTo)}</span></div>` : ''}
+      ${item.notes ? `<div class="md-spacer"></div><div class="md-line"><span class="md-label">${tr("Notes:")}</span> <span class="md-value">${escapeHtml(item.notes)}</span></div>` : ''}
+  `;
 }
 
 function formatDate(ts) {

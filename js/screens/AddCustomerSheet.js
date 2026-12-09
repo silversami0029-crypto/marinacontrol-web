@@ -23,7 +23,7 @@ export function showAddCustomerChooser() {
 
  <div class="sheet-title"
     style="flex:1;margin:0;padding:12px 48px;text-align:center;">
-    ${tr("Add Customer")}
+    ${tr("Add Member")}
   </div>
 
   <button type="button" id="iv-close" aria-label="${itUI("Close user sheet")}"
@@ -48,8 +48,8 @@ export function showAddCustomerChooser() {
         </svg>
       </div>
       <div class="sheet-item-text">
-        <div class="sheet-item-title">${tr("Add Single Customer")}</div>
-        <div class="sheet-item-subtitle">${tr("Add one customer manually with all details")}</div>
+        <div class="sheet-item-title">${tr("Add Single Member")}</div>
+        <div class="sheet-item-subtitle">${tr("Add one member manually with all details")}</div>
       </div>
       <div class="sheet-chevron">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
@@ -74,7 +74,7 @@ export function showAddCustomerChooser() {
       </div>
       <div class="sheet-item-text">
         <div class="sheet-item-title">${tr("Bulk Import")}</div>
-        <div class="sheet-item-subtitle">${tr("Import multiple customers from a CSV file")}</div>
+        <div class="sheet-item-subtitle">${tr("Import multiple members from a CSV file")}</div>
       </div>
       <div class="sheet-chevron">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none"

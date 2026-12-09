@@ -25,12 +25,17 @@ export function showImportCustomersSheet() {
         <li><b>email</b>${tr("— Email address")}</li>
         <li><b>phone</b>${tr("— Phone number")}</li>
         <li><b>notes</b>${tr("— Notes")}</li>
+        <li><b>status</b> — Active, Withdrawn, Terminated, Abandoned</li>
       </ul>
 
       <div class="csv-info-example-label">${tr("Example:")}</div>
       <pre class="csv-info-example">name,email,phone,notes
 John Smith,john.smith@email.com,+44 7700 123456,Prefers email contact
 Jane Doe,jane.doe@email.com,+44 7700 654321,VIP member</pre>
+      <p>${tr('Import restores deleted members when the name and email match a single record.')}</p>
+      <label><input type="checkbox" id="icUpdateMatches">
+        ${tr('Also update statuses for existing members when both name and email match')}
+      </label>
     </div>
 
     <div class="csv-info-actions">
@@ -56,14 +61,18 @@ Jane Doe,jane.doe@email.com,+44 7700 654321,VIP member</pre>
   sheet.querySelector('#icCancel').addEventListener('click', close);
   sheet.querySelector('#icChoose').addEventListener('click', () => {
     close();
-    pickAndImportCsv();
+    pickAndImportCsv(sheet.querySelector('#icUpdateMatches').checked);
   });
 }
 
 /* ============================================================
    PICK + IMPORT
    ============================================================ */
-function pickAndImportCsv() {
+function pickAndImportCsv(updateMatches) {
+  const clientId = Number(store.activeClientId);
+  const userId = store.userProfile?.userId || 0;
+  const isCurrent = () => Number(store.activeClientId) === clientId
+    && (store.userProfile?.userId || 0) === userId;
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = '.csv,.txt,text/csv';
@@ -86,7 +95,7 @@ function pickAndImportCsv() {
         return;
       }
 
-      runImportWithProgress(rows);
+      runImportWithProgress(rows, clientId, userId, { updateMatches, isCurrent });
     } catch (err) {
       console.error('[csv customers] read failed', err);
       showResultModal({
@@ -103,6 +112,9 @@ function pickAndImportCsv() {
 function parseCsv(text) {
   const lines = text.split(/\r?\n/);
   const rows = [];
+  const statusIndex = splitCsvLine(lines[0] || '').findIndex(
+    header => header.trim().toLowerCase() === 'status'
+  );
 
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i];
@@ -115,7 +127,8 @@ function parseCsv(text) {
       name:  parts[0]?.trim() ?? '',
       email: parts[1]?.trim() ?? '',
       phone: parts[2]?.trim() ?? '',
-      notes: parts[3]?.trim() ?? ''
+      notes: parts[3]?.trim() ?? '',
+      status: parts[statusIndex]?.trim() ?? ''
     });
   }
 
@@ -142,7 +155,7 @@ function splitCsvLine(line) {
   return result;
 }
 
-async function runImportWithProgress(rows) {
+async function runImportWithProgress(rows, clientId, userId, options) {
   const backdrop = document.createElement('div');
   backdrop.className = 'confirm-backdrop is-open';
 
@@ -162,10 +175,8 @@ async function runImportWithProgress(rows) {
   const barEl      = sheet.querySelector('#importBar');
 
   try {
-    const userId = store.userProfile?.userId || 0;
-
     const result = await importCustomersFromRows(
-      store.activeClientId,
+      clientId,
       userId,
       rows,
       (done, skipped, total) => {
@@ -173,7 +184,8 @@ async function runImportWithProgress(rows) {
         const pct = total ? Math.round((processed / total) * 100) : 0;
         progressEl.textContent = tr('importProgress', {processed, total, done, skipped});
         barEl.style.width = pct + '%';
-      }
+      },
+      options
     );
 
     progressEl.textContent = tr('Done');
@@ -201,7 +213,7 @@ async function runImportWithProgress(rows) {
   }
 }
 
-function showResultModal({ success, skipped, failed, errors = [] }) {
+function showResultModal({ success, updated = 0, restored = 0, skipped, skippedRows = [], failed, errors = [] }) {
   const backdrop = document.createElement('div');
   backdrop.className = 'confirm-backdrop';
 
@@ -226,6 +238,14 @@ function showResultModal({ success, skipped, failed, errors = [] }) {
       </div>
     </div>
 
+    ${updated ? `<p>${tr('Updated')} · ${updated}</p>` : ''}
+    ${restored ? `<p>${tr('Restored')} · ${restored}</p>` : ''}
+    ${skippedRows.length ? `
+      <details>
+        <summary>${tr('Why rows were skipped')}</summary>
+        <ul>${skippedRows.map(({ lineNo, name, reason }) =>
+          `<li>${lineNo} · ${escapeHtml(name)} · ${escapeHtml(tr(reason))}</li>`).join('')}</ul>
+      </details>` : ''}
     ${errors.length ? `
       <div class="import-errors">
         <div class="import-errors-title">${tr("Errors")}</div>

@@ -1,4 +1,4 @@
-import {getLanguage} from '../i18n.js';
+import {getLanguage, t} from '../i18n.js';
 const words = {
   'Safety repair workflow': ['Flusso di riparazione di sicurezza', 'Güvenlik onarım süreci', 'سير عمل إصلاح معدات السلامة'],
   'Open a safety item → Fault / repair and record the fault. The item becomes Out of service and a linked repair task is created.': ['Apri un articolo di sicurezza → Guasto / riparazione e registra il guasto. L’articolo passa fuori servizio e viene creata una riparazione collegata.', 'Bir güvenlik öğesini açın → Arıza / onarım ve arızayı kaydedin. Öğe hizmet dışı olur ve bağlı bir onarım görevi oluşturulur.', 'افتح عنصر السلامة ← العطل / الإصلاح وسجل العطل. يصبح العنصر خارج الخدمة وتُنشأ مهمة إصلاح مرتبطة.'],
@@ -13,6 +13,7 @@ const words = {
   'Use the Out of service filter to find unavailable items. Fault and verification notes are retained in History; repair updates and evidence stay in Staff Work.': ['Usa il filtro Fuori servizio per trovare gli articoli non disponibili. Le note su guasti e verifiche restano nella Cronologia; aggiornamenti e prove della riparazione rimangono in Staff Work.', 'Kullanılamayan öğeleri bulmak için Hizmet dışı filtresini kullanın. Arıza ve doğrulama notları Geçmişte, onarım güncellemeleri ve kanıtları Personel İşlerinde saklanır.', 'استخدم مرشح خارج الخدمة للعثور على العناصر غير المتاحة. تُحفظ ملاحظات الأعطال والتحقق في السجل، وتبقى تحديثات الإصلاح وأدلته في أعمال الموظفين.']
 };
 export function safetyWorkflowText(key) {
+  if (['fr', 'el'].includes(getLanguage())) return t(key);
   const index = {it: 0, tr: 1, ar: 2}[getLanguage()];
   return index == null ? key : words[key]?.[index] || key;
 }

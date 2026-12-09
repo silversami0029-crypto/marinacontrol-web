@@ -1,7 +1,8 @@
+import { showStaffBookingMember } from './StaffBookingMember.js';
 import {clientRequestStatus} from '../ClientServiceLabels.js';
 import {app} from '../firebase.js';
 import {store} from '../store.js';
-import {getLanguage, getLocale} from '../i18n.js';
+import {getLanguage, getLocale, t} from '../i18n.js';
 import {wireBookingDatePicker} from '../ui/BookingDatePicker.js';
 import {getFunctions, httpsCallable} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
 import {serviceLabel as L, serviceStage} from './BookingServiceLabels.js';
@@ -63,7 +64,7 @@ export function showBookingServices({booking}) {
     if (!sheet.contains(document.activeElement)) return;
     if (event.key === 'Escape') close();
     if (event.key !== 'Tab') return;
-    const controls = [...sheet.querySelectorAll('button,input,select,textarea')].filter(el => !el.disabled && !el.hidden);
+    const controls = [...sheet.querySelectorAll('button,input,select,textarea,a[href]')].filter(el => !el.disabled && !el.hidden);
     const first = controls[0], last = controls.at(-1);
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
@@ -121,14 +122,17 @@ export function showBookingServices({booking}) {
     const guestRows = (state.guestRequests || []).filter(row => row.status !== 'ACCEPTED' && (filter === 'all' || filter === 'open' && row.status === 'PENDING_REVIEW'));
     const rows = state.items.filter(row => filter === 'all' || filter === 'done' && row.stage === 'COMPLETED'
       || filter === 'open' && !['COMPLETED', 'CANCELLED', 'UNAVAILABLE'].includes(row.stage));
-    body.innerHTML = `<div class="bs-meta">${esc(state.booking.vesselName)}</div><div class="bs-header"><h2>${esc(L('Service requests'))}</h2>${['CONFIRMED', 'CHECKED_IN'].includes(state.booking.status) ? button('Add service', 'add', true) : ''}</div>
+    body.innerHTML = `<div class="bs-meta">${esc(state.booking.vesselName)}</div><div class="bkr-detail-row" data-bs-member><span>${esc(t('Member'))}</span><b data-member-value role="status"></b></div><div class="bs-header"><h2>${esc(L('Service requests'))}</h2>${['CONFIRMED', 'CHECKED_IN'].includes(state.booking.status) ? button('Add service', 'add', true) : ''}</div>
       <div class="bs-filters">${[['all', 'All'], ['open', 'Open'], ['done', 'Completed']].map(([key, label]) => `<button class="bs-button${filter === key ? ' is-active' : ''}" data-bs-filter="${key}" aria-pressed="${filter === key}">${esc(L(label))}</button>`).join('')}${button('Refresh', 'refresh')}</div>
       ${guestRows.length ? `<h3>${esc(L('Client requests'))}</h3>${guestRows.map(row => `<article class="bs-card" data-bs-guest="${esc(row.docId)}"><div class="bs-header"><h3>${esc(row.serviceType === 'OTHER' ? row.title : L(types[row.serviceType] || row.title))}</h3><span class="bs-stage">${esc(L(clientRequestStatus(row.status)))}</span></div><div class="bs-meta">${esc(L('Needed by'))}: ${esc(row.dueDate)}</div><p class="bs-note">${esc(row.instructions)}</p>${row.reply ? `<p class="bs-note">${esc(L('Reply to client'))}: ${esc(row.reply)}</p>` : ''}${row.status === 'PENDING_REVIEW' ? `<div class="bs-actions">${button('Accept request', 'accept', true)}${button('Decline request', 'decline')}</div>` : ''}</article>`).join('')}` : ''}
       ${rows.length ? rows.map(row => `<article class="bs-card" data-bs-service="${esc(row.docId)}"><div class="bs-header"><h3>${esc(row.serviceType === 'OTHER' ? row.title : L(types[row.serviceType] || row.title))}</h3><span class="bs-stage${row.stage === 'COMPLETED' ? ' is-done' : ''}">${esc(serviceStage(row.stage))}</span></div>
-        <div class="bs-meta">${esc(L('Needed by'))}: ${esc(row.dueDate)} · ${esc(row.assignee || L('Unassigned'))}</div>
+        <div class="bs-meta">${esc(L('Needed by'))}: ${esc(row.dueDate)} · ${esc(t('Assigned to'))}: ${esc(row.assignee || L('Unassigned'))}</div>
         <p class="bs-note">${esc(row.instructions)}</p>${row.invoiceDocId ? `<div class="bs-meta">${esc(row.invoiceNumber)} · ${esc(money(row.amount, row.currency))}</div>` : row.stage === 'COMPLETED' ? `<div class="bs-meta">${esc(L('Not invoiced'))}</div>` : ''}
         <div class="bs-actions">${row.workId ? button('View work', 'work') : row.stage === 'UNASSIGNED' ? button('Assign owner', 'assign') + button('Cancel request', 'cancel') : ''}
         ${row.invoiceDocId ? button('View invoice', 'invoice') : row.stage === 'COMPLETED' ? button('Prepare invoice', 'invoice') : ''}</div></article>`).join('') : guestRows.length ? '' : `<p>${esc(L('No service requests.'))}</p>`}`;
+    void showStaffBookingMember(body.querySelector('[data-bs-member]'), {
+      bookingId, clientId: context.clientId, current: () => !closed && current(), close
+    });
     body.querySelectorAll('[data-bs-filter]').forEach(el => { el.onclick = () => { if (busy) return; filter = el.dataset.bsFilter; render(); }; });
     body.querySelectorAll('[data-bs-action]').forEach(el => { el.onclick = () => action(el); });
   }

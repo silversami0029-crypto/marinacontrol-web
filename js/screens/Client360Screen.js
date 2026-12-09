@@ -1,3 +1,4 @@
+import { mountClientCommunicationHistory } from './ClientCommunicationHistory.js';
 import {safetyAvailability} from '../util/SafetyAvailability.js';
 import {safetyLabel as safetyText, safetyStateLabel} from './SafetyAvailabilityLabels.js';
 import { italianUI as itUI } from '../i18n.js';
@@ -18,6 +19,8 @@ let currentCustomer = null;
 let currentSearchQuery = '';
 let currentBoats = [];
 let currentBerth = null;
+let bookingHistory = [];
+let bookingHistoryUnavailable = false;
 let currentMaintenance = [];
 let currentSafety = [];
 let currentDocuments = [];
@@ -268,7 +271,7 @@ async function loadAll(clientId, customerId) {
   );
   currentCustomer = custSnap.empty
     ? null
-    : { _docId: custSnap.docs[0].id, ...custSnap.docs[0].data() };
+    : { ...custSnap.docs[0].data(), _docId: custSnap.docs[0].id };
 
   if (!currentCustomer) return;
 
@@ -284,6 +287,15 @@ async function loadAll(clientId, customerId) {
     ...d.data(),
     id: Number(d.data().id || 0)
   }));
+
+  bookingHistory = [];
+  bookingHistoryUnavailable = false;
+  try {
+    bookingHistory = await loadBookingHistory(clientId, customerId, currentBoats);
+  } catch (error) {
+    console.error('[360] berth booking history failed', error);
+    bookingHistoryUnavailable = true;
+  }
 
   currentBerth = null;
   for (const boat of currentBoats) {
@@ -513,8 +525,10 @@ function render() {
     ${renderClientCard(c)}
     ${renderBoatsCard()}
     ${renderBerthCard()}
+    ${renderBookingHistory()}
     ${renderFinancialCard()}
     ${renderActivityCard()}
+    <div data-communication-history></div>
     ${renderEquipmentCard()}
     ${renderSafetyCard()}
     ${renderDocumentsCard()}
@@ -522,6 +536,8 @@ function render() {
     ${renderQuickActions()}
     ${renderTasksCard()}
   `;
+
+  mountClientCommunicationHistory(body.querySelector('[data-communication-history]'), c, currentBoats);
 
   body.querySelectorAll('[data-action]').forEach(el => {
     el.addEventListener('click', () => {
@@ -706,7 +722,7 @@ function renderClientCard(c) {
       </div>
       ${c.email ? `<div class="c360-line">${escapeHtml(c.email)}</div>` : ''}
       ${c.phone ? `<div class="c360-line">${escapeHtml(c.phone)}</div>` : ''}
-      ${since ? `<div class="c360-line c360-line-dim">${itUI("Customer since")} ${escapeHtml(since)}</div>` : ''}
+      ${since ? `<div class="c360-line c360-line-dim">${tr("Member since")} ${escapeHtml(since)}</div>` : ''}
     </div>
   `;
 }
@@ -718,7 +734,7 @@ function renderBoatsCard() {
   if (!currentBoats.length) {
     return `
       <div class="c360-card">
-        <div class="c360-card-title">${tr("Boats")}</div>
+        <div class="c360-card-title c360-card-title-accent">${tr("Boats")}</div>
         <div class="c360-line c360-line-dim">${tr("No boats assigned")}</div>
       </div>
     `;
@@ -726,7 +742,7 @@ function renderBoatsCard() {
 
   return `
     <div class="c360-card">
-      <div class="c360-card-title">${tr("Boats")}</div>
+      <div class="c360-card-title c360-card-title-accent">${tr("Boats")}</div>
       ${currentBoats.map(b => `
         <div class="c360-boat-row">
           <div class="c360-boat-head">
@@ -754,11 +770,114 @@ function statusClass(s) {
 /* ============================================================
    BERTH
    ============================================================ */
+async function loadBookingHistory(clientId, customerId, boats) {
+  const boatNames = new Map(boats.filter(boat => boat.id > 0).map(boat => [boat.id, boat.name]));
+  const readBookings = (field, id) => getDocs(query(
+    collection(db, 'berth_bookings'),
+    where('clientId', '==', clientId),
+    where(field, '==', id)
+  ));
+  const snapshots = await Promise.all([
+    readBookings('customerId', customerId),
+    ...[...boatNames.keys()].map(id => readBookings('boatId', id))
+  ]);
+
+  const now = Date.now();
+  const bookings = new Map();
+  for (const snapshot of snapshots) {
+    for (const document of snapshot.docs) {
+      const booking = document.data();
+      const memberId = Number(booking.customerId);
+      const belongsToMember = memberId === customerId ||
+        (!(memberId > 0) && boatNames.has(Number(booking.boatId)));
+      const status = String(booking.status || '').trim().toUpperCase();
+      const departure = Number(booking.departureDate);
+      const hasEnded = status === 'CHECKED_OUT' ||
+        (status === 'CONFIRMED' && departure > 0 && departure <= now);
+      if (belongsToMember && hasEnded) bookings.set(document.id, booking);
+    }
+  }
+  if (!bookings.size) return [];
+
+  const [berthSnapshot, requestsByBooking] = await Promise.all([
+    getDocs(query(collection(db, 'berths'), where('clientId', '==', clientId))),
+    loadBookingRequestLinks(clientId)
+  ]);
+  const berthsByDocument = new Map(berthSnapshot.docs.map(document => [document.id, document.data()]));
+  const berthsById = new Map([...berthsByDocument.values()].map(berth => [Number(berth.id), berth]));
+  return [...bookings]
+    .sort(([, a], [, b]) => Number(b.departureDate || 0) - Number(a.departureDate || 0))
+    .map(([bookingId, booking]) => ({
+      ...booking,
+      requestId: requestsByBooking.has(bookingId)
+        ? requestsByBooking.get(bookingId)
+        : requestsByBooking.get(String(booking.bookingUuid || '')),
+      vesselName: booking.vesselName || boatNames.get(Number(booking.boatId)),
+      berth: berthsByDocument.get(String(booking.berthDocId ?? '')) ||
+        berthsById.get(Number(booking.berthId))
+    }));
+}
+
+async function loadBookingRequestLinks(clientId) {
+  const requestsByBooking = new Map();
+  try {
+    const snapshot = await getDocs(query(
+      collection(db, 'berth_booking_requests'), where('clientId', '==', clientId)
+    ));
+    for (const document of snapshot.docs) {
+      const request = document.data();
+      const bookingId = String(request.approvedBookingDocId || request.approvedBookingUuid || '');
+      if (!bookingId) continue;
+      // An ambiguous link should never send staff to the wrong conversation.
+      requestsByBooking.set(bookingId, requestsByBooking.has(bookingId) ? null : document.id);
+    }
+  } catch (error) {
+    console.error('[360] booking request links unavailable', error);
+  }
+  return requestsByBooking;
+}
+
+function renderBookingHistory() {
+  const date = value => {
+    const timestamp = Number(value);
+    return timestamp > 0 && Number.isFinite(new Date(timestamp).getTime())
+      ? new Date(timestamp).toLocaleDateString(uiLocale(), {
+        day: '2-digit', month: 'short', year: 'numeric'
+      })
+      : '—';
+  };
+  const bookings = bookingHistory.map(booking => {
+    const berthName = [booking.berth?.dockName || booking.dockName,
+      booking.berth?.berthNumber || booking.berthNumber].filter(Boolean).join(' · ');
+    return `
+      <div class="c360-boat-row">
+        <div class="c360-boat-name"><bdi>${escapeHtml(booking.vesselName || tr('Unknown boat'))}</bdi></div>
+        <div class="c360-line">${tr('Berth')}: <bdi>${escapeHtml(berthName || '—')}</bdi></div>
+        <div class="c360-line c360-line-dim">
+          ${tr('Arrival')} <bdi>${date(booking.arrivalDate)}</bdi>
+          · ${tr('Departure')} <bdi>${date(booking.departureDate)}</bdi>
+        </div>
+        ${booking.requestId ? `<a class="c360-action c360-booking-messages"
+          href="#/booking-requests?requestId=${escapeAttr(encodeURIComponent(booking.requestId))}">${tr('View booking messages')}</a>` : ''}
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div class="c360-card">
+      <div class="c360-card-title c360-card-title-accent">${tr('Berth booking history')}</div>
+      ${bookings || `<div class="c360-line c360-line-dim">${tr(bookingHistoryUnavailable
+        ? 'Could not load berth booking history.'
+        : 'No past berth bookings')}</div>`}
+    </div>
+  `;
+}
+
 function renderBerthCard() {
   if (!currentBerth) {
     return `
       <div class="c360-card">
-        <div class="c360-card-title">${tr("📍 Berth & Booking")}</div>
+        <div class="c360-card-title c360-card-title-accent">${tr("📍 Berth & Booking")}</div>
         <div class="c360-line c360-line-dim">${tr("No berth assigned")}</div>
       </div>
     `;
@@ -778,7 +897,7 @@ function renderBerthCard() {
 
   return `
     <div class="c360-card">
-      <div class="c360-card-title">${tr("📍 Berth & Booking")}</div>
+      <div class="c360-card-title c360-card-title-accent">${tr("📍 Berth & Booking")}</div>
       <div class="c360-line">${itUI("Berth:")} ${escapeHtml((b.dockName || '') + ' ' + (b.berthNumber || ''))}</div>
       ${arrived ? `<div class="c360-line">${itUI("Arrived:")} ${escapeHtml(arrived)}</div>` : ''}
       ${departure ? `<div class="c360-line">${itUI("Departure:")} ${escapeHtml(departure)}</div>` : ''}
@@ -793,8 +912,8 @@ function renderFinancialCard() {
   const invoices = currentInvoices || [];
   if (!invoices.length) {
     return `
-      <div class="c360-card c360-card-disabled" data-coming-next="No invoices">
-        <div class="c360-card-title">${tr("Financial Snapshot")}</div>
+      <div class="c360-card c360-card-disabled c360-card-empty-finances" data-coming-next="No invoices">
+        <div class="c360-card-title c360-card-title-accent">${tr("Financial Snapshot")}</div>
         <div class="c360-line c360-line-dim">${tr("No invoices recorded")}</div>
       </div>
     `;
@@ -807,7 +926,7 @@ function renderFinancialCard() {
 
   return `
     <div class="c360-card">
-      <div class="c360-card-title">${tr("Financial Snapshot")}</div>
+      <div class="c360-card-title c360-card-title-accent">${tr("Financial Snapshot")}</div>
       <div class="c360-fin-grid">
         <div class="c360-fin-col">
           <div class="c360-fin-label">${tr("Total")}</div>
@@ -901,7 +1020,7 @@ function renderActivityCard() {
     const msg = q ? tr(`No activity matches "${q}"`) : itUI('No activity recorded');
     return `
       <div class="c360-card">
-        <div class="c360-card-title">${tr("📋 Recent Activity")}</div>
+        <div class="c360-card-title c360-card-title-accent">${tr("📋 Recent Activity")}</div>
         <div class="c360-line c360-line-dim">${escapeHtml(msg)}</div>
       </div>
     `;
@@ -913,7 +1032,7 @@ function renderActivityCard() {
 
   return `
     <div class="c360-card">
-      <div class="c360-card-title">${tr("📋 Recent Activity")}</div>
+      <div class="c360-card-title c360-card-title-accent">${tr("📋 Recent Activity")}</div>
       ${sorted.map(e => `
         <div class="c360-activity-row">
           <div class="c360-activity-dot c360-dot-${e.kind}"></div>
@@ -944,7 +1063,7 @@ function renderActivityCard() {
     const msg = q ? tr(`No activity matches "${q}"`) : tr('No maintenance recorded');
     return `
       <div class="c360-card">
-        <div class="c360-card-title">${tr("📋 Recent Activity")}</div>
+        <div class="c360-card-title c360-card-title-accent">${tr("📋 Recent Activity")}</div>
         <div class="c360-line c360-line-dim">${escapeHtml(msg)}</div>
       </div>
     `;
@@ -956,7 +1075,7 @@ function renderActivityCard() {
 
   return `
     <div class="c360-card">
-      <div class="c360-card-title">${tr("📋 Recent Activity")}</div>
+      <div class="c360-card-title c360-card-title-accent">${tr("📋 Recent Activity")}</div>
       ${sorted.map(m => {
         const cls = m.completed || m.status === 'COMPLETED'
           ? 'ok'

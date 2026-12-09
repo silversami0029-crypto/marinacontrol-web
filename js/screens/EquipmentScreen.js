@@ -1,3 +1,4 @@
+import { equipmentHealth } from '../util/EquipmentHealth.js';
 import {onActiveBoatRows} from '../util/BoatLifecycle.js';
 import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
@@ -11,8 +12,13 @@ import {
   collection, query, where, onSnapshot, getDocs
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { db } from '../firebase.js';
+import { listenForBoats } from '../db.js';
 
 let unsubscribe = null;
+let unsubscribeBoats = null;
+let equipmentGeneration = 0;
+let fleetScope = false;
+let fleetBoatNames = new Map();
 let currentBoatId = 0;
 let currentBoatName = '';
 let currentItems = [];
@@ -24,7 +30,11 @@ export function mountEquipmentScreen() {
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
   const urlBoatId = Number(params.get('boatId') || 0);
 
-  if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+  unmountEquipmentScreen();
+  fleetScope = params.get('scope') === 'fleet' && !urlBoatId && !store.assignedYacht;
+  currentBoatId = 0;
+  currentBoatName = '';
+  fleetBoatNames = new Map();
   currentItems = [];
   isSearchOpen = false;
 
@@ -69,7 +79,7 @@ export function mountEquipmentScreen() {
       <div class="boats-loading"><div class="spinner-ring"></div></div>
     </div>
 
-    <button class="cm-fab" id="eqFabAdd" aria-label="${tr("Add equipment")}">
+    <button class="cm-fab" id="eqFabAdd" ${fleetScope ? 'hidden' : ''} aria-label="${tr("Add equipment")}">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
            stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
         <line x1="12" y1="5" x2="12" y2="19"/>
@@ -105,18 +115,35 @@ export function mountEquipmentScreen() {
   document.getElementById('eqSearchInput').addEventListener('input', renderList);
 
   document.getElementById('eqFabAdd').addEventListener('click', async () => {
+    if (!currentBoatId) return;
+    const generation = equipmentGeneration;
     const m = await import('./AddEquipmentSheet.js');
-    m.showAddEquipmentSheet({ boatId: currentBoatId, boatName: currentBoatName });
+    if (generation === equipmentGeneration) {
+      m.showAddEquipmentSheet({ boatId: currentBoatId, boatName: currentBoatName });
+    }
   });
 
-  resolveBoatAndSubscribe(urlBoatId);
+  resolveBoatAndSubscribe(urlBoatId, equipmentGeneration);
 }
 
-async function resolveBoatAndSubscribe(urlBoatId) {
+async function resolveBoatAndSubscribe(urlBoatId, generation) {
   const clientId = Number(store.activeClientId);
   if (!clientId) {
     document.getElementById('eqList').innerHTML =
       `<div class="boats-empty"><h2>${tr("No client assigned")}</h2></div>`;
+    return;
+  }
+
+  const current = () => generation === equipmentGeneration
+    && Number(store.activeClientId) === clientId;
+  if (fleetScope) {
+    document.getElementById('eqPill').textContent = `${tr('Fleet')} · ${tr('Equipment')}`;
+    unsubscribeBoats = listenForBoats(clientId, (boats, error) => {
+      if (!current() || error) return;
+      fleetBoatNames = new Map(boats.map(boat => [Number(boat.id), boat.name]));
+      if (currentItems.length) renderList();
+    });
+    subscribeToEquipment(clientId, 0, current);
     return;
   }
 
@@ -153,6 +180,7 @@ async function resolveBoatAndSubscribe(urlBoatId) {
     }
   }
 
+  if (!current()) return;
   if (!boatId) {
     document.getElementById('eqList').innerHTML =
       `<div class="boats-empty">
@@ -167,10 +195,10 @@ async function resolveBoatAndSubscribe(urlBoatId) {
     ? `${tr('Equipment')} · ${currentBoatName}`
     : tr('Equipment');
 
-  subscribeToEquipment(clientId);
+  subscribeToEquipment(clientId, boatId, current);
 }
 
-function subscribeToEquipment(clientId) {
+function subscribeToEquipment(clientId, boatId, current) {
   const q = query(
     collection(db, 'equipment'),
     where('clientId', '==', Number(clientId)),
@@ -178,6 +206,7 @@ function subscribeToEquipment(clientId) {
   );
 
   unsubscribe = onActiveBoatRows(q, clientId, (snap) => {
+    if (!current()) return;
     currentItems = snap.docs
       .map(d => {
         const data = d.data();
@@ -200,10 +229,11 @@ function subscribeToEquipment(clientId) {
           lastModified: Number(data.lastModified || 0)
         };
       })
-      .filter(item => Number(item.boatId) === Number(currentBoatId));
+      .filter(item => !boatId || Number(item.boatId) === Number(boatId));
 
     renderList();
   }, (err) => {
+    if (!current()) return;
     console.error('[equipment] listen failed', err);
     document.getElementById('eqList').innerHTML =
       `<div class="boats-empty">
@@ -224,7 +254,8 @@ function getVisibleItems() {
     (i.serialNumber || '').toLowerCase().includes(q) ||
     (i.notes || '').toLowerCase().includes(q) ||
     (i.status || '').toLowerCase().includes(q) ||
-    (i.assignedTo || '').toLowerCase().includes(q)
+    (i.assignedTo || '').toLowerCase().includes(q) ||
+    (fleetBoatNames.get(i.boatId) || '').toLowerCase().includes(q)
   );
 }
 
@@ -238,18 +269,21 @@ function renderList() {
     const q = (document.getElementById('eqSearchInput')?.value || '').trim();
     listEl.innerHTML = q
       ? `<div class="boats-empty"><h2>${tr("No matches")}</h2><p>${itUI("No equipment matches \"")}${escapeHtml(q)}"</p></div>`
-      : `<div class="boats-empty"><h2>${tr("No equipment")}</h2><p>${tr("Tap + to add the first item.")}</p></div>`;
+      : `<div class="boats-empty"><h2>${tr("No equipment")}</h2>${fleetScope ? '' : `<p>${tr("Tap + to add the first item.")}</p>`}</div>`;
     return;
   }
 
-  const sorted = [...items].sort((a, b) =>
+  const rows = fleetScope ? items.map(item => ({
+    ...item, boatName: fleetBoatNames.get(item.boatId) || ''
+  })) : items;
+  const sorted = [...rows].sort((a, b) =>
     (a.manufacturer || '').localeCompare(b.manufacturer || '')
   );
 
   listEl.innerHTML = sorted.map(e => {
-    const state = getStatusState(e.status);
+    const state = equipmentHealth(e.status);
     return `
-      <div class="eq-row" data-equip-id="${e.id}">
+      <div class="eq-row" data-equip-id="${escapeHtml(e._docId)}">
         <div class="eq-indicator" style="background:${state.color};">
           <span class="eq-indicator-icon">${state.icon}</span>
         </div>
@@ -265,7 +299,7 @@ function renderList() {
           ${e.assignedTo ? `<div class="eq-assigned">👤 ${tr("Assigned:")} ${escapeHtml(e.assignedTo)}</div>` : ''}
         </div>
 
-        <button class="eq-kebab" data-equip-menu="${e.id}" aria-label="${tr("Menu")}">
+        <button class="eq-kebab" data-equip-menu="${escapeHtml(e._docId)}" aria-label="${tr("Menu")}">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
                stroke="currentColor" stroke-width="2"
                stroke-linecap="round" stroke-linejoin="round">
@@ -280,8 +314,7 @@ function renderList() {
   }).join('');
 
   listEl.querySelectorAll('.eq-row').forEach(row => {
-    const id = Number(row.dataset.equipId);
-    const item = sorted.find(i => i.id === id);
+    const item = sorted.find(i => i._docId === row.dataset.equipId);
     if (!item) return;
 
     row.addEventListener('click', (e) => {
@@ -291,8 +324,7 @@ function renderList() {
   });
 
   listEl.querySelectorAll('[data-equip-menu]').forEach(btn => {
-    const id = Number(btn.dataset.equipMenu);
-    const item = sorted.find(i => i.id === id);
+    const item = sorted.find(i => i._docId === btn.dataset.equipMenu);
     if (!item) return;
 
     btn.addEventListener('click', (e) => {
@@ -300,22 +332,6 @@ function renderList() {
       showEquipmentMenu(item);
     });
   });
-}
-
-function getStatusState(status) {
-  // Exact match — mirrors Android's onBindViewHolder switch.
-  // Android's default bucket is GREEN, so unknown values (incl. "FAULT") also
-  // render green there. We match that so the two apps agree.
-  const s = String(status || '').trim().toUpperCase();
-
-  switch (s) {
-    case 'OPERATIONAL':    return { color: '#4CAF50', icon: '✓' };  // green
-    case 'SERVICE_DUE':    return { color: '#FF9800', icon: '!' };  // orange
-    case 'UNDER_REPAIR':   return { color: '#2196F3', icon: '…' };  // blue
-    case 'OUT_OF_SERVICE': return { color: '#F44336', icon: '!' };  // red
-    case 'RETIRED':        return { color: '#757575', icon: '✓' };  // grey
-    default:               return { color: '#4CAF50', icon: '✓' };  // green (Android default)
-  }
 }
 
 function midEllipsize(s, max) {
@@ -331,6 +347,9 @@ function escapeHtml(s) {
   }[c]));
 }
 export function unmountEquipmentScreen() {
+  equipmentGeneration++;
   unsubscribe?.();
   unsubscribe = null;
+  unsubscribeBoats?.();
+  unsubscribeBoats = null;
 }

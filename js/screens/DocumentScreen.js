@@ -12,8 +12,14 @@ import {
   collection, query, where, onSnapshot, getDocs
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { db } from '../firebase.js';
+import { listenForBoats } from '../db.js';
 
 let unsubscribe = null;
+let openDocument = null;
+let unsubscribeBoats = null;
+let documentGeneration = 0;
+let fleetScope = false;
+let fleetBoatNames = new Map();
 let currentBoatId = 0;
 let currentBoatName = '';
 let currentItems = [];
@@ -25,7 +31,11 @@ export function mountDocumentScreen() {
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
   const urlBoatId = Number(params.get('boatId') || 0);
 
-  if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+  unmountDocumentScreen();
+  fleetScope = params.get('scope') === 'fleet' && !urlBoatId && !store.assignedYacht;
+  currentBoatId = 0;
+  currentBoatName = '';
+  fleetBoatNames = new Map();
   currentItems = [];
   isSearchOpen = false;
 
@@ -70,7 +80,7 @@ export function mountDocumentScreen() {
       <div class="boats-loading"><div class="spinner-ring"></div></div>
     </div>
 
-    <button class="cm-fab" id="docFabAdd" aria-label="${tr("Add document")}">
+    <button class="cm-fab" id="docFabAdd" ${fleetScope ? 'hidden' : ''} aria-label="${tr("Add document")}">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
            stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
         <line x1="12" y1="5" x2="12" y2="19"/>
@@ -106,17 +116,32 @@ export function mountDocumentScreen() {
   document.getElementById('docSearchInput').addEventListener('input', renderList);
 
   document.getElementById('docFabAdd').addEventListener('click', () => {
-    showAddDocumentChooser({ boatId: currentBoatId, boatName: currentBoatName });
+    if (currentBoatId) {
+      showAddDocumentChooser({ boatId: currentBoatId, boatName: currentBoatName });
+    }
   });
 
-  resolveBoatAndSubscribe(urlBoatId);
+  resolveBoatAndSubscribe(urlBoatId, documentGeneration);
 }
 
-async function resolveBoatAndSubscribe(urlBoatId) {
+async function resolveBoatAndSubscribe(urlBoatId, generation) {
   const clientId = Number(store.activeClientId);
   if (!clientId) {
     document.getElementById('docList').innerHTML =
       `<div class="boats-empty"><h2>${tr("No client assigned")}</h2></div>`;
+    return;
+  }
+
+  const current = () => generation === documentGeneration
+    && Number(store.activeClientId) === clientId;
+  if (fleetScope) {
+    document.getElementById('docPill').textContent = `${tr('Fleet')} · ${tr('Documents')}`;
+    unsubscribeBoats = listenForBoats(clientId, (boats, error) => {
+      if (!current() || error) return;
+      fleetBoatNames = new Map(boats.map(boat => [Number(boat.id), boat.name]));
+      if (currentItems.length) renderList();
+    });
+    subscribeToDocuments(clientId, 0, current);
     return;
   }
 
@@ -156,6 +181,7 @@ async function resolveBoatAndSubscribe(urlBoatId) {
     }
   }
 
+  if (!current()) return;
   if (!boatId) {
     document.getElementById('docList').innerHTML =
       `<div class="boats-empty">
@@ -170,10 +196,10 @@ async function resolveBoatAndSubscribe(urlBoatId) {
     ? `${tr('Documents')} · ${currentBoatName}`
     : tr('Documents');
 
-  subscribeToDocuments(clientId);
+  subscribeToDocuments(clientId, boatId, current);
 }
 
-function subscribeToDocuments(clientId) {
+function subscribeToDocuments(clientId, boatId, current) {
   const q = query(
     collection(db, 'documents'),
     where('clientId', '==', Number(clientId)),
@@ -181,6 +207,7 @@ function subscribeToDocuments(clientId) {
   );
 
   unsubscribe = onActiveBoatRows(q, clientId, (snap) => {
+    if (!current()) return;
     currentItems = snap.docs
       .map(d => {
         const data = d.data();
@@ -199,10 +226,14 @@ function subscribeToDocuments(clientId) {
           lastModified: Number(data.lastModified || 0)
         };
       })
-      .filter(item => Number(item.boatId) === Number(currentBoatId));
+      .filter(item => !boatId || Number(item.boatId) === Number(boatId));
 
+    if (openDocument) {
+      openDocument.update(currentItems.find(item => item._docId === openDocument.id));
+    }
     renderList();
   }, (err) => {
+    if (!current()) return;
     console.error('[documents] listen failed', err);
     document.getElementById('docList').innerHTML =
       `<div class="boats-empty">
@@ -219,7 +250,8 @@ function getVisibleItems() {
     (d.name || '').toLowerCase().includes(q) ||
     (d.type || '').toLowerCase().includes(q) ||
     (d.notes || '').toLowerCase().includes(q) ||
-    (d.assignedTo || '').toLowerCase().includes(q)
+    (d.assignedTo || '').toLowerCase().includes(q) ||
+    (fleetBoatNames.get(d.boatId) || '').toLowerCase().includes(q)
   );
 }
 
@@ -233,7 +265,7 @@ function renderList() {
     const q = (document.getElementById('docSearchInput')?.value || '').trim();
     listEl.innerHTML = q
       ? `<div class="boats-empty"><h2>${tr("No matches")}</h2><p>${escapeHtml(tr("ui.noMatches", {query:q}))}</p></div>`
-      : `<div class="boats-empty"><h2>${tr("No documents")}</h2><p>${tr("Tap + to add the first one.")}</p></div>`;
+      : `<div class="boats-empty"><h2>${tr("No documents")}</h2>${fleetScope ? '' : `<p>${tr("Tap + to add the first one.")}</p>`}</div>`;
     return;
   }
 
@@ -248,7 +280,7 @@ function renderList() {
     const hasFile = !!(d.filePath && d.filePath.trim());
 
     return `
-      <div class="doc-row" data-doc-id="${d.id}">
+      <div class="doc-row" data-doc-id="${escapeHtml(d._docId)}">
         <div class="doc-indicator" style="background:${state.color};">
           <span class="doc-indicator-icon">${state.icon}</span>
         </div>
@@ -258,12 +290,13 @@ function renderList() {
             ${hasFile ? '<span class="doc-clip">📎</span> ' : ''}${escapeHtml(d.name || tr('Untitled'))}
           </div>
           <div class="doc-type">${escapeHtml(tr(d.type || ''))}</div>
+          ${fleetScope && d.boatId ? `<div class="doc-notes">${tr('Boat:')} ${escapeHtml(fleetBoatNames.get(d.boatId) || tr('Unknown boat'))}</div>` : ''}
           ${d.expiryDate ? `<div class="doc-expiry" style="color:${state.dateColor};">${tr("Expires:" )} ${escapeHtml(formatDate(d.expiryDate))}</div>` : `<div class="doc-expiry doc-expiry-dim">${tr("No expiry")}</div>`}
           ${d.notes ? `<div class="doc-notes">${escapeHtml(d.notes)}</div>` : ''}
           ${d.assignedTo ? `<div class="doc-assigned">${tr("Assigned:" )} ${escapeHtml(d.assignedTo)}</div>` : ''}
         </div>
 
-        <button class="doc-kebab" data-doc-menu="${d.id}" aria-label="${tr("Menu")}">
+        <button class="doc-kebab" data-doc-menu="${escapeHtml(d._docId)}" aria-label="${tr("Menu")}">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
                stroke="currentColor" stroke-width="2"
                stroke-linecap="round" stroke-linejoin="round">
@@ -278,19 +311,18 @@ function renderList() {
   }).join('');
 
   listEl.querySelectorAll('.doc-row').forEach(row => {
-    const id = Number(row.dataset.docId);
-    const item = sorted.find(d => d.id === id);
+    const item = sorted.find(d => d._docId === row.dataset.docId);
     if (!item) return;
 
     row.addEventListener('click', (e) => {
       if (e.target.closest('[data-doc-menu]')) return;
-      showDocumentDetail(item);
+      openDocument?.update(null);
+      openDocument = { id: item._docId, update: showDocumentDetail(item) };
     });
   });
 
   listEl.querySelectorAll('[data-doc-menu]').forEach(btn => {
-    const id = Number(btn.dataset.docMenu);
-    const item = sorted.find(d => d.id === id);
+    const item = sorted.find(d => d._docId === btn.dataset.docMenu);
     if (!item) return;
 
     btn.addEventListener('click', (e) => {
@@ -427,6 +459,11 @@ sheet.querySelector('#documentSheetClose').addEventListener('click', close);
   });
 }
 export function unmountDocumentScreen() {
+  documentGeneration++;
+  openDocument?.update(null);
+  openDocument = null;
   unsubscribe?.();
   unsubscribe = null;
+  unsubscribeBoats?.();
+  unsubscribeBoats = null;
 }

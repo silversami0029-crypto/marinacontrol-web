@@ -1,3 +1,4 @@
+import { memberStatuses, normalizeMemberStatus } from '../util/MemberStatus.js';
 import { t as tr } from '../i18n.js';
 import { store } from '../store.js';
 import { toast } from '../ui/toast.js';
@@ -42,8 +43,8 @@ export function showEditCustomerScreen(customer, { onClose } = {}) {
       .ec-title{margin:0;padding:8px 16px;border-radius:16px;background:#1C222A;font-size:15px;font-weight:600}
       .ec-close{display:grid;place-items:center;min-width:44px;min-height:44px;border:0;border-radius:8px;background:transparent;color:#AEB6C1;font-size:26px;cursor:pointer}
       #editCustomerScreen .ec-form{box-sizing:border-box;display:grid;width:100%;max-width:none;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 24px}#editCustomerScreen .ec-field{display:grid;width:100%;min-width:0;gap:8px;color:#AEB6C1;font-size:14px}#editCustomerScreen .ec-wide{grid-column:1 / -1}
-      #editCustomerScreen .ec-field input,#editCustomerScreen .ec-field textarea{box-sizing:border-box;width:100%;max-width:none;min-width:0;padding:13px 12px;border:1px solid #737D89;border-radius:10px;background:#1C222A;color:#F5F7F9;font:inherit}
-      .ec-field textarea{min-height:110px;resize:vertical}.ec-field input:focus,.ec-field textarea:focus{outline:2px solid #0A8EF7;outline-offset:1px}
+      #editCustomerScreen .ec-field input,#editCustomerScreen .ec-field textarea,#editCustomerScreen .ec-field select{box-sizing:border-box;width:100%;max-width:none;min-width:0;padding:13px 12px;border:1px solid #737D89;border-radius:10px;background:#1C222A;color:#F5F7F9;font:inherit}
+      .ec-field textarea{min-height:110px;resize:vertical}.ec-field input:focus,.ec-field textarea:focus,.ec-field select:focus{outline:2px solid #0A8EF7;outline-offset:1px}
       .ec-field input[aria-invalid=true]{border-color:#ef4444}.ec-error{color:#fca5a5;font-size:13px;min-height:0}
       .ec-preferred{display:flex;gap:10px;align-items:center;min-height:44px;font-size:14px;color:#F5F7F9}
       .ec-preferred input{width:18px;height:18px;accent-color:#0A8EF7}
@@ -63,6 +64,9 @@ export function showEditCustomerScreen(customer, { onClose } = {}) {
           <span class="ec-error" id="ecNameError"></span></label>
         <label class="ec-field"><span>${escapeHtml(tr('Email'))}</span><input name="email" type="email" autocomplete="email"></label>
         <label class="ec-field"><span>${escapeHtml(tr('Phone'))}</span><input name="phone" type="tel" autocomplete="tel"></label>
+        <label class="ec-field ec-wide"><span>${escapeHtml(tr('Member status'))}</span>
+          <select name="memberStatus">${memberStatuses.map(value =>
+            `<option value="${value}">${escapeHtml(tr(value))}</option>`).join('')}</select></label>
         <label class="ec-field ec-wide"><span>${escapeHtml(tr('Notes'))}</span><textarea name="notes" rows="4"></textarea></label>
         <label class="ec-preferred ec-wide"><input name="isPreferred" type="checkbox"><span>⭐ ${escapeHtml(tr('Preferred Customer'))}</span></label>
         <p class="ec-error ec-wide" id="ecSaveError" role="alert"></p>
@@ -100,6 +104,7 @@ export function showEditCustomerScreen(customer, { onClose } = {}) {
     const data = snapshot.exists() ? snapshot.data() : null;
     if (!isEditableCustomer(data, clientId)) throw new Error(tr('Customer not found'));
     for (const key of ['name', 'email', 'phone', 'notes']) fields.namedItem(key).value = data[key] || '';
+    fields.namedItem('memberStatus').value = normalizeMemberStatus(data.memberStatus) ?? '';
     fields.namedItem('isPreferred').checked = !!data.isPreferred;
     status.hidden = true;
     form.hidden = false;
@@ -121,6 +126,7 @@ export function showEditCustomerScreen(customer, { onClose } = {}) {
       notes: fields.namedItem('notes').value,
       isPreferred: fields.namedItem('isPreferred').checked
     });
+    const memberStatus = normalizeMemberStatus(fields.namedItem('memberStatus').value);
     if (!changes.name) {
       root.querySelector('#ecNameError').textContent = tr('Name is required');
       fields.namedItem('name').setAttribute('aria-invalid', 'true');
@@ -130,7 +136,7 @@ export function showEditCustomerScreen(customer, { onClose } = {}) {
     saving = true;
     root.querySelector('#ecSaveError').textContent = '';
     closeButton.disabled = cancelButton.disabled = saveButton.disabled = true;
-    for (const field of form.querySelectorAll('input, textarea')) field.disabled = true;
+    for (const field of form.querySelectorAll('input, textarea, select')) field.disabled = true;
     saveButton.textContent = tr('Saving...');
     try {
       await runTransaction(db, async transaction => {
@@ -139,6 +145,7 @@ export function showEditCustomerScreen(customer, { onClose } = {}) {
             || !isEditableCustomer(snapshot.data(), clientId)) throw new Error(tr('Customer not found'));
         transaction.update(customerRef, {
           ...changes,
+          memberStatus,
           lastModified: Date.now(),
           lastModifiedBy: String(store.userProfile?.userId || 0),
           syncedAt: 0
@@ -156,7 +163,7 @@ export function showEditCustomerScreen(customer, { onClose } = {}) {
       saving = false;
       if (isCurrent()) {
         closeButton.disabled = cancelButton.disabled = saveButton.disabled = false;
-        for (const field of form.querySelectorAll('input, textarea')) field.disabled = false;
+        for (const field of form.querySelectorAll('input, textarea, select')) field.disabled = false;
         saveButton.textContent = tr('Update');
       }
     }
