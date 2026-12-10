@@ -68,7 +68,8 @@ const SECTIONS = [
     items: [
       { id: 'invoices', label: 'Invoices', route: '#/invoices' },
       { id: 'revenue', label: 'Revenue Summary', route: '#/reports?tab=3' },
-      { id: 'outstanding', label: 'Outstanding Payments', route: '#/reports?tab=0' }
+      { id: 'outstanding', label: 'Outstanding Payments', route: '#/reports?tab=0' },
+      { id: 'accounting-integrations', label: 'Accounting Integrations', route: '#/accounting-integrations' }
     ]
   },
   {
@@ -293,7 +294,7 @@ function renderSection(section) {
         ${ICONS.chevron}
       </button>
       <div class="drawer-section-items">
-        ${section.items.filter(item => (!['staff-work','dock-walk-review','inspection-review','inspection-report'].includes(item.id) || ['admin','manager'].includes(store.activeRole)) && (item.id !== 'user-mgmt' || store.activeRole === 'admin')).map(item => `
+        ${section.items.filter(item => (!['staff-work','dock-walk-review','inspection-review','inspection-report'].includes(item.id) || ['admin','manager'].includes(store.activeRole)) && (!['user-mgmt', 'accounting-integrations'].includes(item.id) || store.activeRole === 'admin')).map(item => `
           <button
             class="drawer-item"
             type="button"

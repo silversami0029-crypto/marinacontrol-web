@@ -22,6 +22,7 @@ import { mountAssignedYachtBoats, mountBoatsScreen, unmountAssignedYachtBoats } 
 import { mountLoginScreen } from './screens/LoginScreen.js';
 import { watchAuth, loadUserProfile, reportSessionError, getCurrentAuthUser } from './auth.js';
 import { mountReportsScreen, unmountReportsScreen } from './screens/ReportsScreen.js';
+import { mountAccountingIntegrationsScreen } from './screens/AccountingIntegrationsScreen.js';
 import { mountInvoiceScreen, unmountInvoiceScreen } from './screens/InvoiceScreen.js';
 import { mountChecklistScreen, unmountChecklistScreen } from './screens/ChecklistScreen.js';
 import { mountShiftScheduleScreen, unmountShiftScheduleScreen } from './screens/ShiftScheduleScreen.js';
@@ -115,6 +116,7 @@ const routes = {
   '/pedestal-simulator': mountPedestalFoundationScreen,
   '/checklists': mountChecklistScreen,
   '/invoices': mountInvoiceScreen,
+  '/accounting-integrations': mountAccountingIntegrationsScreen,
   '/shift-schedule': mountShiftScheduleScreen,
   '/procedures': mountProceduresScreen,
   '/documents': mountDocumentScreen,
@@ -163,7 +165,7 @@ function navigate() {
   if (authed && route === '/inspection-review' && !['admin','manager'].includes(store.activeRole)) { location.hash = '#/home'; return; }
   if (authed && isStaffWorkUser() && !staffWorkRouteAllowed(route)) { location.hash = '#/my-work'; return; }
   if (authed && ['/staff-work','/dock-walk-review'].includes(route) && !['admin','manager'].includes(store.activeRole)) { location.hash = isStaffWorkUser() ? '#/my-work' : '#/home'; return; }
-  if (authed && route === '/user-management' && store.activeRole !== 'admin') { location.hash = '#/home'; return; }
+  if (authed && ['/user-management', '/accounting-integrations'].includes(route) && store.activeRole !== 'admin') { location.hash = '#/home'; return; }
   const yachtMode = authed && store.activeMarina.clientType === 'yacht_operator';
   if (yachtMode) {
     const yachtPage = route === '/account' || route === '/my-yacht/details';

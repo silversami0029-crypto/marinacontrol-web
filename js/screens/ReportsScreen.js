@@ -1,3 +1,4 @@
+import {invoiceStatusText, matchingXeroBalance, outstandingInvoiceAmount, watchXeroInvoiceBalances, xeroBalanceText} from '../util/XeroInvoiceBalance.js';
 import { activeBerthBookings, summarizeCurrentBerths } from '../util/BerthSummary.js';
 import { occupiedBerthRows } from '../util/OccupancyDetails.js';
 import { Berth } from '../models/Berth.js';
@@ -17,10 +18,18 @@ import { db } from '../firebase.js';
 const TABS = ['Unpaid', 'Expiring', 'Occupancy', 'Revenue', 'Inspections'];
 let reportGeneration = 0;
 let stopDocumentReports = null;
+let stopXeroReports = null;
+let stopInvoiceReports = null;
+let xeroBalances = new Map();
 export function unmountReportsScreen() {
   reportGeneration++;
   stopDocumentReports?.();
   stopDocumentReports = null;
+  stopXeroReports?.();
+  stopXeroReports = null;
+  stopInvoiceReports?.();
+  stopInvoiceReports = null;
+  xeroBalances = new Map();
   unmountInspectionReport();
   document.getElementById('screen')?.classList.remove('rp-screen');
 }
@@ -122,6 +131,11 @@ async function loadAll(generation) {
 
   const matchingContext = () => generation === reportGeneration
     && clientId === Number(store.activeClientId) && uid === store.authUser?.uid;
+  stopXeroReports = watchXeroInvoiceBalances(clientId, balances => {
+    if (!matchingContext()) return;
+    xeroBalances = balances;
+    if (currentTab === 0 && invoicesCache.length) renderUnpaid();
+  });
   const boats = getDocs(query(collection(db, 'boats'), where('clientId', '==', clientId)));
   const occupancyLoad = loadOccupancy(clientId, boats, matchingContext);
   try {
@@ -146,6 +160,16 @@ async function loadAll(generation) {
   }
   await occupancyLoad;
   if (!matchingContext()) return;
+  stopInvoiceReports = onSnapshot(
+    query(collection(db, 'invoices'), where('clientId', '==', clientId)),
+    snapshot => {
+      if (!matchingContext()) return;
+      invoicesCache = snapshot.docs.map(doc => ({...doc.data(), _docId: doc.id}));
+      if (currentTab === 0) renderUnpaid();
+      if (currentTab === 3) renderRevenue();
+    },
+    error => console.error('[reports] invoice updates failed', error)
+  );
   stopDocumentReports = onSnapshot(
     query(collection(db, 'documents'), where('clientId', '==', clientId)),
     snapshot => {
@@ -205,23 +229,23 @@ function renderUnpaid() {
   const body = document.getElementById('rpBody');
   if (!body) return;
 
-  const unpaid = invoicesCache.filter(inv =>
-    String(inv.status || '').toUpperCase() !== 'PAID'
-  );
+  const unpaid = invoicesCache.filter(inv => outstandingInvoiceAmount(inv) > 0);
 
-  const total = unpaid;
+  const amounts = rows => rows.map(inv => ({...inv, amount: outstandingInvoiceAmount(inv)}));
+  const total = amounts(unpaid);
   const overdue = unpaid.filter(inv => String(inv.status || '').toUpperCase() === 'OVERDUE');
   const pending = unpaid.filter(inv => String(inv.status || '').toUpperCase() === 'PENDING');
+  const partial = unpaid.filter(inv => inv.status === 'PARTIALLY_PAID');
 
-  const overdueAmt = overdue;
-  const pendingAmt = pending;
+  const overdueAmt = amounts(overdue);
+  const pendingAmt = amounts(pending);
 
   const byBoat = {};
   for (const inv of unpaid) {
     const bn = inv.boatName || itUI('Unknown boat');
     if (!byBoat[bn]) byBoat[bn] = { count: 0, total: [], overdue: 0 };
     byBoat[bn].count++;
-    byBoat[bn].total.push(inv);
+    byBoat[bn].total.push({...inv, amount: outstandingInvoiceAmount(inv)});
     if (String(inv.status || '').toUpperCase() === 'OVERDUE') byBoat[bn].overdue++;
   }
 
@@ -253,6 +277,11 @@ function renderUnpaid() {
         </div>
       ` : ''}
 
+      ${partial.length ? `<div class="rp-status-row">
+        <span class="rp-status-label">${escapeHtml(invoiceStatusText('PARTIALLY_PAID'))}</span>
+        <span class="rp-status-count">${partial.length} ${tr(partial.length === 1 ? 'invoice' : 'invoices')}</span>
+        <span class="rp-status-amount">${fmtMoney(amounts(partial))}</span>
+      </div>` : ''}
       <div class="rp-section-title">${tr("By Boat")}</div>
       ${Object.entries(byBoat).map(([boat, s]) => `
         <div class="rp-boat-row">
@@ -264,14 +293,17 @@ function renderUnpaid() {
       <div class="rp-section-title">${tr("Details")}</div>
       ${unpaid.map(inv => {
         const isOverdue = String(inv.status || '').toUpperCase() === 'OVERDUE';
+        const demo = matchingXeroBalance(inv, xeroBalances.get(inv._docId), 'DEMO');
         return `
           <div class="rp-detail-row">
             <div class="rp-detail-emoji">${isOverdue ? '🔴' : '🟡'}</div>
             <div class="rp-detail-info">
               <div class="rp-detail-title">${escapeHtml(inv.boatName || itUI('Unknown boat'))}</div>
               <div class="rp-detail-desc">${escapeHtml(inv.description || '')} ${itUI("– Due:")} ${escapeHtml(fmtDate(inv.dueDate))}</div>
+              ${inv.xeroLiveBalance ? `<div class="rp-detail-desc">${escapeHtml(xeroBalanceText(inv.xeroLiveBalance))}</div>` : ''}
+              ${demo && !inv.xeroLiveBalance ? `<div class="rp-detail-desc">${escapeHtml(tr('Xero Demo Company'))} · ${escapeHtml(xeroBalanceText(demo))}</div>` : ''}
             </div>
-            <div class="rp-detail-value">${fmtMoney(inv.amount, inv.currency)}</div>
+            <div class="rp-detail-value">${fmtMoney(outstandingInvoiceAmount(inv), inv.currency)}</div>
           </div>
         `;
       }).join('')}
@@ -802,12 +834,12 @@ function getDetailRows(tab) {
   const rows = [];
 
   if (tab === 0) {
-    const unpaid = invoicesCache.filter(inv => String(inv.status || '').toUpperCase() !== 'PAID');
+    const unpaid = invoicesCache.filter(inv => outstandingInvoiceAmount(inv) > 0);
     unpaid.forEach(inv => {
       rows.push({
         left: inv.boatName || itUI('Unknown boat'),
         mid: `${inv.description || ''} – Due: ${fmtDate(inv.dueDate)}`,
-        right: fmtMoney(inv.amount, inv.currency)
+        right: fmtMoney(outstandingInvoiceAmount(inv), inv.currency)
       });
     });
   } else if (tab === 3) {

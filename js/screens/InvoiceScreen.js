@@ -1,3 +1,4 @@
+import {isXeroDemoPaid, invoiceStatusText, matchingXeroBalance, outstandingInvoiceAmount, receivedInvoiceAmount, watchXeroInvoiceBalances, xeroBalanceText} from '../util/XeroInvoiceBalance.js';
 import { sheetCloseButton } from '../ui/sheetClose.js';
 import { italianUI as itUI } from '../i18n.js';
 import { money, savedCurrency, totalsText } from '../util/BillingCurrency.js';
@@ -12,10 +13,11 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { db } from '../firebase.js';
 
-const STATUSES = ['All', 'PAID', 'PENDING', 'OVERDUE'];
+const STATUSES = ['All', 'PAID', 'PARTIALLY_PAID', 'PENDING', 'OVERDUE', 'VOIDED'];
 
 const STATUS_COLORS = {
   PAID: '#4CAF50',
+  PARTIALLY_PAID: '#94651C',
   PENDING: '#FF9800',
   OVERDUE: '#F44336'
 };
@@ -30,10 +32,15 @@ const CATEGORY_LABELS = {
 };
 
 let unsubscribe = null;
+let unsubscribeXero = null;
+let xeroBalances = new Map();
 
 export function unmountInvoiceScreen() {
   unsubscribe?.();
   unsubscribe = null;
+  unsubscribeXero?.();
+  unsubscribeXero = null;
+  xeroBalances = new Map();
 }
 let currentItems = [];
 let selectedStatus = 'All';
@@ -47,7 +54,7 @@ export function mountInvoiceScreen() {
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
   const urlCustomerId = Number(params.get('customerId') || 0);
 
-  if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+  unmountInvoiceScreen();
   currentItems = [];
   selectedStatus = 'All';
   selectedYear = -1;
@@ -103,7 +110,7 @@ export function mountInvoiceScreen() {
     <div class="iv-filters" id="ivFilters">
       <button type="button" class="iv-month-btn" id="ivMonthBtn">${tr("Select month")}</button>
       <select class="iv-status-select" id="ivStatusSelect">
-        ${STATUSES.map(s => `<option value="${s}">${escapeHtml(tr(s === 'All' ? itUI('All') : s.charAt(0) + s.slice(1).toLowerCase()))}</option>`).join('')}
+        ${STATUSES.map(s => `<option value="${s}">${escapeHtml(s === 'PARTIALLY_PAID' ? invoiceStatusText(s) : tr(s === 'All' ? itUI('All') : s.charAt(0) + s.slice(1).toLowerCase()))}</option>`).join('')}
       </select>
     </div>
 
@@ -246,6 +253,13 @@ function subscribeToInvoices(urlCustomerId) {
     where('clientId', '==', clientId)
   );
 
+  const uid = store.authUser?.uid;
+  unsubscribeXero = watchXeroInvoiceBalances(clientId, balances => {
+    if (Number(store.activeClientId) !== clientId || store.authUser?.uid !== uid) return;
+    xeroBalances = balances;
+    renderList();
+  });
+
   unsubscribe = onSnapshot(q, (snap) => {
     currentItems = snap.docs
       .map(d => {
@@ -271,6 +285,7 @@ function subscribeToInvoices(urlCustomerId) {
           yardPackageName:data.yardPackageName||'',
           yardEstimateId:data.yardEstimateId||null,
           yardEstimateRevision:data.yardEstimateRevision||null,
+          xeroLiveBalance: data.xeroLiveBalance,
           status: (data.status || 'PENDING').toUpperCase()
         };
       })
@@ -291,8 +306,8 @@ function subscribeToInvoices(urlCustomerId) {
 
 function paintSummary() {
   document.getElementById('ivTotal').textContent = totalsText(currentItems);
-  document.getElementById('ivOutstanding').textContent = totalsText(currentItems, inv => inv.status !== 'PAID');
-  document.getElementById('ivPaid').textContent = totalsText(currentItems, inv => inv.status === 'PAID');
+  document.getElementById('ivOutstanding').textContent = totalsText(currentItems.map(inv => ({...inv, amount: outstandingInvoiceAmount(inv)})), inv => inv.amount > 0);
+  document.getElementById('ivPaid').textContent = totalsText(currentItems.map(inv => ({...inv, amount: receivedInvoiceAmount(inv)})), inv => inv.amount > 0);
 }
 
 function formatMoney(n, currency) {
@@ -305,7 +320,7 @@ function getVisible() {
   let list = currentItems;
 
   if (selectedStatus !== 'All') {
-    list = list.filter(inv => inv.status === selectedStatus);
+    list = list.filter(inv => (isXeroDemoPaid(inv, matchingXeroBalance(inv, xeroBalances.get(inv._docId), 'DEMO')) ? 'PAID' : inv.status) === selectedStatus);
   }
 
   if (selectedYear > -1 && selectedMonth > -1) {
@@ -356,8 +371,11 @@ function renderList() {
   }
 
   listEl.innerHTML = items.map(inv => {
-    const statusColor = STATUS_COLORS[inv.status] || '#737D89';
-    const isPayable = inv.status === 'PENDING' || inv.status === 'OVERDUE';
+    const demo = matchingXeroBalance(inv, xeroBalances.get(inv._docId), 'DEMO');
+    const demoPaid = isXeroDemoPaid(inv, demo);
+    const statusLabel = demoPaid ? tr('Paid in Xero (demo)') : invoiceStatusText(inv.status);
+    const statusColor = STATUS_COLORS[demoPaid ? 'PAID' : inv.status] || '#737D89';
+    const isPayable = !demoPaid && !inv.xeroLiveBalance && (inv.status === 'PENDING' || inv.status === 'OVERDUE');
 
     return `
       <div class="iv-row" data-inv-id="${inv._docId}">
@@ -366,7 +384,7 @@ function renderList() {
         <div class="iv-info">
           <div class="iv-line-1">
             <div class="iv-customer">${escapeHtml(inv.clientName || tr('Unnamed'))}</div>
-            <div class="iv-status-badge" style="background:${statusColor};">${escapeHtml(tr(inv.status))}</div>
+            <div class="iv-status-badge" style="background:${statusColor};">${escapeHtml(statusLabel)}</div>
           </div>
 
           <div class="iv-line-2">
@@ -376,6 +394,8 @@ function renderList() {
 
           ${(inv.yardPackageId || inv.description) ? `<div class="iv-description">${escapeHtml(inv.yardPackageId ? (inv.yardPackageName || itUI("Yard maintenance")) : inv.description)}</div>` : ''}
 
+          ${inv.xeroLiveBalance ? `<div class="iv-description">${escapeHtml(xeroBalanceText(inv.xeroLiveBalance))}</div>` : ''}
+          ${demo && !inv.xeroLiveBalance ? `<div class="iv-description">${escapeHtml(tr('Xero Demo Company'))} · ${escapeHtml(xeroBalanceText(demo))}</div>` : ''}
           <div class="iv-line-3">
             <div class="iv-amount">${escapeHtml(formatMoney(inv.amount, inv.currency))}</div>
             ${isPayable
@@ -395,7 +415,7 @@ function renderList() {
 
     row.addEventListener('click', (ev) => {
       if (ev.target.closest('[data-pay]')) return;
-      showInvoiceDetail(inv);
+      showInvoiceDetail(inv, matchingXeroBalance(inv, xeroBalances.get(docId), 'DEMO'));
     });
   });
 
