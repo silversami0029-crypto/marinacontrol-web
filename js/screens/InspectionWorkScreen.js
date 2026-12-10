@@ -8,7 +8,7 @@ import {sheetCloseButton} from '../ui/sheetClose.js';
 let cleanup=()=>{};
 const dialogs=new Set();
 const L=value=>esc(t(value));
-const style='box-sizing:border-box;width:100%;padding:12px;margin:8px 0;border:1px solid #737D89;border-radius:10px;background:#151A20;color:#F5F7F9;font:inherit';
+const style='box-sizing:border-box;width:100%;padding:12px;margin:8px 0;border:1px solid #737D89;border-radius:10px;background:var(--appearance-card,#151A20);color:var(--appearance-foreground,#F5F7F9);font:inherit';
 const button=(action,label)=>`<button type="button" class="dash-filter" data-work-action="${action}" style="min-height:44px;margin:4px">${L(label)}</button>`;
 function ensureStyles(){
   ensureWorkInputStyles();
@@ -29,8 +29,8 @@ function ensureStyles(){
     .inspection-sheet .iw-actions{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;}
     .inspection-sheet [data-work-action="SUBMIT"],.inspection-sheet [data-work-action="APPROVE"]{background:#2196F3;color:#081824;border-color:#2196F3;font-weight:700;}
     .inspection-sheet [data-work-status]{font-size:14px;line-height:1.5;margin:12px 0;}
-    .inspection-sheet [data-work-status][data-kind="error"]{color:#FFB4B4;padding:10px;border:1px solid #D96262;border-radius:8px;background:#352125;}
-    .inspection-sheet .iw-error{display:block;color:#FFB4B4;font-size:14px;font-weight:400;margin:4px 0 8px;}
+    .inspection-sheet [data-work-status][data-kind="error"]{color:var(--appearance-error,#FFB4B4);padding:10px;border:1px solid #D96262;border-radius:8px;background:var(--appearance-error-bg,#352125);}
+    .inspection-sheet .iw-error{display:block;color:var(--appearance-error,#FFB4B4);font-size:14px;font-weight:400;margin:4px 0 8px;}
     .inspection-sheet .iw-invalid{border:2px solid #FF7676!important;outline:1px solid #FF7676;outline-offset:1px;animation:iw-attention .6s ease-in-out 2;}
     @keyframes iw-attention{50%{box-shadow:0 0 0 4px #FF767640;}}
     @media(prefers-reduced-motion:reduce){.inspection-sheet .iw-invalid{animation:none;}}

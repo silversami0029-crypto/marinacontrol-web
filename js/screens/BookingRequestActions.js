@@ -541,12 +541,12 @@ function showDeclineReason(request) {
     <form class="add-form"><div class="add-scroll">
     <p>${escapeHtml(request.vesselName||tr('Unknown vessel'))}</p>
     <label class="add-label" for="declineReason">${tr('Decline reason')}</label>
-    <select id="declineReason" required style="width:100%;min-height:44px;padding:10px;background:#17212c;color:#f5f7f9;border:1px solid #657587;border-radius:8px;font:inherit;">
+    <select id="declineReason" required style="width:100%;min-height:44px;padding:10px;background:var(--booking-editor-bg,#17212c);color:var(--booking-editor-text,#f5f7f9);border:1px solid var(--booking-editor-border,#657587);border-radius:8px;font:inherit;">
       <option value="">${tr('Choose a reason')}</option>
       ${Object.entries(DECLINE_REASONS).map(([key,label])=>`<option value="${key}">${escapeHtml(tr(label))}</option>`).join('')}
     </select>
     <label class="add-label" for="declineNote" style="display:block;margin-top:16px;">${tr('Internal note')}</label>
-    <textarea id="declineNote" maxlength="1000" rows="3" placeholder="${tr('Required for Other; optional for other reasons')}" style="box-sizing:border-box;width:100%;padding:12px;background:#17212c;color:#f5f7f9;border:1px solid #657587;border-radius:8px;font:inherit;"></textarea>
+    <textarea id="declineNote" maxlength="1000" rows="3" placeholder="${tr('Required for Other; optional for other reasons')}" style="box-sizing:border-box;width:100%;padding:12px;background:var(--booking-editor-bg,#17212c);color:var(--booking-editor-text,#f5f7f9);border:1px solid var(--booking-editor-border,#657587);border-radius:8px;font:inherit;"></textarea>
     <p style="font-size:13px;line-height:1.5;color:#aab5c2;">${tr('This reason is internal. The owner receives the existing polite decline message.')}</p>
     <div role="alert" data-error style="color:#ffb4b4;"></div>
     </div><div class="ao-actions"><button type="button" class="csv-btn csv-btn--cancel" data-cancel>${tr('Cancel')}</button>

@@ -1,3 +1,4 @@
+import { applyAppearance, readAppearance, saveAppearance } from '../appearance.js';
 import { isStaffWorkUser, isInspectorUser } from '../roles.js';
 import { showAccountDeletionSheet } from './AccountDeletionSheet.js';
 import { showEditProfileSheet } from './EditProfileSheet.js';
@@ -61,6 +62,9 @@ export function mountAccountScreen() {
   const screen = document.getElementById('screen');
   const profile = store.userProfile || {};
   const yachtMode = store.activeMarina?.clientType === 'yacht_operator';
+  const appearanceUid = store.authUser?.uid;
+  const appearanceMarinaId = Number(store.activeClientId);
+  const appearance = readAppearance(appearanceUid, appearanceMarinaId);
 
   const name  = profile.name || store.authUser?.displayName || profile.email || store.authUser?.email || t('User');
   const email = profile.email || store.authUser?.email || '';
@@ -85,7 +89,15 @@ export function mountAccountScreen() {
         </div>
       </div>
 
-      <div class="account-card">${languagePicker()}</div>
+      <div class="account-card">
+        ${languagePicker()}
+        <label class="language-picker">${escapeHtml(t('Appearance'))}
+          <select id="accountAppearance">
+            <option value="dark" ${appearance === 'dark' ? 'selected' : ''}>${escapeHtml(t('Dark theme'))}</option>
+            <option value="light" ${appearance === 'light' ? 'selected' : ''}>${escapeHtml(t('Light theme'))}</option>
+          </select>
+        </label>
+      </div>
       <!-- Menu card -->
       <div class="account-card account-menu">
         <button class="account-item" id="btnEditProfile">
@@ -121,6 +133,18 @@ export function mountAccountScreen() {
 
       
   `;
+
+  const appearancePicker = screen.querySelector('#accountAppearance');
+  appearancePicker.addEventListener('change', () => {
+    if (!appearancePicker.isConnected || appearanceUid !== store.authUser?.uid
+        || appearanceMarinaId !== Number(store.activeClientId)) return;
+    if (!saveAppearance(appearanceUid, appearanceMarinaId, appearancePicker.value)) {
+      appearancePicker.value = readAppearance(appearanceUid, appearanceMarinaId);
+      toast(t('Could not save appearance.'), { kind: 'error' });
+      return;
+    }
+    applyAppearance(appearanceUid, appearanceMarinaId);
+  });
 
   document.getElementById('btnEditProfile').addEventListener('click', () => {
     showEditProfileSheet(() => { if (location.hash.split('?')[0] === '#/account') mountAccountScreen(); });

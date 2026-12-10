@@ -28,9 +28,9 @@ export function wireSafetyDatePicker(input, {label, locale='en-GB', onChange=()=
     const previousFocus=document.activeElement;
     overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:10000;display:grid;place-items:center;padding:16px;';
     const panel=document.createElement('div');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',label);
-    panel.style.cssText='width:min(340px,100%);background:#1C222A;color:#F5F7F9;border:1px solid #394450;border-radius:16px;padding:16px;box-shadow:0 16px 48px #0008;';
+    panel.style.cssText='width:min(340px,100%);background:var(--appearance-card,#1C222A);color:var(--appearance-foreground,#F5F7F9);border:1px solid #394450;border-radius:16px;padding:16px;box-shadow:0 16px 48px #0008;';
     overlay.append(panel);document.body.append(overlay);overlay.onclick=e=>{if(e.target===overlay)close();};document.addEventListener('keydown',keydown);
-    const styleButton=button=>{button.type='button';button.style.cssText='min-height:40px;border:0;border-radius:8px;background:transparent;color:#F5F7F9;cursor:pointer;font:inherit;';};
+    const styleButton=button=>{button.type='button';button.style.cssText='min-height:40px;border:0;border-radius:8px;background:transparent;color:var(--appearance-foreground,#F5F7F9);cursor:pointer;font:inherit;';};
     const draw=()=>{
       panel.replaceChildren();
       const heading=document.createElement('div');heading.style.cssText='display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;';
@@ -42,17 +42,17 @@ export function wireSafetyDatePicker(input, {label, locale='en-GB', onChange=()=
       const months=document.createElement('select');const years=document.createElement('select');
       for(let i=0;i<12;i++){const option=document.createElement('option');option.value=i;option.textContent=new Intl.DateTimeFormat(locale,{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(2026,i,1)));months.append(option);}
       for(let i=Math.min(baseYear-5,year-5);i<=Math.max(baseYear+15,year+5);i++){const option=document.createElement('option');option.value=i;option.textContent=i;years.append(option);}
-      for(const select of [months,years])select.style.cssText='background:#263340;color:#F5F7F9;border:1px solid #394450;border-radius:8px;padding:8px;min-width:0;font:inherit;';
+      for(const select of [months,years])select.style.cssText='background:var(--appearance-card,#263340);color:var(--appearance-foreground,#F5F7F9);border:1px solid #394450;border-radius:8px;padding:8px;min-width:0;font:inherit;';
       months.style.flex='1';months.value=month;years.value=year;months.setAttribute('aria-label',itUI('Month'));years.setAttribute('aria-label',itUI('Year'));
       months.onchange=()=>{month=Number(months.value);draw();};years.onchange=()=>{year=Number(years.value);draw();};
       navigation.append(prev,months,years,next);panel.append(navigation);
       const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;';
-      for(let i=0;i<7;i++){const day=document.createElement('span');day.style.cssText='font-size:12px;color:#AAB5C2;padding:6px 0;';day.textContent=new Intl.DateTimeFormat(locale,{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2026,0,5+i)));grid.append(day);}
+      for(let i=0;i<7;i++){const day=document.createElement('span');day.style.cssText='font-size:12px;color:var(--appearance-secondary,#AAB5C2);padding:6px 0;';day.textContent=new Intl.DateTimeFormat(locale,{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2026,0,5+i)));grid.append(day);}
       for(const day of monthCells(year,month)){
         if(day===null){grid.append(document.createElement('span'));continue;}
         const value=dateString(year,month,day);const button=document.createElement('button');styleButton(button);button.textContent=day;button.setAttribute('aria-label',new Intl.DateTimeFormat(locale,{dateStyle:'full',timeZone:'UTC'}).format(new Date(value+'T12:00:00Z')));
-        if(value===selected){button.style.background='#168EE5';button.setAttribute('aria-pressed','true');}
-        button.onmouseenter=()=>{if(value!==selected)button.style.background='#304457';};button.onmouseleave=()=>{if(value!==selected)button.style.background='transparent';};
+        if(value===selected){button.style.background='var(--appearance-date-selected,#168EE5)';button.style.color='var(--appearance-date-selected-text,#F5F7F9)';button.setAttribute('aria-pressed','true');}
+        button.onmouseenter=()=>{if(value!==selected)button.style.background='var(--appearance-hover,#304457)';};button.onmouseleave=()=>{if(value!==selected)button.style.background='transparent';};
         button.onclick=()=>{input.value=value;refresh();input.dispatchEvent(new Event('change',{bubbles:true}));onChange(value);close();if(previousFocus?.isConnected)previousFocus.focus();};grid.append(button);
       }
       panel.append(grid);exit.focus();

@@ -393,7 +393,7 @@ export async function mountOperationsTrendsScreen() {
 
     const chart=(pairs,shares=false)=>{
       const max=Math.max(1,...pairs.map(([,n])=>n));
-      return pairs.map(([label,n])=>`<div style="margin:12px 0;"><div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;"><span>${esc(label)}</span><b style="white-space:nowrap;">${format(n,0)}${shares?` · ${esc(percent(n))}`:''}</b></div><div style="height:8px;margin-top:6px;background:#2b3541;border-radius:5px;"><div style="width:${shares?(d.total?n/d.total*100:0):n/max*100}%;height:100%;background:#2196f3;border-radius:5px;"></div></div></div>`).join('');
+      return pairs.map(([label,n])=>`<div style="margin:12px 0;"><div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;"><span>${esc(label)}</span><b style="white-space:nowrap;">${format(n,0)}${shares?` · ${esc(percent(n))}`:''}</b></div><div style="height:8px;margin-top:6px;background:var(--appearance-chart-track,#2b3541);border-radius:5px;"><div style="width:${shares?(d.total?n/d.total*100:0):n/max*100}%;height:100%;background:#2196f3;border-radius:5px;"></div></div></div>`).join('');
     };
     const reasons=Object.entries(d.reasons).sort((a,b)=>b[1]-a[1]);
     report.insertAdjacentHTML('beforeend', `

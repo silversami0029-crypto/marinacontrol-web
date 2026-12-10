@@ -191,7 +191,7 @@ function renderMarinaSelector() {
     button.className = 'marina-selector';
     button.setAttribute('aria-label', itUI('Manage and switch marinas'));
     button.setAttribute('aria-haspopup', 'dialog');
-    button.style.cssText = 'display:block;max-width:260px;width:100%;min-width:0;height:32px;padding:4px 8px;border:1px solid #AEB6C1;border-radius:6px;background:#1C222A;color:#F5F7F9;font:inherit;font-size:14px;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;';
+    button.style.cssText = 'display:block;max-width:260px;width:100%;min-width:0;height:32px;padding:4px 8px;border:1px solid var(--marina-selector-border,#AEB6C1);border-radius:6px;background:var(--marina-selector-bg,#1C222A);color:var(--marina-selector-text,#F5F7F9);font:inherit;font-size:14px;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;';
     title.after(button);
     button.addEventListener('click', async () => {
       try {

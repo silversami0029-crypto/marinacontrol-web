@@ -1,6 +1,10 @@
 // Columns follow the language selector: French, Greek, Italian, Turkish, Arabic.
 const locales = ['fr', 'el', 'it', 'tr', 'ar'];
 const labels = {
+  'Appearance': ['Apparence', 'Εμφάνιση', 'Aspetto', 'Görünüm', 'المظهر'],
+  'Dark theme': ['Thème sombre', 'Σκούρο θέμα', 'Tema scuro', 'Koyu tema', 'المظهر الداكن'],
+  'Light theme': ['Thème clair', 'Ανοιχτόχρωμο θέμα', 'Tema chiaro', 'Açık tema', 'المظهر الفاتح'],
+  'Could not save appearance.': ['Impossible d’enregistrer l’apparence.', 'Δεν ήταν δυνατή η αποθήκευση της εμφάνισης.', 'Impossibile salvare l’aspetto.', 'Görünüm kaydedilemedi.', 'تعذر حفظ المظهر.'],
   'Replace email': ['Remplacer l’e-mail', 'Αντικατάσταση email', 'Sostituisci email', 'E-postayı değiştir', 'استبدال البريد الإلكتروني'],
   'Remove email': ['Supprimer l’e-mail', 'Διαγραφή email', 'Rimuovi email', 'E-postayı kaldır', 'إزالة البريد الإلكتروني'],
   'Remove email?': ['Supprimer l’e-mail ?', 'Διαγραφή email;', 'Rimuovere l’email?', 'E-posta kaldırılsın mı?', 'هل تريد إزالة البريد الإلكتروني؟'],

@@ -1,3 +1,4 @@
+import { applyAppearance, readAppearance, saveAppearance } from '../appearance.js';
 import { italianUI as itUI } from '../i18n.js';
 import {confirmMarinaLifecycle, lifecycleText as lt} from './MarinaLifecycleSheet.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
@@ -12,9 +13,9 @@ import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/
 
 const functions = getFunctions(auth.app, 'us-central1');
 let openSheet = null;
-const buttonStyle = 'padding:12px;border:1px solid #737D89;border-radius:8px;background:#151A20;color:#F5F7F9;font:inherit;cursor:pointer;';
+const buttonStyle = 'padding:12px;border:1px solid #737D89;border-radius:8px;background:var(--color-bg);color:var(--color-text-primary);font:inherit;cursor:pointer;';
 const inviteText = (en, ar) => getLanguage() === 'ar' ? ar : itUI(en);
-const inputStyle = 'box-sizing:border-box;width:100%;margin-top:5px;padding:11px;border:1px solid #737D89;border-radius:7px;background:#151A20;color:#F5F7F9;font:inherit;';
+const inputStyle = 'box-sizing:border-box;width:100%;margin-top:5px;padding:11px;border:1px solid #737D89;border-radius:7px;background:var(--color-bg);color:var(--color-text-primary);font:inherit;';
 
 export function showManageMarinasSheet() {
   if (openSheet || !store.authUser) return;
@@ -75,7 +76,7 @@ export function showManageMarinasSheet() {
   function status(message, error = false) {
     $('#mmStatus').textContent = message;
     $('#mmStatus').hidden = !message;
-    $('#mmStatus').style.color = error ? '#FF8A80' : '#AEB6C1';
+    $('#mmStatus').style.color = error ? 'var(--color-danger, #FF8A80)' : 'var(--color-text-secondary)';
   }
   function setBusy(value) {
     busy = value;
@@ -110,16 +111,17 @@ export function showManageMarinasSheet() {
     const visibility = $('#mmVisibility').value;
     const visible = managed.filter(m => visibility === 'all' || (visibility === 'archived' ? m.archived || m.lifecycle === 'DELETING' : Number(m.isActive) === 1 && !m.archived));
     $('#mmList').innerHTML = visible.map(m => `
-      <div style="border:1px solid #0A8EF7;border-radius:10px;padding:14px;background:#172532;">
+      <div style="border:1px solid #0A8EF7;border-radius:10px;padding:14px;background:var(--ml-marina-card, #172532);">
         <strong>${esc(m.name)}</strong>
         ${m.lifecycle === 'DELETING' ? `<div class="ml-state">${lt('Deletion in progress', 'الحذف قيد التنفيذ')}</div>` : m.archived ? `<div class="ml-state">${lt('Archived', 'مؤرشفة')}</div>` : ''}
-        <div style="color:#AEB6C1;font-size:13px;margin-top:4px;">${esc(t(m.role || 'staff'))}${Number(m.id) === sourceClientId ? ' · ' + t('Active') : ''}</div>
+        <div style="color:var(--color-text-secondary);font-size:13px;margin-top:4px;">${esc(t(m.role || 'staff'))}${Number(m.id) === sourceClientId ? ' · ' + t('Active') : ''}</div>
         ${Number(m.id) !== sourceClientId && Number(m.isActive) === 1 && !m.archived ? `<button type="button" data-switch="${Number(m.id)}" style="${buttonStyle}margin-top:8px;">${t("Switch to Marina")}</button>` : ''}
         ${m.role === 'admin' && Number(m.isActive) === 1 && !m.archived ? `
           <div style="display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-top:8px;">
             <button type="button" data-invite="${Number(m.id)}" style="${buttonStyle}">${t("Show Invite Code")}</button>
             ${m.lifecycle !== 'DELETING' ? `<button type="button" data-header-logo="${Number(m.id)}" style="${buttonStyle}">${t('Header Logo')}</button>` : ''}
-            <div data-invite-panel="${Number(m.id)}" hidden style="flex:1;min-width:200px;border:1px solid #0A8EF7;border-radius:8px;padding:10px;background:#151A20;">
+            ${m.lifecycle !== 'DELETING' ? `<button type="button" data-appearance-marina="${Number(m.id)}" style="${buttonStyle}" aria-controls="mmForm">${t('Appearance')}</button>` : ''}
+            <div data-invite-panel="${Number(m.id)}" hidden style="flex:1;min-width:200px;border:1px solid #0A8EF7;border-radius:8px;padding:10px;background:var(--color-bg);">
               <div data-invite-message role="status" aria-live="polite" style="font-size:13px;overflow-wrap:anywhere;"></div>
               <div data-invite-controls hidden>
                 <label style="display:block;font-size:12px;margin-top:8px;">${t('Invite Code:')}
@@ -135,6 +137,12 @@ export function showManageMarinasSheet() {
       button.onclick = () => {
         const marina = managed.find(m => Number(m.id) === Number(button.dataset.headerLogo));
         if (marina) showHeaderLogoForm(marina);
+      };
+    });
+    $('#mmList').querySelectorAll('[data-appearance-marina]').forEach(button => {
+      button.onclick = () => {
+        const marina = managed.find(m => Number(m.id) === Number(button.dataset.appearanceMarina));
+        if (marina) showAppearanceForm(marina);
       };
     });
     $('#mmList').querySelectorAll('[data-lifecycle]').forEach(button => button.onclick = () => run(async () => {
@@ -269,6 +277,34 @@ export function showManageMarinasSheet() {
   $('#mmRefresh').addEventListener('click', () => run(async () => {
     await loadManaged(); status(lt('Marina list refreshed.', 'تم تحديث قائمة المارينات.'));
   }));
+  function showAppearanceForm(marina) {
+    const clientId = Number(marina.id);
+    const selected = readAppearance(uid, clientId);
+    const form = $('#mmForm');
+    form.innerHTML = `
+      <label class="ml-visibility ml-appearance">${esc(t('Appearance'))} · ${esc(marina.name)}
+        <select data-appearance-choice>
+          <option value="dark" ${selected === 'dark' ? 'selected' : ''}>${esc(t('Dark theme'))}</option>
+          <option value="light" ${selected === 'light' ? 'selected' : ''}>${esc(t('Light theme'))}</option>
+        </select>
+      </label>
+      <p class="ml-appearance-note">${esc(t('Saved for this marina in this browser.'))}</p>`;
+    const picker = form.querySelector('[data-appearance-choice]');
+    picker.addEventListener('change', () => {
+      try {
+        validSession();
+        if (!saveAppearance(uid, clientId, picker.value)) throw new Error(t('Could not save appearance.'));
+        if (clientId === sourceClientId) applyAppearance(uid, clientId);
+        status('');
+      } catch (error) {
+        picker.value = readAppearance(uid, clientId);
+        status(error.message, true);
+      }
+    });
+    picker.focus();
+    picker.scrollIntoView({ block: 'nearest' });
+  }
+
   function showHeaderLogoForm(marina, focus = true) {
     const clientId = Number(marina.id);
     const settings = readHeaderLogo(clientId);
@@ -276,7 +312,7 @@ export function showManageMarinasSheet() {
     form.innerHTML = `
       <div class="ml-actions" style="margin-top:16px;">
         <strong style="width:100%;">${t('Header Logo')} · ${esc(marina.name)}</strong>
-        <p style="width:100%;margin:0;color:#AEB6C1;">${t('Saved for this marina in this browser.')}</p>
+        <p style="width:100%;margin:0;color:var(--color-text-secondary);">${t('Saved for this marina in this browser.')}</p>
         <button type="button" data-logo-default style="${buttonStyle}" aria-pressed="${!settings.enabled}">${t('MarinaControl logo')}</button>
         ${settings.image ? `<button type="button" data-logo-saved style="${buttonStyle}" aria-pressed="${settings.enabled}">${t('Use saved marina logo')}</button>` : ''}
         <button type="button" data-logo-upload style="${buttonStyle}">${t(settings.image ? 'Replace marina logo' : 'Upload marina logo')}</button>
@@ -331,11 +367,11 @@ export function showManageMarinasSheet() {
           <label>${t("Country code (e.g. ES, AE, GB)")}<input name="countryCode" required minlength="2" maxlength="2" pattern="[A-Za-z]{2}" style="${inputStyle}"></label>
           <label>${t("Email (optional)")}<input name="email" type="email" maxlength="254" style="${inputStyle}"></label>
           <label>${t("Phone (optional)")}<input name="phone" type="tel" maxlength="50" style="${inputStyle}"></label>
-          <p style="margin:0;color:#AEB6C1;">${t("The new marina joins the current marina’s organisation. You will be its administrator.")}</p>
+          <p style="margin:0;color:var(--color-text-secondary);">${t("The new marina joins the current marina’s organisation. You will be its administrator.")}</p>
         ` : `
           <label>${t("Invite code")}<input name="inviteCode" required minlength="6" maxlength="32" pattern="[A-Za-z0-9]{6,32}" autocomplete="off" style="${inputStyle}"></label>
           <label>${t("Your name")}<input name="displayName" required minlength="2" maxlength="100" value="${esc(store.userProfile?.name || '')}" style="${inputStyle}"></label>
-          <p style="margin:0;color:#AEB6C1;">${t("Use the invite code provided by that marina’s administrator. Joining requires a verified email.")}</p>
+          <p style="margin:0;color:var(--color-text-secondary);">${t("Use the invite code provided by that marina’s administrator. Joining requires a verified email.")}</p>
         `}
         <button type="submit" style="${buttonStyle}background:#0A8EF7;border-color:#0A8EF7;">${adding ? itUI('Create Marina') : tr('Join Marina')}</button>
       </form>`;
@@ -370,10 +406,10 @@ export function showManageMarinasSheet() {
     $('#mmForm').innerHTML = `
       <form id="mmBulkForm" style="display:grid;gap:12px;margin-top:18px;">
         <h3 style="margin:0;">${t("Bulk Import Marinas")}</h3>
-        <p style="margin:0;color:#AEB6C1;">${t("CSV columns: name,countryCode,email,phone. Name and two-letter country code are required. Maximum 50 marinas.")}</p>
+        <p style="margin:0;color:var(--color-text-secondary);">${t("CSV columns: name,countryCode,email,phone. Name and two-letter country code are required. Maximum 50 marinas.")}</p>
         <button type="button" id="mmTemplate" style="${buttonStyle}">${t("Download CSV Template")}</button>
         <label>${t("CSV file")}<input name="csv" type="file" accept=".csv,text/csv" required style="${inputStyle}"></label>
-        <div id="mmPreview" style="color:#AEB6C1;"></div>
+        <div id="mmPreview" style="color:var(--color-text-secondary);"></div>
         <button type="submit" style="${buttonStyle}background:#0A8EF7;">${t("Import Marinas")}</button>
       </form>`;
     status('');

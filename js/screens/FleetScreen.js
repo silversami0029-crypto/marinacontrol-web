@@ -171,8 +171,8 @@ export function mountFleetScreen() {
 
         <div class="dash-health-body" id="fleetHealthBody">
           <div class="dash-health-good">
-            <span class="dash-check" style="color:#3DD68C;">✅</span>
-            <span class="dash-health-label" style="color:#3DD68C;">${tr("All Good")}</span>
+            <span class="dash-check" style="color:var(--fleet-success, #3DD68C);">✅</span>
+            <span class="dash-health-label" style="color:var(--fleet-success, #3DD68C);">${tr("All Good")}</span>
           </div>
         </div>
         <button type="button" class="md-close-btn" id="fleetHandover">${tr('Shift Handover')} ›</button>
@@ -486,8 +486,8 @@ function paintHealth(status) {
   if (!hasCritical && !hasAttention) {
     body.innerHTML = `
       <div class="dash-health-good">
-        <span class="dash-check" style="color:#3DD68C;">✅</span>
-        <span class="dash-health-label" style="color:#3DD68C;">${tr("All Good")}</span>
+        <span class="dash-check" style="color:var(--fleet-success, #3DD68C);">✅</span>
+        <span class="dash-health-label" style="color:var(--fleet-success, #3DD68C);">${tr("All Good")}</span>
       </div>`;
     return;
   }
@@ -499,18 +499,18 @@ function paintHealth(status) {
              data-health-filter="attention"
              role="button" tabindex="0"
              aria-label="${tr("Show attention items")}">
-          <span class="dash-check" style="color:#F5A524;">⚠</span>
-          <span class="dash-health-label" style="color:#F5A524;">${tr("Attention")}</span>
-          <span class="dash-health-count" style="color:#F5A524;">${status.attentionCount}</span>
+          <span class="dash-check" style="color:var(--fleet-attention, #F5A524);">⚠</span>
+          <span class="dash-health-label" style="color:var(--fleet-attention, #F5A524);">${tr("Attention")}</span>
+          <span class="dash-health-count" style="color:var(--fleet-attention, #F5A524);">${status.attentionCount}</span>
         </div>` : ''}
       ${hasCritical ? `
         <div class="dash-health-col"
              data-health-filter="critical"
              role="button" tabindex="0"
              aria-label="${tr("Show critical items")}">
-          <span class="dash-check" style="color:#FF4444;">⛔</span>
-          <span class="dash-health-label" style="color:#FF4444;">${tr("Critical")}</span>
-          <span class="dash-health-count" style="color:#FF4444;">${status.criticalCount}</span>
+          <span class="dash-check" style="color:var(--fleet-critical, #FF4444);">⛔</span>
+          <span class="dash-health-label" style="color:var(--fleet-critical, #FF4444);">${tr("Critical")}</span>
+          <span class="dash-health-count" style="color:var(--fleet-critical, #FF4444);">${status.criticalCount}</span>
         </div>` : ''}
     </div>`;
 }
@@ -551,9 +551,9 @@ function paintCompliance({
     scoreEl.textContent = safetyUnavailable ? '—' : score + '%';
     scoreEl.title = safetyUnavailable ? safetyText('Availability unavailable. Refresh before relying on this status.') : '';
     scoreEl.style.color =
-      safetyUnavailable ? '#B9C4CF' : score >= 90 ? '#3DD68C' :
-      score >= 70 ? '#F5A524' :
-                    '#FF4444';
+      safetyUnavailable ? 'var(--fleet-unavailable, #B9C4CF)' : score >= 90 ? 'var(--fleet-success, #3DD68C)' :
+      score >= 70 ? 'var(--fleet-attention, #F5A524)' :
+                    'var(--fleet-critical, #FF4444)';
   }
 
   if (actionsEl) {

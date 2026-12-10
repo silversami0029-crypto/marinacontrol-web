@@ -1,3 +1,4 @@
+import { applyAppearance } from './appearance.js';
 import {mountInspectionWorkScreen,unmountInspectionWorkScreen} from './screens/InspectionWorkScreen.js';
 import {sessionTimeout} from './util/SessionTimeout.js';
 import {mountDockWalkReviewScreen,unmountDockWalkReviewScreen} from './screens/DockWalkReviewScreen.js';
@@ -241,6 +242,7 @@ function applyMarina(marina, yacht = null) {
   store.assignedYacht = yacht;
   store.activeClientId = Number(marina?.id || 0);
   store.activeRole = marina?.role || '';
+  applyAppearance(store.authUser?.uid, store.activeClientId);
   // Existing screens using userProfile.role also see the selected role.
   store.userProfile = baseProfile ? { ...baseProfile, role: store.activeRole } : null;
   if (!marina || isDockMaster() || isStaffWorkUser() || isInspectorUser()) return;

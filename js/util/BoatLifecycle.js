@@ -52,7 +52,7 @@ export async function manageBoatLifecycle(boat,requestedAction){
  if(action==='RESTORE'&&preview.lifecycle!=='ARCHIVED'){status.textContent=t('This boat is not archived. Refresh the boat list.');return;}
  let input=null;
  if(action==='DELETE'){
-  const prompt=document.createElement('label');prompt.textContent=t('Type the boat name to confirm permanent deletion: ')+selected.name;input=document.createElement('input');input.type='text';input.setAttribute('aria-label',t('Boat name confirmation'));input.autocomplete='off';input.style.cssText='display:block;width:100%;box-sizing:border-box;padding:12px;margin:10px 0;background:#2D3E46;color:#fff;border:1px solid #81949D;border-radius:8px;';prompt.append(input);body.append(prompt);
+  const prompt=document.createElement('label');prompt.textContent=t('Type the boat name to confirm permanent deletion: ')+selected.name;input=document.createElement('input');input.type='text';input.setAttribute('aria-label',t('Boat name confirmation'));input.autocomplete='off';input.style.cssText='display:block;width:100%;box-sizing:border-box;padding:12px;margin:10px 0;background:var(--appearance-card,#2D3E46);color:var(--appearance-foreground,#fff);border:1px solid #81949D;border-radius:8px;';prompt.append(input);body.append(prompt);
  }
  confirm.textContent=`${words[action]} ${selected.name}`;confirm.disabled=false;
  confirm.onclick=async()=>{
