@@ -497,3 +497,102 @@
   color: #000;
   stroke: #000;
 }
+
+#topbar.has-marina-wordmark .topbar-app-name {
+  display: none !important;
+}
+@media (max-width: 767px) {
+  #topbar.has-marina-wordmark #topbarLogo.has-marina-header-logo {
+    flex: 0 1 clamp(112px, 40vw, 204px);
+    min-width: 0;
+    height: 36px;
+    background: transparent;
+  }
+}
+
+
+/* Show the white lettering layer when the active theme has light foreground text. */
+#topbar.has-marina-wordmark :is(#btnTopMenu, #topbarLogo) > img {
+  grid-area: 1 / 1;
+}
+#topbar.has-marina-wordmark .topbar-white-wordmark {
+  pointer-events: none;
+  --wordmark-mask: rgb(from var(--color-text-primary, #F1F3F5)
+    0 0 0 / clamp(0, calc((r + g + b - 430) / 180), 1));
+  mask-image: linear-gradient(var(--wordmark-mask), var(--wordmark-mask));
+}
+
+
+
+
+/* Berth management map toolbar and status legend */
+.bm-controls:has(> [data-toggle-map]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  margin: 0 0 8px;
+  color: var(--color-text-primary, CanvasText);
+}
+
+.bm-controls:has(> [data-toggle-map]) > [data-dock-selector]:not([hidden]),
+.bm-controls:has(> [data-toggle-map]) > [data-map-zoom]:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bm-controls:has(> [data-toggle-map]) button,
+.bm-controls:has(> [data-toggle-map]) select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 12px;
+  border: 1px solid var(--color-divider, #737d89);
+  border-radius: 8px;
+  background: var(--color-surface, Canvas);
+  color: var(--color-text-primary, CanvasText);
+  font: inherit;
+}
+
+.bm-controls:has(> [data-toggle-map]) [data-in],
+.bm-controls:has(> [data-toggle-map]) [data-out],
+.bm-controls:has(> [data-toggle-map]) > button[data-layout-options] {
+  min-width: 40px;
+}
+
+.bm-controls:has(> [data-toggle-map]) > button[data-layout-options] {
+  display: inline-grid;
+  place-items: center;
+  margin-inline-start: 4px;
+}
+
+section.bm-panel > .pier-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  margin: 0;
+  background: var(--color-surface, Canvas);
+  color: var(--color-text-primary, CanvasText);
+}
+
+section.bm-panel > .pier-map-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+section.bm-panel > .pier-map-legend > span::before {
+  content: "";
+  display: block;
+  flex: 0 0 9px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--swatch);
+}
+

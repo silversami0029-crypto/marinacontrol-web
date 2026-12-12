@@ -7,7 +7,7 @@ import { t as tr, getLocale as uiLocale } from '../i18n.js';
 import { store } from '../store.js';
 import { toast } from '../ui/toast.js';
 import { showInvoiceDetail } from './InvoiceDetailSheet.js';
-import { showInvoicePaymentSheet } from './InvoicePaymentSheet.js';
+import { goCardlessSandbox, showInvoicePaymentSheet } from './InvoicePaymentSheet.js';
 import {
   collection, query, where, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
@@ -34,6 +34,8 @@ const CATEGORY_LABELS = {
 let unsubscribe = null;
 let unsubscribeXero = null;
 let xeroBalances = new Map();
+const sandboxPaid = new Map();
+let sandboxLoad = 0;
 
 export function unmountInvoiceScreen() {
   unsubscribe?.();
@@ -41,6 +43,8 @@ export function unmountInvoiceScreen() {
   unsubscribeXero?.();
   unsubscribeXero = null;
   xeroBalances = new Map();
+  sandboxPaid.clear();
+  sandboxLoad++;
 }
 let currentItems = [];
 let selectedStatus = 'All';
@@ -254,6 +258,16 @@ function subscribeToInvoices(urlCustomerId) {
   );
 
   const uid = store.authUser?.uid;
+  const load = ++sandboxLoad;
+  if (store.activeRole === 'admin') {
+    goCardlessSandbox({clientId, action: 'balances'}).then(({data}) => {
+      if (load !== sandboxLoad || Number(store.activeClientId) !== clientId || store.authUser?.uid !== uid) return;
+      for (const row of data.paid || []) {
+        if (!sandboxPaid.has(row.invoiceDocId)) sandboxPaid.set(row.invoiceDocId, row.amountMinor);
+      }
+      renderList();
+    }).catch(error => console.warn('Could not load GoCardless sandbox balances', error.code));
+  }
   unsubscribeXero = watchXeroInvoiceBalances(clientId, balances => {
     if (Number(store.activeClientId) !== clientId || store.authUser?.uid !== uid) return;
     xeroBalances = balances;
@@ -314,13 +328,32 @@ function formatMoney(n, currency) {
   return money(n, currency, uiLocale());
 }
 
+function isBankSandboxPaid(inv) {
+  return !inv.xeroLiveBalance && inv.currency === 'GBP' && ['PENDING', 'OVERDUE'].includes(inv.status) &&
+    sandboxPaid.get(inv._docId) === Math.round(inv.amount * 100);
+}
+
+function showDetails(inv) {
+  showInvoiceDetail(inv, matchingXeroBalance(inv, xeroBalances.get(inv._docId), 'DEMO'),
+    isBankSandboxPaid(inv), data => updateBankResult(inv, data));
+}
+
+function updateBankResult(inv, data) {
+  if (['confirmed', 'paid_out'].includes(data.paymentStatus) && Number.isSafeInteger(data.amountMinor)) {
+    sandboxPaid.set(inv._docId, data.amountMinor);
+  } else {
+    sandboxPaid.set(inv._docId, null);
+  }
+  renderList();
+}
+
 function getVisible() {
   const q = (document.getElementById('ivSearchInput')?.value || '').trim().toLowerCase();
 
   let list = currentItems;
 
   if (selectedStatus !== 'All') {
-    list = list.filter(inv => (isXeroDemoPaid(inv, matchingXeroBalance(inv, xeroBalances.get(inv._docId), 'DEMO')) ? 'PAID' : inv.status) === selectedStatus);
+    list = list.filter(inv => ((isBankSandboxPaid(inv) || isXeroDemoPaid(inv, matchingXeroBalance(inv, xeroBalances.get(inv._docId), 'DEMO'))) ? 'PAID' : inv.status) === selectedStatus);
   }
 
   if (selectedYear > -1 && selectedMonth > -1) {
@@ -373,9 +406,10 @@ function renderList() {
   listEl.innerHTML = items.map(inv => {
     const demo = matchingXeroBalance(inv, xeroBalances.get(inv._docId), 'DEMO');
     const demoPaid = isXeroDemoPaid(inv, demo);
-    const statusLabel = demoPaid ? tr('Paid in Xero (demo)') : invoiceStatusText(inv.status);
-    const statusColor = STATUS_COLORS[demoPaid ? 'PAID' : inv.status] || '#737D89';
-    const isPayable = !demoPaid && !inv.xeroLiveBalance && (inv.status === 'PENDING' || inv.status === 'OVERDUE');
+    const bankPaid = isBankSandboxPaid(inv);
+    const statusLabel = bankPaid ? tr('Paid in GoCardless (sandbox)') : demoPaid ? tr('Paid in Xero (demo)') : invoiceStatusText(inv.status);
+    const statusColor = STATUS_COLORS[bankPaid || demoPaid ? 'PAID' : inv.status] || '#737D89';
+    const isPayable = !bankPaid && !demoPaid && ['PENDING', 'OVERDUE', 'PARTIALLY_PAID'].includes(inv.status) && outstandingInvoiceAmount(inv) > 0;
 
     return `
       <div class="iv-row" data-inv-id="${inv._docId}">
@@ -415,7 +449,7 @@ function renderList() {
 
     row.addEventListener('click', (ev) => {
       if (ev.target.closest('[data-pay]')) return;
-      showInvoiceDetail(inv, matchingXeroBalance(inv, xeroBalances.get(docId), 'DEMO'));
+      showDetails(inv);
     });
   });
 
@@ -425,7 +459,7 @@ function renderList() {
     if (!inv) return;
     btn.addEventListener('click', (ev) => {
       ev.stopPropagation();
-      showInvoicePaymentSheet(inv);
+      showInvoicePaymentSheet(inv, data => updateBankResult(inv, data));
     });
   });
 }

@@ -17,6 +17,38 @@ export function saveHeaderLogo(clientId, value) {
   localStorage.setItem(key(clientId), JSON.stringify(value));
 }
 
+const isWordmark = image => image.naturalWidth >= 2 * image.naturalHeight;
+
+// Crop transparent margins on wide uploads after downsampling.
+function trimWordmark(canvas) {
+  const { width, height } = canvas;
+  const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+  let left = width, top = height, right = -1, bottom = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (pixels[(y * width + x) * 4 + 3] < 128) continue;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  if (right < left || bottom < top) return canvas;
+  left = Math.max(0, left - 2);
+  top = Math.max(0, top - 2);
+  right = Math.min(width - 1, right + 2);
+  bottom = Math.min(height - 1, bottom + 2);
+  const cropWidth = right - left + 1;
+  const cropHeight = bottom - top + 1;
+  if (cropWidth < 2 * cropHeight || (cropWidth === width && cropHeight === height)) return canvas;
+
+  const cropped = document.createElement('canvas');
+  cropped.width = cropWidth;
+  cropped.height = cropHeight;
+  cropped.getContext('2d').drawImage(canvas, left, top, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+  return cropped;
+}
+
 export async function readLogoFile(file) {
   if (!file || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)
       || file.size > 5 * 1024 * 1024) {
@@ -27,14 +59,47 @@ export async function readLogoFile(file) {
     const image = new Image();
     image.src = url;
     await image.decode();
-    const scale = Math.min(1, 256 / Math.max(image.naturalWidth, image.naturalHeight));
+    const maxSize = isWordmark(image) ? 640 : 256;
+    const scale = Math.min(1, maxSize / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
     canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/png');
+    return (isWordmark(image) ? trimWordmark(canvas) : canvas).toDataURL('image/png');
   } finally {
     URL.revokeObjectURL(url);
+  }
+}
+
+function addWhiteWordmark(logo, slot, desktop) {
+  const title = document.getElementById('topbarTitle')?.textContent || '';
+  if (!/\bBand[ae]r Al[ -]Rowdha\b/i.test(title) || !isWordmark(logo)) return;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = logo.naturalWidth;
+  canvas.height = logo.naturalHeight;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(logo, 0, 0);
+  // The left 23% is the emblem in the Bandar Al Rowdha artwork.
+  ctx.clearRect(0, 0, Math.round(canvas.width * 0.23), canvas.height);
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  // A transparent outer corner distinguishes the cutout from a white-backed upload.
+  if (pixels.data[(canvas.width - 1) * 4 + 3] > 20) return;
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const whiteText = canvas.toDataURL('image/png');
+
+  const overlay = document.createElement('img');
+  overlay.className = 'topbar-white-wordmark';
+  overlay.alt = '';
+  overlay.setAttribute('aria-hidden', 'true');
+  overlay.src = whiteText;
+  slot.appendChild(overlay);
+  if (desktop) {
+    const desktopOverlay = overlay.cloneNode();
+    desktopOverlay.classList.add('topbar-desktop-logo');
+    desktop.after(desktopOverlay);
   }
 }
 
@@ -42,23 +107,36 @@ export function renderHeaderLogo(clientId) {
   const { image, enabled } = readHeaderLogo(clientId);
   const custom = enabled ? image : '';
   const desktop = document.querySelector('#btnTopMenu .topbar-desktop-logo');
-  if (desktop && desktop.src !== (custom || defaultLogo)) desktop.src = custom || defaultLogo;
-
   const slot = document.getElementById('topbarLogo');
-  if (!slot) return;
-  slot.classList.toggle('has-marina-header-logo', Boolean(custom));
+  if (!slot) {
+    if (desktop) desktop.src = custom || defaultLogo;
+    return;
+  }
+  if (custom && slot.firstElementChild?.src === custom) return;
+
+  desktop?.parentElement.querySelector('.topbar-white-wordmark')?.remove();
+  const header = slot.closest('#topbar');
+  header?.classList.remove('has-marina-wordmark');
+  slot.classList.remove('has-marina-header-logo');
+  if (desktop && desktop.src !== defaultLogo) desktop.src = defaultLogo;
   if (!custom) {
     slot.replaceChildren();
     return;
   }
-  if (slot.firstElementChild?.src === custom) return;
+
   const logo = document.createElement('img');
-  logo.src = custom;
   logo.alt = '';
+  logo.addEventListener('load', () => {
+    if (slot.firstElementChild !== logo) return;
+    header?.classList.toggle('has-marina-wordmark', isWordmark(logo));
+    slot.classList.add('has-marina-header-logo');
+    const desktopLogo = document.querySelector('#btnTopMenu .topbar-desktop-logo');
+    if (desktopLogo) desktopLogo.src = custom;
+    addWhiteWordmark(logo, slot, desktopLogo);
+  }, { once: true });
   logo.addEventListener('error', () => {
-    slot.classList.remove('has-marina-header-logo');
-    logo.remove();
-    if (desktop?.src === custom) desktop.src = defaultLogo;
+    if (slot.firstElementChild === logo) logo.remove();
   }, { once: true });
   slot.replaceChildren(logo);
+  logo.src = custom;
 }

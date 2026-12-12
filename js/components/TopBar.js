@@ -143,6 +143,17 @@ function wireDrawerButton() {
         #btnTopMenu { display:grid !important;place-items:center;flex-shrink:0;width:44px;height:44px; }
         #btnTopMenu > svg, #btnTopMenu .topbar-mobile-menu { display:none !important; }
         #btnTopMenu .topbar-desktop-logo { display:block;width:36px;height:36px;object-fit:contain; }
+        #topbar.has-marina-wordmark #btnTopMenu {
+          width:clamp(200px, 24vw, 278px);
+          height:54px;
+          padding:0;
+          box-sizing:border-box;
+          background:transparent;
+        }
+        #topbar.has-marina-wordmark #btnTopMenu .topbar-desktop-logo {
+          width:100%;
+          height:54px;
+        }
       }
     `;
     document.head.appendChild(style);

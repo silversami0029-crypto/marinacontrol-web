@@ -1,16 +1,9 @@
 import {isXeroDemoPaid, invoiceStatusText, xeroBalanceText} from '../util/XeroInvoiceBalance.js';
 import { xeroContext, xeroContextCurrent, xeroError, xeroRequest } from '../util/XeroDemo.js';
-import { italianUI as itUI } from '../i18n.js';
 import { money } from '../util/BillingCurrency.js';
-import { checkBillingClient } from '../util/BillingData.js';
-import { showInvoicePaymentFoundation } from './InvoicePaymentFoundationSheet.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/screens/InvoiceDetailSheet.js
-import { store } from '../store.js';
-import { toast } from '../ui/toast.js';
-import { logHistory } from '../util/history.js';
-import { doc, updateDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
-import { db } from '../firebase.js';
+import { showInvoicePaymentSheet } from './InvoicePaymentSheet.js';
 
 const STATUS_COLORS = {
   PAID: '#4CAF50',
@@ -28,7 +21,7 @@ const CATEGORY_LABELS = {
   GENERAL: 'General'
 };
 
-export function showInvoiceDetail(inv, demoBalance) {
+export function showInvoiceDetail(inv, demoBalance, bankSandboxPaid = false, onBankResult) {
   const backdrop = document.createElement('div');
   backdrop.className = 'sheet-backdrop';
 
@@ -36,8 +29,8 @@ export function showInvoiceDetail(inv, demoBalance) {
   sheet.className = 'sheet';
 
   let demoPaid = isXeroDemoPaid(inv, demoBalance);
-  const statusColor = STATUS_COLORS[demoPaid ? 'PAID' : inv.status] || '#737D89';
-  const canMarkPaid = !inv.xeroLiveBalance && !['PAID', 'VOIDED'].includes(inv.status);
+  const statusColor = STATUS_COLORS[bankSandboxPaid || demoPaid ? 'PAID' : inv.status] || '#737D89';
+  const canPay = ['PENDING', 'OVERDUE', 'PARTIALLY_PAID'].includes(inv.status) && (inv.xeroLiveBalance?.amountDue ?? inv.amount) > 0;
 
   sheet.innerHTML = `
 <div style="position:relative;display:flex;align-items:center;min-height:48px;">
@@ -63,11 +56,11 @@ export function showInvoiceDetail(inv, demoBalance) {
       <div class="md-line"><span class="md-label">${tr("Amount:")}</span> <span class="md-value" style="font-weight:700;">${money(inv.amount, inv.currency, uiLocale())}</span></div>
       <div class="md-line"><span class="md-label">${tr("Issue Date:")}</span> <span class="md-value">${escapeHtml(formatDate(inv.issueDate))}</span></div>
       <div class="md-line"><span class="md-label">${tr("Due Date:")}</span> <span class="md-value">${escapeHtml(formatDate(inv.dueDate))}</span></div>
-      <div class="md-line"><span class="md-label">${escapeHtml(tr("Status:"))}</span> <span class="md-value" data-local-invoice-status style="color:${statusColor};font-weight:700;">${escapeHtml(demoPaid ? tr("Paid in Xero (demo)") : invoiceStatusText(inv.status))}</span></div>
+      <div class="md-line"><span class="md-label">${escapeHtml(tr("Status:"))}</span> <span class="md-value" data-local-invoice-status style="color:${statusColor};font-weight:700;">${escapeHtml(bankSandboxPaid ? tr("Paid in GoCardless (sandbox)") : demoPaid ? tr("Paid in Xero (demo)") : invoiceStatusText(inv.status))}</span></div>
+      ${bankSandboxPaid ? `<div class="md-line">${escapeHtml(tr("Sandbox outstanding") + ": " + money(0, inv.currency, uiLocale()))}</div>` : ''}
     </div>
 
-    ${canMarkPaid ? `<button type="button" class="add-save" id="ivMarkPaid" style="margin-top:16px;${demoPaid ? 'display:none;' : ''}">${tr("Mark as Paid")}</button>` : ''}
-    <button type="button" class="md-close-btn" id="ivPaymentSetup" ${inv.xeroLiveBalance ? 'hidden' : ''} style="margin-top:12px;${demoPaid ? 'display:none;' : ''}width:100%;min-height:48px;height:auto;padding:12px 16px;box-sizing:border-box;white-space:normal;line-height:1.3;">${uiLocale().startsWith('ar') ? 'إعداد الدفع الإلكتروني' : itUI('Online Payment Setup')}</button>
+    ${canPay ? `<button type="button" class="add-save" id="ivPayNow" style="margin-top:16px;${bankSandboxPaid || demoPaid ? 'display:none;' : ''}">${tr("Pay Now")}</button>` : ''}
     <section class="md-body" data-xero-invoice ${inv.xeroLiveBalance || demoBalance ? '' : 'hidden'}>
       <p data-xero-balance role="status">${escapeHtml(inv.xeroLiveBalance ? xeroBalanceText(inv.xeroLiveBalance) : demoBalance ? tr('Xero Demo Company') + ' · ' + xeroBalanceText(demoBalance) : '')}</p>
       <button type="button" class="md-close-btn" data-xero-action hidden></button>
@@ -94,53 +87,27 @@ export function showInvoiceDetail(inv, demoBalance) {
   sheet.querySelector('#ivDetailClose').addEventListener('click', close);
 sheet.querySelector('#ivPayClose').addEventListener('click', close);
 
-  sheet.querySelector('#ivPaymentSetup').addEventListener('click', () => {
-    if (demoPaid) return;
-    close();
-    showInvoicePaymentFoundation(inv);
-  });
-
   setupXeroInvoice(sheet, inv, () => closing, record => {
     demoPaid = isXeroDemoPaid(inv, record);
     const status = sheet.querySelector('[data-local-invoice-status]');
-    status.textContent = demoPaid ? tr('Paid in Xero (demo)') : invoiceStatusText(inv.status);
-    status.style.color = STATUS_COLORS[demoPaid ? 'PAID' : inv.status] || '#737D89';
-    const mark = sheet.querySelector('#ivMarkPaid');
-    if (mark) mark.style.display = demoPaid ? 'none' : '';
-    sheet.querySelector('#ivPaymentSetup').style.display = demoPaid ? 'none' : '';
+    status.textContent = bankSandboxPaid ? tr('Paid in GoCardless (sandbox)') : demoPaid ? tr('Paid in Xero (demo)') : invoiceStatusText(inv.status);
+    status.style.color = STATUS_COLORS[bankSandboxPaid || demoPaid ? 'PAID' : inv.status] || '#737D89';
+    const mark = sheet.querySelector('#ivPayNow');
+    if (mark) mark.style.display = bankSandboxPaid || demoPaid ? 'none' : '';
   }, demoBalance);
 
-  const markBtn = sheet.querySelector('#ivMarkPaid');
-  if (markBtn) {
-    markBtn.addEventListener('click', async () => {
-      if (demoPaid) return;
-      markBtn.disabled = true;
-      markBtn.textContent = tr('Saving…');
-      try {
-        checkBillingClient(inv.clientId);
-        await updateDoc(doc(db, 'invoices', String(inv._docId)), {
-          status: 'PAID',
-          lastModified: Date.now()
-        });
-        await logHistory({
-          entityType: 'INVOICE',
-          entityId: inv.id,
-          itemName: inv.invoiceNumber,
-          boatId: inv.boatId,
-          action: 'PAID',
-          title: 'Invoice marked as paid',
-          detail: `${money(inv.amount, inv.currency, uiLocale())}`
-        });
-        close();
-        toast(tr('Invoice marked as paid'), { kind: 'success' });
-      } catch (err) {
-        console.error('[invoice mark paid] failed', err);
-        markBtn.disabled = false;
-        markBtn.textContent = tr('Mark as Paid');
-        toast(tr('Failed to update invoice'), { kind: 'error' });
-      }
+  sheet.querySelector('#ivPayNow')?.addEventListener('click', () => {
+    if (bankSandboxPaid || demoPaid) return;
+    const invoice = {...inv, status: sheet.dataset.payStatus || inv.status};
+    if (sheet.dataset.payDue !== undefined) {
+      invoice.xeroLiveBalance = {...inv.xeroLiveBalance, amountDue: Number(sheet.dataset.payDue)};
+    }
+    close();
+    showInvoicePaymentSheet(invoice, data => {
+      bankSandboxPaid = ['confirmed', 'paid_out'].includes(data.paymentStatus);
+      onBankResult?.(data);
     });
-  }
+  });
 }
 
 function formatDate(ts) {
@@ -174,8 +141,10 @@ function setupXeroInvoice(sheet, invoice, isClosing, renderDemoStatus, demoBalan
       const statusNode = sheet.querySelector('[data-local-invoice-status]');
       statusNode.textContent = invoiceStatusText(data.localStatus);
       statusNode.style.color = STATUS_COLORS[data.localStatus] || '';
-      sheet.querySelector('#ivMarkPaid')?.remove();
-      sheet.querySelector('#ivPaymentSetup').hidden = true;
+      sheet.dataset.payStatus = data.localStatus;
+      sheet.dataset.payDue = record.amountDue;
+      const pay = sheet.querySelector('#ivPayNow');
+      if (pay) pay.style.display = record.amountDue > 0 && ['PENDING', 'OVERDUE', 'PARTIALLY_PAID'].includes(data.localStatus) ? '' : 'none';
     }
     const label = mode === 'LIVE' ? 'Xero' : 'Xero Demo Company';
     linked = !!record;
