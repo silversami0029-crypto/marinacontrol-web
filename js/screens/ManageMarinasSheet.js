@@ -67,6 +67,7 @@ export function showManageMarinasSheet() {
   const priorFocus = document.activeElement;
   let busy = false, deletionRunning = false, loadingManaged = false, hasManaged = false;
   let managed = [...store.marinas];
+  let initialLoad, switchQueued = false;
   const $ = selector => sheet.querySelector(selector);
   function validSession() {
     if (store.authUser?.uid !== uid || Number(store.activeClientId) !== sourceClientId) {
@@ -78,9 +79,11 @@ export function showManageMarinasSheet() {
     $('#mmStatus').hidden = !message;
     $('#mmStatus').style.color = error ? 'var(--color-danger, #FF8A80)' : 'var(--color-text-secondary)';
   }
-  function setBusy(value) {
+  function setBusy(value, allowInitialSwitch = false) {
     busy = value;
-    sheet.querySelectorAll('button,input').forEach(el => { el.disabled = value; });
+    sheet.querySelectorAll('button,input').forEach(el => {
+      el.disabled = value && !(allowInitialSwitch && el.matches('[data-switch]'));
+    });
   }
   function close() {
     if (busy && !deletionRunning && !loadingManaged) return;
@@ -158,10 +161,23 @@ export function showManageMarinasSheet() {
     }));
     $('#mmList').querySelectorAll('[data-resume]').forEach(button => button.onclick = () => run(() => resumeDeletion(Number(button.dataset.resume))));
     $('#mmList').querySelectorAll('[data-switch]').forEach(btn => {
-      btn.addEventListener('click', () => run(async () => {
-        const { switchMarina } = await import('../router.js');
-        await switchMarina(Number(btn.dataset.switch));
-      }));
+      btn.addEventListener('click', async () => {
+        if (switchQueued || (busy && !initialLoad)) return;
+        const clientId = Number(btn.dataset.switch);
+        switchQueued = true;
+        const message = lt('Switching marina…', 'جارٍ تبديل المرسى…');
+        status(message);
+        try {
+          await initialLoad;
+          if (!sheet.isConnected) return;
+          await run(async () => {
+            const { switchMarina } = await import('../router.js');
+            await switchMarina(clientId);
+          }, message);
+        } finally {
+          switchQueued = false;
+        }
+      });
     });
     $('#mmList').querySelectorAll('[data-invite]').forEach(btn => {
       const panel = $('#mmList').querySelector(`[data-invite-panel="${btn.dataset.invite}"]`);
@@ -245,9 +261,9 @@ export function showManageMarinasSheet() {
     validSession();
     return result.data;
   }
-  async function run(action, waitingMessage = lt('Please wait…', 'يرجى الانتظار…')) {
+  async function run(action, waitingMessage = lt('Please wait…', 'يرجى الانتظار…'), allowInitialSwitch = false) {
     if (busy) return;
-    setBusy(true); status(waitingMessage);
+    setBusy(true, allowInitialSwitch); status(waitingMessage);
     try { validSession(); await action(); }
     catch (error) { console.error('[manage marinas]', error); status(error.message || itUI('Unable to complete this action.'), true); }
     finally { if (sheet.isConnected) setBusy(false); }
@@ -467,7 +483,8 @@ export function showManageMarinasSheet() {
   $('#mmJoin').addEventListener('click', () => showForm('join'));
   $('#mmVisibility').onchange = renderList;
   renderList();
-  run(loadManaged, lt('Loading marinas…', 'جارٍ تحميل المارينات…'));
+  initialLoad = run(loadManaged, lt('Loading marinas…', 'جارٍ تحميل المارينات…'), true)
+    .finally(() => { initialLoad = undefined; });
 }
 
 // RFC-style CSV quoting: supports commas, escaped quotes and line breaks in fields.

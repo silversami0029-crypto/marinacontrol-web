@@ -1,5 +1,5 @@
 import { italianUI as itUI } from '../i18n.js';
-import { startHomeBanner } from './HomeBanner.js';
+import { isBandarHomeMarina, startHomeBanner } from './HomeBanner.js';
 import { store } from '../store.js';
 import { t, getLocale } from '../i18n.js';
 import { db } from '../firebase.js';
@@ -13,6 +13,7 @@ let clockVisibilityHandler = null;
 const clockPreferenceKey = 'marinacontrol.webapp.secondClock';
 const secondClockZones = [
   ['Asia/Dubai', 'Dubai'],
+  ['Asia/Muscat', 'Muscat'],
   ['Europe/Istanbul', 'Türkiye'],
   ['America/New_York', 'New York (US Eastern)']
 ];
@@ -103,8 +104,11 @@ export function mountHomeScreen() {
       })
     ])
   );
+  const bandar = isBandarHomeMarina();
+  const preferenceKey = bandar ? `${clockPreferenceKey}.${clientId}` : clockPreferenceKey;
+  if (bandar) zoneSelect.value = 'Asia/Muscat';
   try {
-    const savedZone = localStorage.getItem(clockPreferenceKey);
+    const savedZone = localStorage.getItem(preferenceKey);
     if (secondClockZones.some(([zone]) => zone === savedZone)) zoneSelect.value = savedZone;
   } catch {
     // The selector still works without browser storage.
@@ -112,7 +116,7 @@ export function mountHomeScreen() {
   zoneSelect.addEventListener('change', () => {
     updateClock();
     try {
-      localStorage.setItem(clockPreferenceKey, zoneSelect.value);
+      localStorage.setItem(preferenceKey, zoneSelect.value);
     } catch {
       // The selection still applies until the screen is closed.
     }

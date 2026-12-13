@@ -1,4 +1,4 @@
-import { applyAppearance } from './appearance.js';
+import { applyAppearance, readAppearance } from './appearance.js';
 import {mountInspectionWorkScreen,unmountInspectionWorkScreen} from './screens/InspectionWorkScreen.js';
 import {sessionTimeout} from './util/SessionTimeout.js';
 import {mountDockWalkReviewScreen,unmountDockWalkReviewScreen} from './screens/DockWalkReviewScreen.js';
@@ -237,14 +237,14 @@ function stopCustomers() {
   customerUnsubscribe?.();
   customerUnsubscribe = null;
 }
-function applyMarina(marina, yacht = null) {
+function applyMarina(marina, yacht = null, preserveAppearance = false) {
   stopCustomers();
   clearMarinaData();
   store.activeMarina = marina;
   store.assignedYacht = yacht;
   store.activeClientId = Number(marina?.id || 0);
   store.activeRole = marina?.role || '';
-  applyAppearance(store.authUser?.uid, store.activeClientId);
+  if (!preserveAppearance) applyAppearance(store.authUser?.uid, store.activeClientId);
   // Existing screens using userProfile.role also see the selected role.
   store.userProfile = baseProfile ? { ...baseProfile, role: store.activeRole } : null;
   if (!marina || isDockMaster() || isStaffWorkUser() || isInspectorUser()) return;
@@ -276,12 +276,8 @@ export async function switchMarina(clientId, destinationRoute = null) {
       .filter(m => Number(m.isActive) === 1);
     if (generation !== sessionGeneration) return;
     store.marinas = marinas;
-    const selected = marinas.find(m => Number(m.id) === Number(clientId));
-    const current = marinas.find(m => Number(m.id) === store.activeClientId);
-    const fallback = marinas.find(m => Number(m.id) === Number(baseProfile?.clientId));
-    if (destinationRoute && !selected) throw new Error('This marina is no longer accessible. Please refresh the portfolio.');
-    const target = selected || current || fallback;
-    if (!target) throw new Error('No accessible marina is available. Please sign in again.');
+    const target = marinas.find(m => Number(m.id) === Number(clientId));
+    if (!target) throw new Error(itUI('This marina is no longer accessible. Please refresh the marina list.'));
     // Persist before any state change. A storage error leaves the current session intact.
     localStorage.setItem(selectionKey(uid), String(target.id));
     if (Number(target.id) === store.activeClientId && target.role === store.activeRole) {
@@ -294,6 +290,11 @@ export async function switchMarina(clientId, destinationRoute = null) {
     const route = destinationRoute && routes[destinationRoute] ? destinationRoute
       : currentRoute() === '/boat-dashboard' ? '/boats' : currentRoute() === '/edit-customer' ? '/customer-directory' : currentRoute();
     history.replaceState(null, '', `${location.pathname}${location.search}#${route}`);
+    try {
+      sessionStorage.setItem('marinacontrol.nextAppearance', readAppearance(uid, target.id));
+    } catch {
+      // The authenticated marina still applies its saved appearance.
+    }
     location.reload();
   } finally {
     if (generation === sessionGeneration) {
@@ -321,7 +322,7 @@ async function bootstrapUser(firebaseUser) {
   store.userProfile = null;
   store.marinas = [];
   store.marinaSwitching = false;
-  applyMarina(null);
+  applyMarina(null, null, Boolean(firebaseUser));
   renderYachtNavigation(null);
   document.getElementById('screen').textContent = itUI('Loading…');
   if (!firebaseUser) { authReady = true; return; }
