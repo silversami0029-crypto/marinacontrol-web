@@ -35,7 +35,7 @@ export function mountAccountingIntegrationsScreen() {
   if (state) history.replaceState(history.state, '', '#/accounting-integrations');
 
   async function load() {
-    status.textContent = 'Checking Xero connection…';
+    status.textContent = t('Checking Xero connection…');
     if (state) {
       try {
         if (sessionStorage.getItem(flowKey) !== state) throw new Error('Open the Xero connection from this tab and marina.');
@@ -53,10 +53,12 @@ export function mountAccountingIntegrationsScreen() {
     try {
       const data = await xeroRequest(context, 'status');
       if (!active()) return;
-      const label = data.mode === 'LIVE' ? 'Xero' : 'Xero Demo Company';
+      const label = data.mode === 'LIVE' ? 'Xero' : t('Xero Demo Company');
       screen.querySelector('#xeroHeading').textContent = label;
-      status.textContent = data.tenantName ? `Connected to ${data.tenantName}` : `No ${label} connected.`;
-      button.textContent = data.tenantName ? 'Reconnect to Xero' : 'Connect to Xero';
+      status.textContent = data.tenantName
+        ? t('Connected to {tenant}', {tenant: data.tenantName})
+        : t('No {provider} connected.', {provider: label});
+      button.textContent = t(data.tenantName ? 'Reconnect to Xero' : 'Connect to Xero');
       button.hidden = false;
     } catch (error) {
       if (active()) status.textContent = xeroError(error);

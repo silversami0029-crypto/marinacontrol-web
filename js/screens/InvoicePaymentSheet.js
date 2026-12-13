@@ -1,9 +1,22 @@
 import {getFunctions, httpsCallable} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
 import {app} from '../firebase.js';
 import { money } from '../util/BillingCurrency.js';
-import { t as tr, getLocale as uiLocale } from '../i18n.js';
+import { t as tr, getLocale as uiLocale, getLanguage } from '../i18n.js';
 import { xeroContext, xeroContextCurrent, xeroError, xeroRequest } from '../util/XeroDemo.js';
 import { outstandingInvoiceAmount, xeroBalanceText } from '../util/XeroInvoiceBalance.js';
+
+const bankStatusLabels = new Map([
+  ['pending', 'Pending'], ['submitted', 'Submitted'], ['confirmed', 'Confirmed'],
+  ['paid_out', 'Paid out'], ['fulfilled', 'Fulfilled'], ['cancelled', 'Cancelled'],
+  ['failed', 'Failed'], ['waiting_for_payer', 'Waiting for payer'],
+  ['ready_to_fulfil', 'Ready to fulfil'], ['fulfilling', 'Fulfilling'],
+  ['pending_submission', 'Pending submission'],
+  ['reversed', 'Payment reversed'], ['charged_back', 'Payment charged back'],
+  ['pending_customer_approval', 'Customer approval required'],
+  ['customer_approval_denied', 'Customer approval denied']
+]);
+
+const bankStatusText = status => tr(bankStatusLabels.get(status) || 'Status unavailable');
 
 export const goCardlessSandbox = httpsCallable(getFunctions(app, 'us-central1'), 'goCardlessSandboxInvoice');
 
@@ -104,7 +117,7 @@ export function showInvoicePaymentSheet(inv, onBankResult) {
         const url = new URL(data.url);
         if (url.origin !== 'https://pay-sandbox.gocardless.com') throw new Error('Invalid sandbox checkout link.');
         if (!pendingBankTab || pendingBankTab.closed) {
-          throw new Error(tr('The checkout tab was closed. Click Pay by bank to try again.'));
+          throw new Error('The checkout tab was closed. Click Pay by bank to try again.');
         }
         pendingBankTab.location.replace(url.href);
         pendingBankTab = undefined;
@@ -132,14 +145,17 @@ export function showInvoicePaymentSheet(inv, onBankResult) {
       feedback.textContent = ['confirmed', 'paid_out'].includes(data.paymentStatus)
         ? tr('Sandbox payment confirmed. The invoice balance is unchanged.')
         : data.paymentStatus
-        ? tr('Sandbox payment status') + ': ' + data.paymentStatus
+        ? tr('Sandbox payment status') + ': ' + bankStatusText(data.paymentStatus)
         : data.billingStatus
-          ? tr('Sandbox checkout status') + ': ' + data.billingStatus
+          ? tr('Sandbox checkout status') + ': ' + bankStatusText(data.billingStatus)
           : tr('GoCardless sandbox. No money will move.');
       bank.disabled = !!data.billingStatus && data.billingStatus !== 'pending';
     } catch (error) {
       if (closing || !xeroContextCurrent(context)) return;
-      feedback.textContent = error.message || tr('Could not check the GoCardless sandbox.');
+      const message = error.message || '';
+      const localized = tr(message);
+      feedback.textContent = message && (localized !== message || getLanguage() === 'en')
+        ? localized : tr('Could not check the GoCardless sandbox.');
       bank.disabled = action === 'status';
     } finally {
       pendingBankTab?.close();

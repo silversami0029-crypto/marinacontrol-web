@@ -1958,6 +1958,8 @@ let language = 'en';
 try { const saved = localStorage.getItem('marinacontrol.language'); language = locales.has(saved) ? saved : 'en'; } catch {}
 export function getLanguage() { return language; }
 export function getLocale() { return locales.get(language); }
+import { financeTranslations } from './i18n-finance.js';
+
 export function t(key, values = {}) {
   key = String(key ?? "");
   const en = {
@@ -1966,7 +1968,9 @@ export function t(key, values = {}) {
     selectedCount:'{count} selected', requestsCount:'Booking Requests: {count}', sync:'Online · Synced {time}',removeNamed:'This will permanently remove "{name}".',removeNamedIrreversible:'This will permanently remove "{name}". This cannot be undone.',deletedNamed:'Deleted: {name}',assignedNamed:'Assigned to {name}',reorderSet:'Reorder level set to {count}',completeNamed:'Marked complete: {name}'};
   Object.assign(en, {'Add Berth Reading':'Add {berth} Reading'});
   Object.assign(en, {"ui.comingSoon": "{label} coming soon", "ui.noMatches": "No matches for \"{query}\"", "ui.count": "{label}: {count}", "ui.boatPill": "{label} · {name}", "ui.minutesAgo": "{count} minutes ago", "ui.hoursAgo": "{count} hours ago", "ui.daysAgo": "{count} days ago", "ui.justNow": "just now"});
-  let text = Object.hasOwn(translations[language] ?? {}, key) ? translations[language][key] : (Object.hasOwn(en, key) ? en[key] : key);
+  const existing = Object.hasOwn(translations[language] ?? {}, key) ? translations[language][key] : key;
+  let text = existing !== key ? existing : (Object.hasOwn(financeTranslations[language] ?? {}, key)
+    ? financeTranslations[language][key] : (Object.hasOwn(en, key) ? en[key] : key));
   if (language === 'ar' && text === key) {
     for (const [pattern, translated] of uiPatterns) {
       const matches = new RegExp(pattern).exec(String(key));

@@ -1,6 +1,7 @@
 import {getFunctions, httpsCallable} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
 import {app} from '../firebase.js';
 import {store} from '../store.js';
+import {t, getLanguage} from '../i18n.js';
 
 const call = httpsCallable(getFunctions(app, 'us-central1'), 'xeroDemo');
 export function xeroContext() {
@@ -23,7 +24,10 @@ export async function xeroRequest(context, action, values = {}) {
 }
 export function xeroError(error) {
   if (['functions/not-found', 'functions/internal', 'functions/unavailable'].includes(error.code)) {
-    return 'Xero is unavailable right now. Try again shortly.';
+    return t('Xero is unavailable right now. Try again shortly.');
   }
-  return error.message || 'The Xero request could not be completed.';
+  const message = error.message || '';
+  const localized = t(message);
+  return message && (localized !== message || getLanguage() === 'en')
+    ? localized : t('The Xero request could not be completed.');
 }

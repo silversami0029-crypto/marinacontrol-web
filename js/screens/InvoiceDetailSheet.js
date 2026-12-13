@@ -146,12 +146,12 @@ function setupXeroInvoice(sheet, invoice, isClosing, renderDemoStatus, demoBalan
       const pay = sheet.querySelector('#ivPayNow');
       if (pay) pay.style.display = record.amountDue > 0 && ['PENDING', 'OVERDUE', 'PARTIALLY_PAID'].includes(data.localStatus) ? '' : 'none';
     }
-    const label = mode === 'LIVE' ? 'Xero' : 'Xero Demo Company';
+    const label = mode === 'LIVE' ? 'Xero' : tr('Xero Demo Company');
     linked = !!record;
-    button.textContent = linked ? 'Refresh Xero balance' : 'Send to Xero';
+    button.textContent = tr(linked ? 'Refresh Xero balance' : 'Send to Xero');
     status.textContent = record
       ? `${label} · ${record.number} · ${xeroBalanceText({...record, total: Number(invoice.amount)})}`
-      : `${label} · Ready to send as a draft`;
+      : `${label} · ${tr('Ready to send as a draft')}`;
     lastSummary = status.textContent;
     section.hidden = false;
     button.hidden = false;
