@@ -11,7 +11,7 @@ import {marinaCurrency} from '../util/BillingData.js';
 import {invoiceAmount, money} from '../util/BillingCurrency.js';
 
 const call = httpsCallable(getFunctions(app, 'us-central1'), 'bookingServices');
-const types = {PUMPOUT: 'Pumpout', PROVISIONING: 'Provisioning', TRANSPORT: 'Transport', OTHER: 'Other'};
+const types = {PUMPOUT: 'Pumpout', PROVISIONING: 'Provisioning', TRANSPORT: 'Transport', CLEANING: 'Cleaning', OTHER: 'Other'};
 export function bookingServicesTitle() {
   ensureStyles();
   return L('Service requests');

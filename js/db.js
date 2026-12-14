@@ -1,4 +1,4 @@
-import { normalizeMemberStatus } from './util/MemberStatus.js';
+import { isVisibleMember, normalizeMemberStatus } from './util/MemberStatus.js';
 import { berthContext, requireBerthContext, nextUnusedBerthId, updateScopedBerth,
   deleteScopedBerth, deleteAllScopedBerths, berthError } from './util/BerthIntegrity.js';
 import {boatLifecycleCall} from './util/BoatLifecycle.js';
@@ -38,7 +38,7 @@ export function listenForCustomers(clientId, callback) {
   if (!clientId || clientId <= 0) { callback([], null); return () => {}; }
   const q = query(collection(db, 'customers'), where('clientId', '==', clientId));
   return onSnapshot(q, (snap) => {
-    const customers = snap.docs.map((d) => {
+    const customers = snap.docs.filter(d => isVisibleMember(d.data())).map((d) => {
       const data = d.data();
       return {
         id:        Number(data.id ?? d.id),

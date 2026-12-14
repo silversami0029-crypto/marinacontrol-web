@@ -9,6 +9,7 @@ import { db } from '../firebase.js';
 
 let unsubscribeStore = null;
 let filter = 'ALL';
+const serviceTypes = new Set(['BOOKING_SERVICE_REQUEST', 'BOAT_SERVICE_REQUEST']);
 
 export function mountNotificationsScreen() {
   if (unsubscribeStore) unsubscribeStore();
@@ -29,6 +30,7 @@ export function mountNotificationsScreen() {
       <button class="nt-chip" data-filter="EQUIPMENT">${tr("Equipment")}</button>
       <button class="nt-chip" data-filter="DOCUMENT">${tr("Documents")}</button>
       <button class="nt-chip" data-filter="DOCK_WALK">${tr("Dock Walk")}</button>
+      <button class="nt-chip" data-filter="SERVICE_REQUEST">${tr("Service Requests")}</button>
     </div>
     <div id="ntList" class="nt-list"></div>
     <button id="ntClear" class="nt-clear">${tr("Remove read notifications")}</button>`;
@@ -54,7 +56,7 @@ function render() {
   const listEl = document.getElementById('ntList');
   if (!listEl) return;
   const items = store.notifications.filter(n =>
-    filter === 'ALL' || (filter === 'TASK' && ['STAFF_WORK','INSPECTION_WORK'].includes(n.type)) || String(n.type || '').startsWith(filter));
+    filter === 'SERVICE_REQUEST' ? serviceTypes.has(n.type) : filter === 'ALL' || (filter === 'TASK' && ['STAFF_WORK','INSPECTION_WORK'].includes(n.type)) || String(n.type || '').startsWith(filter));
 
   const clearButton = document.getElementById('ntClear');
   if (clearButton) clearButton.disabled = !store.notifications.some(n => n.read);
@@ -83,6 +85,14 @@ async function openNotification(item) {
   if (!item) return;
   if (!item.read) await updateDoc(doc(db, 'notifications', item._docId), { read: true });
   const type = String(item.type || '');
+  if (type === 'BOAT_SERVICE_REQUEST') {
+    const clientId = Number(store.activeClientId), uid = store.authUser?.uid;
+    if (Number(item.clientId) !== clientId || !item.boatServiceRequestId) return;
+    const {showBoatServiceRequests} = await import('./BoatServiceRequests.js');
+    if (Number(store.activeClientId) !== clientId || store.authUser?.uid !== uid || store.marinaSwitching) return;
+    showBoatServiceRequests(null, item.boatServiceRequestId);
+    return;
+  }
   if (type === 'BOOKING_SERVICE_REQUEST') {
     const clientId = Number(store.activeClientId), uid = store.authUser?.uid;
     if (Number(item.clientId) !== clientId) return;
@@ -115,6 +125,7 @@ async function clearRead() {
 }
 
 function formatType(type) {
+  if (type === 'BOAT_SERVICE_REQUEST') return tr('Service Requests');
   if (type === 'BOOKING_SERVICE_REQUEST') return serviceText('Client service request');
   if(type==='DOCK_WALK_REVIEW') return tr('Dock Walk review');
   if(type==='INSPECTION_WORK') return tr('Inspection update');

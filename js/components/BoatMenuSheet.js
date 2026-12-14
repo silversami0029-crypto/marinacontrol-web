@@ -155,7 +155,10 @@ export function showBoatMenu(boat, handlers = {}) {
     }));
   }
 
-  // spacer
+  if (handlers.onServiceRequests) {
+    sheet.appendChild(item({id: 'btnBoatServiceRequests', icon: ICONS.notes, title: 'Service Requests',
+      subtitle: 'Manage the owner link and cleaning requests', onClick: () => { close(); handlers.onServiceRequests(boat); }}));
+  }
 
   sheet.appendChild(item({
     id: 'btnEditBoat',

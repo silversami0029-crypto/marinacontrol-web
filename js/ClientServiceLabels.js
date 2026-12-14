@@ -49,5 +49,5 @@ export function clientServiceLabel(key, language = 'en') {
   const index = {it: 0, tr: 1, ar: 2}[language];
   return index == null ? key : words[key]?.[index] || key;
 }
-export const clientServiceTypes = {PUMPOUT: 'Pumpout', PROVISIONING: 'Provisioning', TRANSPORT: 'Transport', OTHER: 'Other'};
-export const clientRequestStatus = status => ({PENDING_REVIEW: 'Pending review', ACCEPTED: 'Accepted', DECLINED: 'Declined'}[status] || 'Pending review');
+export const clientServiceTypes = {PUMPOUT: 'Pumpout', PROVISIONING: 'Provisioning', TRANSPORT: 'Transport', CLEANING: 'Cleaning', OTHER: 'Other'};
+export const clientRequestStatus = status => ({PENDING_REVIEW: 'Pending review', ACCEPTED: 'Accepted', BOOKED: 'Booked', DECLINED: 'Declined'}[status] || 'Pending review');

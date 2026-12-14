@@ -585,6 +585,7 @@ export const arabicLabels = {
   "Drag to pan · use +/− or pinch to zoom. Live marker colours follow the selected date view; background colours may indicate berth sizes.": "اسحب لتحريك الخريطة، واستخدم زري + و− أو إصبعين للتكبير والتصغير. تتبع ألوان العلامات التاريخ المحدد، وقد تشير ألوان الخلفية إلى مقاسات الأرصفة.",
   "Draw a box inside the printed berth. Zoom in for a closer view.": "ارسم مستطيلاً داخل حدود الرصيف على المخطط. كبّر العرض لمزيد من الدقة.",
   "Dubai": "دبي",
+  "Muscat": "مسقط",
   "Due date": "التاريخ المحدد",
   "Due date cannot be before issue date": "التاريخ المحدد لا يمكن أن يكون قبل تاريخ إصدارها",
   "Due date cannot be before issue date.": "لا يمكن أن يكون الموعد النهائي قبل تاريخ إصدارها.",

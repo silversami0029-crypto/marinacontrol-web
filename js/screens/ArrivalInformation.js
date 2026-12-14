@@ -73,7 +73,18 @@ export function showArrivalInformation({ booking }) {
     return data;
   }
   function errorText(error, fallback) {
-    return label(error?.code === 'functions/aborted' ? 'Arrival details changed. Close and reopen this page.' : fallback);
+    const reasons = [
+      'Select an active marina.',
+      'Open a confirmed or checked-in booking.',
+      'Set the booking departure date before creating an arrival link.',
+      'The booking departure date has passed.',
+      'Confirm the assigned berth before creating an arrival link.'
+    ];
+    if (error?.code === 'functions/failed-precondition' && reasons.includes(error.message)) return label(error.message);
+    if (error?.code === 'functions/aborted') return label('Arrival details changed. Close and reopen this page.');
+    if (error?.code === 'functions/unauthenticated') return label('Sign in again to manage arrival information.');
+    if (error?.code === 'functions/permission-denied') return label('Ask a marina manager or administrator to manage arrival links.');
+    return label(fallback);
   }
   function lock(value) {
     busy = value;
@@ -93,7 +104,10 @@ export function showArrivalInformation({ booking }) {
       } else link = '';
       preview();
     } catch (error) {
-      if (!closed) message.textContent = errorText(error, 'Unable to create or revoke the link.');
+      const uncertain = ['functions/unavailable', 'functions/deadline-exceeded', 'functions/internal', 'functions/unknown'].includes(error?.code);
+      if (!closed) message.textContent = errorText(error, uncertain
+        ? 'We couldn’t confirm the link change. Reopen Arrival information to check before trying again.'
+        : 'Unable to create or revoke the link.');
     } finally { lock(false); }
   }
   function preview() {

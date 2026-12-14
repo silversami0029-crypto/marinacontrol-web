@@ -16,6 +16,7 @@ import {
 import { closeYachtPhoto, hasYachtPhoto, showYachtPhoto } from './YachtPhoto.js';
 import { Boat } from '../models/Boat.js';
 import { store }        from '../store.js';
+import {canManageBoatServices, showBoatServiceRequests} from './BoatServiceRequests.js';
 import { toast }        from '../ui/toast.js';
 import { confirmSheet } from '../ui/confirm.js';
 
@@ -94,6 +95,7 @@ export function mountBoatsScreen(assignedYacht = null) {
     </div>
 
     <button class="dash-filter" id="archivedBoatsToggle" type="button" style="display:inline-flex;align-items:center;gap:10px;min-height:40px;margin:12px;" aria-label="${showingArchived?t("View active boats"):t("View archived boats")}">${showingArchived?t("Active boats"):t("Archived boats")}<span aria-hidden="true">›</span></button>
+    ${!assignedYacht && canManageBoatServices() ? `<button class="dash-filter" id="boatServiceQueue" type="button">${t("Service Requests")}</button>` : ''}
     <div class="boats-list" id="boatsList">
       <div class="boats-loading"><div class="spinner-ring"></div></div>
     </div>
@@ -144,6 +146,7 @@ export function mountBoatsScreen(assignedYacht = null) {
   }
 
   document.getElementById('fabAddBoat')?.addEventListener('click', openAddBoatSheet);
+  document.getElementById('boatServiceQueue')?.addEventListener('click', () => showBoatServiceRequests());
   document.getElementById('helpBtn').addEventListener('click', showBoatHelp);
   document.getElementById('bulkBtn').addEventListener('click', onBulkButtonTap);
   document.getElementById('bulkCancel').addEventListener('click', exitBulkMode);
@@ -399,6 +402,7 @@ function openMenu(boat) {
   const yachtMode = store.activeMarina?.clientType === 'yacht_operator';
   showBoatMenu(boat, {
     onDashboard:      onOpenDashboard,
+    onServiceRequests: !yachtMode && canManageBoatServices() ? showBoatServiceRequests : null,
     onNotes:          () => toast(tr('Boat notes coming soon')),
     onAssignCustomer: yachtMode ? null : onAssignCustomer,
     onEdit:           onEditBoat,

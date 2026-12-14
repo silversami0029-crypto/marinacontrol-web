@@ -1,6 +1,6 @@
 import { openMemberEmailGroups } from './MemberEmailGroups.js';
 import { createMemberWorkbook } from '../util/MemberWorkbook.js';
-import { memberStatuses, normalizeMemberStatus } from '../util/MemberStatus.js';
+import { isVisibleMember, memberStatuses, normalizeMemberStatus } from '../util/MemberStatus.js';
 import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/screens/CustomerDirectoryScreen.js
@@ -223,11 +223,7 @@ export function mountCustomerDirectoryScreen() {
           removedAt: data.removedAt
         };
       })
-      .filter(c => {
-        if (c.removedAt) return false;
-        if (Number(c.isActive) === 0) return false;
-        return true;
-      });
+      .filter(isVisibleMember);
 
     exportButton.disabled = !currentCustomers.length;
     if (emailButton) emailButton.disabled = !currentCustomers.length;
