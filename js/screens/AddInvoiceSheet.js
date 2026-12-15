@@ -1,5 +1,6 @@
 import { italianUI as itUI } from '../i18n.js';
 import { wireBookingDatePicker } from '../ui/BookingDatePicker.js';
+import { isSpanishVatMarina, reviewInvoiceVat } from '../util/InvoiceVat.js';
 import { marinaCurrency, checkBillingClient, createBillingInvoice } from '../util/BillingData.js';
 import { savedCurrency, currencyCode, currencyDigits, invoiceAmount, money } from '../util/BillingCurrency.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
@@ -8,7 +9,7 @@ import { store } from '../store.js';
 import { toast } from '../ui/toast.js';
 import { logHistory } from '../util/history.js';
 import {
-  collection, query, where, getDocs, doc, runTransaction
+  collection, query, where, getDocs, getDocFromServer, doc, runTransaction
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { db } from '../firebase.js';
 
@@ -34,6 +35,23 @@ export async function showAddInvoiceSheet(opts = {}) {
     return;
   }
   const generated = !!opts.berthingBooking || !!opts.utilityChargeDocIds?.length || !!opts.yardPackageInvoice;
+  let vatSources = [];
+  if (!isEdit && currency === 'EUR' && (opts.berthingBooking || opts.utilityChargeDocIds?.length)) {
+    try {
+      const marina = (await getDocFromServer(doc(db, 'clients', String(clientId)))).data();
+      checkBillingClient(clientId);
+      if (!marina) throw new Error(tr('Could not verify the billing marina.'));
+      if (isSpanishVatMarina(marina)) {
+        vatSources = opts.berthingBooking ? [{
+          id: opts.berthingBooking.bookingUuid, description: tr('Berthing'), amountMinor: Math.round(Number(opts.amount) * 100)
+        }] : opts.vatSources || [];
+        if (!vatSources.length) throw new Error(tr('Reopen the utility charges to review VAT.'));
+      }
+    } catch (error) {
+      toast(error.message, {kind: 'error'});
+      return;
+    }
+  }
 
   let customers = [];
   let boats = [];
@@ -294,10 +312,54 @@ sheet.querySelector('#iv-close').addEventListener('click', close);
 
   const form = sheet.querySelector('#ivForm');
   const save = sheet.querySelector('#iv-save');
+  const amountField = sheet.querySelector('#iv-amount');
+  let vatReview = null;
+  if (vatSources.length) {
+    const review = document.createElement('section');
+    review.style.marginBlock = '12px';
+    review.innerHTML = `<div class="add-section-title">${tr('Review VAT')}</div>
+      <p class="add-section-sub">${tr('Use the VAT treatment confirmed by your finance team for each charge.')}</p>
+      ${vatSources.map(source => `<div class="add-row-2">
+        <div style="grid-column:1/-1">${escapeHtml(source.description)} · ${money(source.amountMinor / 100, currency, uiLocale())}</div>
+        <label class="add-label">${tr('VAT in the charge')}<select class="add-input add-select" data-vat-basis style="background-color:var(--color-bg);border:1px solid var(--color-water-blue);border-radius:12px">
+          <option value="">${tr('Choose VAT included or excluded')}</option>
+          <option value="inclusive">${tr('VAT included')}</option><option value="exclusive">${tr('VAT excluded')}</option>
+        </select></label>
+        <label class="add-label">${tr('VAT (%)')}<input class="add-input" data-vat-rate inputmode="decimal" maxlength="6"></label>
+      </div>`).join('')}
+      <p data-vat-summary role="status"></p>`;
+    sheet.querySelector('label[for="iv-amount"]').before(review);
+    const bases = [...review.querySelectorAll('[data-vat-basis]')];
+    const rates = [...review.querySelectorAll('[data-vat-rate]')];
+    const summary = review.querySelector('[data-vat-summary]');
+    const updateVat = () => {
+      try {
+        vatReview = reviewInvoiceVat(vatSources.map((source, index) => {
+          const rate = rates[index].value.trim().replace(',', '.');
+          return {...source, basis: bases[index].value,
+            rateBasisPoints: /^\d{1,3}(?:\.\d{1,2})?$/.test(rate) ? Math.round(Number(rate) * 100) : NaN};
+        }));
+        amountField.value = (vatReview.total / 100).toFixed(2);
+        summary.textContent = tr('Net') + ' ' + money(vatReview.net / 100, currency, uiLocale()) + ' · ' +
+          tr('VAT') + ' ' + money(vatReview.tax / 100, currency, uiLocale()) + ' · ' +
+          tr('Total') + ' ' + money(vatReview.total / 100, currency, uiLocale());
+      } catch (error) {
+        vatReview = null;
+        amountField.value = '';
+        summary.textContent = tr(error.message);
+      }
+    };
+    review.addEventListener('input', updateVat);
+    review.addEventListener('change', updateVat);
+    sheet.querySelector('#iv-status').value = 'PENDING';
+    sheet.querySelector('#iv-status').disabled = true;
+    updateVat();
+  }
 
   form.addEventListener('submit', async e => {
     e.preventDefault();
     if (save.disabled) return;
+    if (vatSources.length && !vatReview) { toast(tr('Review the VAT basis and rate for every charge.'), {kind:'error'}); return; }
 
     if(opts.yardPackageInvoice&&!sheet.querySelector('[data-yard-reviewed]')?.checked){toast(itUI('Confirm the customer, completed work, charges and tax treatment.'),{kind:'error'});return;}
     const selectedCustomerId = Number(customerSelect.value);
@@ -336,7 +398,7 @@ sheet.querySelector('#iv-close').addEventListener('click', close);
     try {
       checkBillingClient(clientId);
       amount = invoiceAmount(amountStr, currency);
-      if (generated && amount !== invoiceAmount(String(opts.amount), currency))
+      if (generated && !vatReview && amount !== invoiceAmount(String(opts.amount), currency))
         throw new Error('The amount must match the reviewed charges');
       if (!issueStr || !dueStr) throw new Error('Select issue and due dates');
       if (dueStr < issueStr) throw new Error('Due date cannot be before issue date');
@@ -409,7 +471,7 @@ sheet.querySelector('#iv-close').addEventListener('click', close);
           issueDate,
           dueDate,
           status
-        }, {...opts,yardInvoiceDates:{issueDay:issueStr,dueDay:dueStr},yardInvoiceReviewed:sheet.querySelector('[data-yard-reviewed]')?.checked===true});
+        }, {...opts, vatReview, yardInvoiceDates:{issueDay:issueStr,dueDay:dueStr},yardInvoiceReviewed:sheet.querySelector('[data-yard-reviewed]')?.checked===true});
         const nextId = created.id;
 
         await logHistory({

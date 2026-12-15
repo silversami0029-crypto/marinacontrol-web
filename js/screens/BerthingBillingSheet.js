@@ -1,3 +1,4 @@
+import { bindVatDraftButton } from './VatDraftSheet.js';
 import { italianUI as itUI } from '../i18n.js';
 import { store } from '../store.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
@@ -171,6 +172,7 @@ async function showStayReview(berth, booking, clientId) {
       <div class="add-scroll">
         <div class="add-section-sub" data-price style="white-space:pre-wrap;">${tr('Loading…')}</div>
         <p class="add-section-sub">${tr('Utilities are separate. Confirm this is the agreed price. This does not send a WhatsApp quote or collect payment.')}</p>
+        <button type="button" class="view-berth-btn" data-vat-stay hidden style="display:none;width:100%;margin:8px 0">${uiLocale().startsWith('es') ? 'Revisar borrador de IVA' : 'Review VAT draft'}</button>
         <div class="add-error" data-billing-error role="alert" hidden></div>
       </div>
       <button type="submit" class="add-save" disabled>${tr('Save agreed price / Create Invoice')}</button>
@@ -188,6 +190,12 @@ async function showStayReview(berth, booking, clientId) {
     }
     ui.sheet.querySelector('[data-price]').textContent = stayDescription(prepared.terms, berth.berthNumber);
     save.disabled = false;
+    const amount = Number(prepared.terms.amount);
+    if (prepared.terms.currency === 'EUR' && Number.isFinite(amount) && amount > 0) {
+      bindVatDraftButton(ui.sheet.querySelector('[data-vat-stay]'), {
+        amount, description: ('Berthing · ' + (booking.vesselName || berth.berthNumber || '')).slice(0, 160)
+      }, ui.close);
+    }
   } catch (error) { if (ui.isOpen()) showError(ui.sheet, error); }
   ui.sheet.querySelector('form').addEventListener('submit', async event => {
     event.preventDefault(); save.disabled = true;

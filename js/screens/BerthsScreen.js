@@ -923,14 +923,22 @@ function onViewBerth(berth) {
   });
 
   sheet.querySelector('#viewGenerate').addEventListener('click', async () => {
+    const invoiceClientId = Number(store.activeClientId);
     try {
-      const draft = await prepareUtilityInvoice(store.activeClientId, berth);
+      const draft = await prepareUtilityInvoice(invoiceClientId, berth);
       close();
       const { showAddInvoiceSheet } = await import('./AddInvoiceSheet.js');
       if (draft.groups) showUtilityInvoiceChoices(draft.groups);
       else await showAddInvoiceSheet(draft);
     } catch (err) {
       console.error('[utility invoice]', err);
+      if (err.utilityReadingIssues?.length) {
+        const [first, ...others] = err.utilityReadingIssues;
+        const more = others.length ? ' ' + t('Other readings to review: {count}.', {count: others.length}) : '';
+        toast(t('Utility invoice blocked.') + ' ' + describeReadingIssue(first) + more, { kind: 'error' });
+        if (sheet.isConnected && Number(store.activeClientId) === invoiceClientId) openReadingHistory(berth);
+        return;
+      }
       toast(err.message || itUI('Unable to generate utility invoice'), { kind: 'error' });
     }
   });
@@ -1019,6 +1027,27 @@ function renderViewUtilBlock(label, { latest, mixed }, tariff, unit) {
   `;
 }
 
+function describeReadingIssue(reading) {
+  const reason = reading.reason || reading.issue;
+  const type = t({ELECTRICITY: 'Electricity', WATER: 'Water', WASTEWATER: 'Wastewater'}[reading.type] || 'Utility');
+  const date = value => Number.isFinite(value) && value > 0
+    ? new Intl.DateTimeFormat(uiLocale(), {dateStyle: 'medium', timeStyle: 'medium'}).format(value)
+    : t('Unknown time');
+  const amount = entry => new Intl.NumberFormat(uiLocale(), {maximumFractionDigits: 6}).format(entry.canonicalValue) + ' ' + entry.unit;
+  if (reason === 'METER_DROP' && reading.previous) {
+    return t('{utility} meter dropped from {previous} ({previousTime}) to {current} ({currentTime}).', {
+      utility: type, previous: amount(reading.previous), previousTime: date(reading.previous.at),
+      current: amount(reading), currentTime: date(reading.at)
+    });
+  }
+  if (reason === 'DUPLICATE_TIME' && reading.previous) {
+    return t('{utility} has two cumulative readings at {time}: {previous} and {current}.', {
+      utility: type, time: date(reading.at), previous: amount(reading.previous), current: amount(reading)
+    });
+  }
+  return t('{utility} reading at {time} has an invalid type, mode, value or date.', {utility: type, time: date(reading.at)});
+}
+
 function openReadingHistory(berth) {
   closeReadingHistory?.();
   const backdrop = document.createElement('div');
@@ -1062,8 +1091,9 @@ function openReadingHistory(berth) {
     const calculated = reading.consumption == null ? (reading.mode === 'INSTANTANEOUS' ? t('Informational only') : t('Baseline / not calculated')) : `${reading.consumption.toFixed(2)} ${escapeHtml(reading.unit)}`;
     return `<div class="view-util-block" style="margin-bottom:10px;${reading.voided ? 'opacity:.55;' : ''}">
       <div class="view-util-label">${t(reading.type === 'WASTEWATER' ? itUI('Wastewater') : reading.type === 'WATER' ? itUI('Water') : itUI('Electricity'))} <span class="util-mode-badge">${t(reading.mode)}</span>${reading.voided ? ` <span class="util-mode-badge">${t('VOID')}</span>` : ''}</div>
-      <div class="view-util-line">${escapeHtml(when)} · ${reading.value} ${escapeHtml(reading.unit)}</div>
-      <div class="view-util-line">${t('Calculated consumption')}: ${calculated}</div>
+      <div class="view-util-line">${escapeHtml(when)} · ${escapeHtml(reading.value)} ${escapeHtml(reading.recordedUnit || reading.unit)}</div>
+      ${reading.issue ? `<div class="add-error" role="note"><strong>${t('Needs review')}</strong><div>${escapeHtml(describeReadingIssue(reading))}</div></div>`
+        : `<div class="view-util-line">${t('Calculated consumption')}: ${calculated}</div>`}
       ${reading.notes ? `<div class="view-util-line">${escapeHtml(reading.notes)}</div>` : ''}
       ${reading.voided && reading.voidReason ? `<div class="view-util-line">${t('Reason')}: ${escapeHtml(reading.voidReason)}</div>` : ''}
       ${!reading.voided ? `<div style="display:flex;gap:10px;margin-top:12px;"><button type="button" class="view-berth-btn" data-correct="${escapeAttr(reading._docId)}" style="height:42px;min-width:96px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;">${t('Correct')}</button><button type="button" class="view-berth-btn" data-void="${escapeAttr(reading._docId)}" style="height:42px;min-width:76px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;">${t('Void')}</button></div>` : ''}

@@ -149,8 +149,8 @@ export function showBoatMenu(boat, handlers = {}) {
     sheet.appendChild(item({
       id: 'btnAssignCustomer',
       icon: ICONS.person,
-      title: 'Assign customer',
-      subtitle: 'Link this vessel to a customer',
+      title: 'Assign member',
+      subtitle: 'Link this vessel to a member',
       onClick: () => { close(); handlers.onAssignCustomer(boat); }
     }));
   }

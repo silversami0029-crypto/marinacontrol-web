@@ -1,3 +1,4 @@
+import { isSpanishVatMarina, reviewInvoiceVat } from './InvoiceVat.js';
 import { berthContext, requireBerthContext } from './BerthIntegrity.js';
 import { reserveBerthDates } from './BerthBookingAvailability.js';
 import {createYardInvoiceThroughBilling} from './YardInvoiceBilling.js';
@@ -209,8 +210,11 @@ export async function recordAssignedStay(clientId, berth, arrival, departure) {
   await debug('CREATE_WALK_IN', clientId, () => runTransaction(db, async tx => {
     checkBillingClient(clientId);
     const ref = doc(db, 'berth_bookings', uuid);
-    const [live, prior] = await Promise.all([tx.get(berthRef), tx.get(ref)]);
-    if (prior.exists()) throw new Error('This assignment already has a stay. Reopen berthing charges.');
+    const live = await tx.get(berthRef);
+    // Like the overlap check, repeat the scoped lookup on every berth transaction retry.
+    const prior = await getDocsFromServer(query(collection(db, 'berth_bookings'),
+      where('clientId', '==', Number(clientId)), where('bookingUuid', '==', uuid)));
+    if (!prior.empty) throw new Error('This assignment already has a stay. Reopen berthing charges.');
     if (!live.exists() || Number(live.data().clientId) !== Number(clientId)
         || Number(live.data().id) !== Number(berth.id)
         || Number(live.data().boatId) !== Number(berth.boatId) || Number(live.data().assignedDate) !== Number(berth.assignedDate))
@@ -244,14 +248,23 @@ export async function createBillingInvoice(clientId, fields, opts = {}) {
     throw new Error('Select a valid customer and vessel before invoicing utilities');
   const currency = currencyCode(fields.currency);
   const amount = invoiceAmount(String(fields.amount), currency);
+  const vat = opts.vatReview ? reviewInvoiceVat(opts.vatReview.lines) : null;
+  if (vat && (currency !== 'EUR' || vat.total !== Math.round(amount * 100) ||
+      (!chargeIds.length && !opts.berthingBooking))) throw new Error('The invoice amount must match the reviewed VAT total.');
   const now = Date.now();
   const data = { ...fields, id, clientId: Number(clientId), currency, amount, createdAt: now, lastModified: now, syncedAt: 0 };
+  if (vat) data.vat = vat;
   if (chargeIds.length) {
     data.utilityChargeKeys = [...chargeIds];
     data.category = 'UTILITIES';
   }
   await debug('CREATE_INVOICE', clientId, () => runTransaction(db, async tx => {
     checkBillingClient(clientId);
+    if (currency === 'EUR' && (chargeIds.length || opts.berthingBooking)) {
+      const marina = await tx.get(doc(db, 'clients', String(clientId)));
+      if (!marina.exists() || isSpanishVatMarina(marina.data()) !== Boolean(vat))
+        throw new Error('Review VAT for the active marina before saving this invoice.');
+    }
     const prior = await tx.get(invoiceRef);
     if (prior.exists()) throw new Error('Another invoice was just created. Press Save again.');
     const chargeRefs = chargeIds.map(key => doc(db, 'utility_charges', key));
@@ -266,7 +279,11 @@ export async function createBillingInvoice(clientId, fields, opts = {}) {
     if (charges.length) {
       const sum = charges.reduce((total, snap) => total + Number(snap.data().amount || 0), 0);
       const expected = Number(sum.toFixed(new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits));
-      if (expected !== amount) throw new Error('Utility amount changed. Reopen the utility invoice.');
+      if (vat) {
+        const amounts = new Map(vat.lines.map(line => [line.id, line.amountMinor]));
+        if (amounts.size !== charges.length || charges.some(snap => amounts.get(snap.id) !== Math.round(snap.data().amount * 100)))
+          throw new Error('Utility charges changed. Reopen the VAT review.');
+      } else if (expected !== amount) throw new Error('Utility amount changed. Reopen the utility invoice.');
     }
     let claim;
     if (opts.berthingBooking) {
@@ -280,7 +297,9 @@ export async function createBillingInvoice(clientId, fields, opts = {}) {
           || live.data().berthingTerms !== expected.berthingTerms)
         throw new Error('Booking dates or price changed. Reopen berthing charges.');
       const terms = parseTerms(live.data().berthingTerms);
-      if (!termsMatch(terms, live.data()) || terms.currency !== currency || Number(terms.amount) !== amount)
+      const reviewedStay = vat ? vat.lines.length === 1 && vat.lines[0].id === expected.bookingUuid &&
+        vat.lines[0].amountMinor === Math.round(Number(terms?.amount) * 100) : Number(terms?.amount) === amount;
+      if (!termsMatch(terms, live.data()) || terms.currency !== currency || !reviewedStay)
         throw new Error('Stay amount does not match the agreed price');
       data.berthingBookingUuid = expected.bookingUuid;
       data.berthingTerms = expected.berthingTerms;

@@ -1,3 +1,5 @@
+import { bindVatDraftButton, vatDraftLabel } from './VatDraftSheet.js';
+import { showInvoiceHelp } from '../components/InvoiceHelpDialog.js';
 import {isXeroDemoPaid, invoiceStatusText, matchingXeroBalance, outstandingInvoiceAmount, receivedInvoiceAmount, watchXeroInvoiceBalances, xeroBalanceText} from '../util/XeroInvoiceBalance.js';
 import { sheetCloseButton } from '../ui/sheetClose.js';
 import { italianUI as itUI } from '../i18n.js';
@@ -76,8 +78,14 @@ export function mountInvoiceScreen() {
           </svg>
         </button>
         <div class="eq-pill">${tr("Invoices")}</div>
+        <button type="button" class="berth-info" id="ivHelp" aria-label="${tr('Help')}">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><circle cx="12" cy="7.5" r=".8"/>
+          </svg>
+        </button>
     
         <div class="eq-header-spacer"></div>
+        ${store.activeRole === 'admin' ? `<button type="button" class="csv-btn" id="ivVatDraft" hidden style="display:none">${vatDraftLabel()}</button>` : ''}
         <button class="eq-icon-btn" id="ivSearchToggle" aria-label="${tr("Search")}">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
                stroke="currentColor" stroke-width="1.8"
@@ -135,10 +143,12 @@ export function mountInvoiceScreen() {
 
   /* back arrow*/
 
+  bindVatDraftButton(document.getElementById('ivVatDraft'));
  document.getElementById('ivBack')?.addEventListener('click', () => history.back());
 
 
 
+  document.getElementById('ivHelp').addEventListener('click', showInvoiceHelp);
   document.getElementById('ivSearchToggle').addEventListener('click', () => {
     isSearchOpen = true;
     document.getElementById('ivHeader').hidden = true;
@@ -290,6 +300,7 @@ function subscribeToInvoices(urlCustomerId) {
           description: data.description || '',
           category: data.category || 'GENERAL',
           issueDate: Number(data.issueDate || 0),
+          createdAt: Number(data.createdAt?.toMillis?.() ?? data.createdAt) || 0,
           dueDate: Number(data.dueDate || 0),
           amount: Number(data.amount || 0),
           currency: savedCurrency(data.currency),
@@ -300,11 +311,12 @@ function subscribeToInvoices(urlCustomerId) {
           yardEstimateId:data.yardEstimateId||null,
           yardEstimateRevision:data.yardEstimateRevision||null,
           xeroLiveBalance: data.xeroLiveBalance,
+          vat: data.vat,
           status: (data.status || 'PENDING').toUpperCase()
         };
       })
       .filter(inv => !urlCustomerId || inv.customerId === urlCustomerId)
-      .sort((a, b) => b.issueDate - a.issueDate);
+      .sort((a, b) => (b.createdAt || b.issueDate) - (a.createdAt || a.issueDate) || b.id - a.id);
 
     paintSummary();
     renderList();
@@ -409,7 +421,7 @@ function renderList() {
     const bankPaid = isBankSandboxPaid(inv);
     const statusLabel = bankPaid ? tr('Paid in GoCardless (sandbox)') : demoPaid ? tr('Paid in Xero (demo)') : invoiceStatusText(inv.status);
     const statusColor = STATUS_COLORS[bankPaid || demoPaid ? 'PAID' : inv.status] || '#737D89';
-    const isPayable = !bankPaid && !demoPaid && ['PENDING', 'OVERDUE', 'PARTIALLY_PAID'].includes(inv.status) && outstandingInvoiceAmount(inv) > 0;
+    const isPayable = (!inv.vat || inv.xeroLiveBalance?.status === 'AUTHORISED') && !bankPaid && !demoPaid && ['PENDING', 'OVERDUE', 'PARTIALLY_PAID'].includes(inv.status) && outstandingInvoiceAmount(inv) > 0;
 
     return `
       <div class="iv-row" data-inv-id="${inv._docId}">

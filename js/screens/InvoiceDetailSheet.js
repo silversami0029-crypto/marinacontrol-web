@@ -30,7 +30,8 @@ export function showInvoiceDetail(inv, demoBalance, bankSandboxPaid = false, onB
 
   let demoPaid = isXeroDemoPaid(inv, demoBalance);
   const statusColor = STATUS_COLORS[bankSandboxPaid || demoPaid ? 'PAID' : inv.status] || '#737D89';
-  const canPay = ['PENDING', 'OVERDUE', 'PARTIALLY_PAID'].includes(inv.status) && (inv.xeroLiveBalance?.amountDue ?? inv.amount) > 0;
+  const issued = !inv.vat || inv.xeroLiveBalance?.status === 'AUTHORISED';
+  const canPay = issued && ['PENDING', 'OVERDUE', 'PARTIALLY_PAID'].includes(inv.status) && (inv.xeroLiveBalance?.amountDue ?? inv.amount) > 0;
 
   sheet.innerHTML = `
 <div style="position:relative;display:flex;align-items:center;min-height:48px;">
@@ -53,6 +54,9 @@ export function showInvoiceDetail(inv, demoBalance, bankSandboxPaid = false, onB
       <div class="md-line"><span class="md-label">${tr("Boat:")}</span> <span class="md-value">${escapeHtml(inv.boatName || '—')}</span></div>
       ${inv.description ? `<div class="md-line"><span class="md-label">${tr("Description:")}</span> <span class="md-value">${escapeHtml(inv.description)}</span></div>` : ''}
       <div class="md-line"><span class="md-label">${tr("Category:")}</span> <span class="md-value">${escapeHtml(tr(CATEGORY_LABELS[inv.category] || inv.category))}</span></div>
+      ${inv.vat?.version === 1 && Array.isArray(inv.vat.lines) ? `<div class="md-line"><span class="md-label">${tr('Net')}:</span> ${money(inv.vat.net / 100, inv.currency, uiLocale())}</div>
+      ${inv.vat.lines.map(line => `<div class="md-line"><span class="md-label">${escapeHtml(line.description)} · ${tr('VAT')} ${(line.rateBasisPoints / 100).toLocaleString(uiLocale())}%</span> ${money(line.tax / 100, inv.currency, uiLocale())}</div>`).join('')}
+      <div class="md-line"><span class="md-label">${tr('Total VAT')}:</span> ${money(inv.vat.tax / 100, inv.currency, uiLocale())}</div>` : ''}
       <div class="md-line"><span class="md-label">${tr("Amount:")}</span> <span class="md-value" style="font-weight:700;">${money(inv.amount, inv.currency, uiLocale())}</span></div>
       <div class="md-line"><span class="md-label">${tr("Issue Date:")}</span> <span class="md-value">${escapeHtml(formatDate(inv.issueDate))}</span></div>
       <div class="md-line"><span class="md-label">${tr("Due Date:")}</span> <span class="md-value">${escapeHtml(formatDate(inv.dueDate))}</span></div>

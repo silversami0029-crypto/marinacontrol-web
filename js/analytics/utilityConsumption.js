@@ -27,6 +27,7 @@ function normalise(reading, index) {
     _index: index,
     type, mode, at, unit, meter,
     value: rawValue,
+    recordedUnit: String(reading.unit ?? '').trim(),
     canonicalValue: rawValue * factor,
     voided: Boolean(reading.voidedAt || reading.deletedAt || reading.isVoided)
   };
@@ -108,7 +109,8 @@ export function utilityHistory(clientId, rawReadings = []) {
     entries: [...result.readings].sort((a, b) => b.at - a.at || b._index - a._index).map(reading => ({
       ...reading,
       consumption: segmentByReading.get(reading)?.quantity ?? null,
-      issue: result.issues.find(issue => issue._index === reading._index && issue.reason !== 'MIXED_MODES')?.reason || null
+      issue: result.issues.find(issue => issue._index === reading._index && !issue.informational)?.reason || null,
+      previous: result.issues.find(issue => issue._index === reading._index && !issue.informational)?.previous || null
     }))
   };
 }

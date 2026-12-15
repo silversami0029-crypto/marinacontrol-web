@@ -1025,7 +1025,12 @@ export async function prepareUtilityInvoice(clientId, berth) {
   const charges = [];
 
   const consumption = utilitySegments(clientId, readings);
-  if (consumption.issues.some(issue => !issue.informational)) throw new Error('Utility readings need review: duplicate times, invalid units or meter drops.');
+  const issues = consumption.issues.filter(issue => !issue.informational);
+  if (issues.length) {
+    const error = new Error('Utility invoice blocked. Review the flagged readings in Reading History.');
+    error.utilityReadingIssues = issues;
+    throw error;
+  }
   const candidates = consumption.segments.filter(segment => segment.mode==='INTERVAL' ||
     !consumption.segments.some(other => other.key===segment.key && other.at>segment.at));
   for (const segment of candidates) {
@@ -1084,7 +1089,10 @@ export async function prepareUtilityInvoice(clientId, berth) {
       `${Number(c.quantity).toFixed(2)} ${c.unit} @ ` +
       `${currency} ${Number(c.rate).toFixed(4)}/${c.unit} = ${money(c.amount, currency)}`
     ).join('\n'),
-    utilityChargeDocIds: items.map(c => c._docId)
+    utilityChargeDocIds: items.map(c => c._docId),
+    vatSources: items.map(c => ({id: c._docId, description: c.utilityType === 'WASTEWATER'
+      ? itUI('Wastewater') : c.utilityType === 'WATER' ? itUI('Water') : itUI('Electricity'),
+      amountMinor: Math.round(c.amount * 100)}))
   }));
   return drafts.length === 1 ? drafts[0] : { groups: drafts };
 }
