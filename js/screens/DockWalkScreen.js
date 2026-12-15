@@ -14,7 +14,8 @@ import { showMaintenanceDetail } from './MaintenanceDetailSheet.js';
 
 const checks = [
   ['lightingOk', 'Lighting'], ['shorePowerOk', 'Shore Power'], ['waterOk', 'Water'],
-  ['bollardsOk', 'Bollards'], ['pontoonDamage', 'Pontoon']
+  ['bollardsOk', 'Bollards'], ['pontoonDamage', 'Pontoon'],
+  ['pilesOk', 'Piles'], ['chainsOk', 'Chains'], ['fendersOk', 'Fenders'], ['gangwaysOk', 'Gangways']
 ];
 const roles = ['admin', 'manager', 'staff', 'inspector', 'dockmaster'];
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
@@ -462,6 +463,7 @@ export function mountDockWalkScreen() {
         <select class="add-input" name="${key}" data-check-status required>
           <option value="">⚪ ${label('Not Inspected')}</option><option value="OK">🟢 ${label('OK')}</option>
           <option value="Fault">🔴 ${label('Fault')}</option>
+          <option value="Not applicable">⚪ ${label('Not applicable')}</option>
         </select></label>`).join('')}
       <label class="add-label" data-damage hidden>${label('Damage description')}
         <textarea class="add-input" name="damageDescription" maxlength="8000"></textarea></label>
@@ -479,7 +481,7 @@ export function mountDockWalkScreen() {
     const form = panel.querySelector('form'),output=form.querySelector('[role=status]');
     const values=()=>Object.fromEntries([...checks.map(([key])=>[key,form.elements[key].value]),
       ['damageDescription',form.elements.damageDescription.value],['notes',form.elements.notes.value],['assignedTo',form.elements.assignedTo.value]]);
-    const draft=()=>({cloudId,berthId:Number(berth.id),berthNumber:berth.berthNumber,values:values(),photo,inspectionDate:saved?.inspectionDate||0});
+    const draft=()=>({checklistVersion:2,cloudId,berthId:Number(berth.id),berthNumber:berth.berthNumber,values:values(),photo,inspectionDate:saved?.inspectionDate||0});
     function persist() {
       if(!writable()||localBusy)return saveChain;
       const captured=draft(),version=++generation;
@@ -659,7 +661,7 @@ export function mountDockWalkScreen() {
   screen.querySelector('[data-help]').onclick = () => {
     const steps = [
       'Select Inspect on a berth card to begin an inspection.',
-      'Check lighting, shore power, water, bollards and the pontoon. Add notes or a damage description where needed.',
+      'Check lighting, shore power, water, bollards, pontoon, piles, chains, fenders and gangways. Choose Not applicable where an item does not apply. Add notes or a damage description where needed.',
       ...(isDockMaster() ? ['Record faults with notes and photos so a manager can arrange follow-up.'] : ['Open a recorded fault and select Create maintenance task when follow-up is required.']),
       'Select History on a berth card to review previous inspections, findings, notes and damage records.',
       isDockMaster() ? 'Open Progress to see inspected berths, remaining berths and issues.' : 'Open Progress to see today’s inspected berths, remaining berths, issues, maintenance tasks raised today and latest inspection details.'

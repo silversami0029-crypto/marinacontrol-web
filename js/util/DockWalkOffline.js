@@ -1,22 +1,26 @@
+import { t } from '../i18n.js';
 import { app, auth } from '../firebase.js';
 import { store } from '../store.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
 import { getStorage, ref, uploadBytesResumable, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
 import { listDockWalkDrafts, deleteDockWalkDraft, dockWalkDraftError } from './DockWalkLocalStore.js';
 
-export const dockWalkCheckKeys=['lightingOk','shorePowerOk','waterOk','bollardsOk','pontoonDamage'];
+export const dockWalkCheckKeys=['lightingOk','shorePowerOk','waterOk','bollardsOk','pontoonDamage','pilesOk','chainsOk','fendersOk','gangwaysOk'];
+const submissionKeys=draft=>draft.checklistVersion===2?dockWalkCheckKeys:dockWalkCheckKeys.slice(0,5);
 export const dockWalkContextCurrent=context=>!!context.uid && auth.currentUser?.uid===context.uid && store.authUser?.uid===context.uid
   && Number(store.activeClientId)===Number(context.clientId) && !store.marinaSwitching
   && store.activeMarina?.clientType!=='yacht_operator' && ['admin','manager','staff','inspector','dockmaster'].includes(store.activeRole);
 export function validateDockWalkDraft(draft){
-  if(!dockWalkCheckKeys.every(key=>['OK','Fault'].includes(draft.values?.[key])))throw new Error('Complete all five inspection checks.');
+  if(draft.checklistVersion!==undefined && draft.checklistVersion!==2)throw new Error('Unsupported inspection checklist version.');
+  if(!submissionKeys(draft).every(key=>['OK','Fault','Not applicable'].includes(draft.values?.[key])))throw new Error(t(draft.checklistVersion===2?'Answer all nine inspection checks. Choose Not applicable where needed.':'Complete all five inspection checks.'));
   for(const key of ['notes','damageDescription'])if(String(draft.values?.[key]||'').length>8000)throw new Error('Notes and damage description must be 8000 characters or fewer.');
   if(draft.photo?.size && (!draft.photo.type.startsWith('image/')||draft.photo.size>=10*1024*1024))throw new Error('Choose an image under 10 MB.');
 }
 export function dockWalkSubmission(context,draft){
   validateDockWalkDraft(draft);
   return {expectedUid:context.uid,clientId:Number(context.clientId),inspection:{cloudId:draft.cloudId,berthId:Number(draft.berthId),inspectionDate:draft.inspectionDate,
-    ...Object.fromEntries(dockWalkCheckKeys.map(key=>[key,draft.values[key]])),
+    ...(draft.checklistVersion===2?{checklistVersion:2}:{}),
+    ...Object.fromEntries(submissionKeys(draft).map(key=>[key,draft.values[key]])),
     notes:String(draft.values.notes||'').trim(),damageDescription:String(draft.values.damageDescription||'').trim(),assignedTo:draft.values.assignedTo||null,
     photoStoragePath:draft.photo?.size?`tenants/${context.clientId}/inspections/${draft.cloudId}/evidence.jpg`:null}};
 }

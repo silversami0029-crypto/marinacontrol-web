@@ -54,10 +54,10 @@ const SECTIONS = [
       { id: 'inspection-review', label: 'Inspection Review', route: '#/inspection-review' },
       { id: 'checklists', label: 'Checklists', route: '#/checklists' },
       { id: 'dock-walk-review', label: 'Dock Walk review', route: '#/dock-walk-review' },
-      { id: 'maintenance', label: 'Maintenance', route: '#/maintenance' },
-      { id: 'documents', label: 'Documents', route: '#/documents' },
+      { id: 'maintenance', label: 'Maintenance', route: '#/maintenance?scope=fleet' },
+      { id: 'documents', label: 'Documents', route: '#/documents?scope=fleet' },
       { id: 'procedures', label: 'Procedures', route: '#/procedures' },
-      { id: 'safety', label: 'Safety Inspections', route: '#/safety' },
+      { id: 'safety', label: 'Safety Inspections', route: '#/safety?scope=fleet' },
      // { id: 'usafe', label: 'USAFE', route: '#/usafe' },
     ]
   },
@@ -357,7 +357,8 @@ export function applySelection() {
   if (!target) {
     const hash = (location.hash || '').replace(/^#/, '');
     const route = '/' + hash.split('?')[0].replace(/^\//, '');
-    target = drawer.querySelector(`.drawer-item[data-route="#${route}"]`);
+    target = [...drawer.querySelectorAll('.drawer-item[data-route]')]
+      .find(item => item.dataset.route.split('?')[0] === `#${route}`);
   }
 
   if (!target) return;

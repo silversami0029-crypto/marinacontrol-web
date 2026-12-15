@@ -251,10 +251,10 @@ export function mountBoatDashboardScreen(assignedYacht = null) {
         location.hash = `#/${type}?boatId=${boatId}`;
         return;
       }
-      if (type === 'maintenance') { location.hash = '#/maintenance'; return; }
+      if (type === 'maintenance') { location.hash = `#/maintenance?boatId=${boatId}`; return; }
       if (type === 'crew')        { location.hash = '#/crew';        return; }
-      if (type === 'documents')   { location.hash = '#/documents';   return; }
-      if (type === 'safety')      { location.hash = '#/safety';      return; }
+      if (type === 'documents')   { location.hash = `#/documents?boatId=${boatId}`;   return; }
+      if (type === 'safety')      { location.hash = `#/safety?boatId=${boatId}`;      return; }
       if (type === 'equipment')   { location.hash = '#/equipment';   return; }
       if (type === 'inventory')   { location.hash = '#/inventory';   return; }
       if (type === 'tasks')   { location.hash = '#/tasks';   return; }

@@ -1211,3 +1211,50 @@ export const recentTranslations = {
     "Hello MarinaControl,\n\nPlease help us arrange a remote setup session.\nMarina: {name}\nMarina ID: {id}\n\nOur preferred times and time zone:\n\nWhat we need help with:\n\n": "مرحباً MarinaControl،\n\nيرجى مساعدتنا في ترتيب جلسة إعداد عن بُعد.\nالمرسى: {name}\nمعرّف المرسى: {id}\n\nالأوقات المفضلة والمنطقة الزمنية:\n\nما نحتاج إلى مساعدة بشأنه:\n\n"
   }
 };
+
+// Dock Walk infrastructure checks: UI labels only; stored statuses remain unchanged.
+Object.assign(recentTranslations.fr, {
+  "Piles": "Pieux",
+  "Chains": "Chaînes",
+  "Fenders": "Défenses",
+  "Gangways": "Passerelles",
+  "Not applicable": "Sans objet",
+  "Answer all nine inspection checks. Choose Not applicable where needed.": "Répondez aux neuf points de contrôle. Choisissez Sans objet si nécessaire.",
+  "Check lighting, shore power, water, bollards, pontoon, piles, chains, fenders and gangways. Choose Not applicable where an item does not apply. Add notes or a damage description where needed.": "Vérifiez l’éclairage, l’alimentation électrique à quai, l’eau, les bollards, le ponton, les pieux, les chaînes, les défenses et les passerelles. Choisissez Sans objet si un élément ne s’applique pas. Ajoutez des notes ou une description des dommages si nécessaire."
+});
+Object.assign(recentTranslations.it, {
+  "Piles": "Pali",
+  "Chains": "Catene",
+  "Fenders": "Parabordi",
+  "Gangways": "Passerelle",
+  "Not applicable": "Non applicabile",
+  "Answer all nine inspection checks. Choose Not applicable where needed.": "Rispondi a tutti e nove i controlli. Scegli Non applicabile dove necessario.",
+  "Check lighting, shore power, water, bollards, pontoon, piles, chains, fenders and gangways. Choose Not applicable where an item does not apply. Add notes or a damage description where needed.": "Controlla illuminazione, alimentazione elettrica da terra, acqua, bitte, pontile, pali, catene, parabordi e passerelle. Scegli Non applicabile per gli elementi non pertinenti. Aggiungi note o una descrizione dei danni dove necessario."
+});
+Object.assign(recentTranslations.tr, {
+  "Piles": "Kazıklar",
+  "Chains": "Zincirler",
+  "Fenders": "Usturmaçalar",
+  "Gangways": "Geçiş köprüleri",
+  "Not applicable": "Uygulanamaz",
+  "Answer all nine inspection checks. Choose Not applicable where needed.": "Dokuz kontrolün tamamını yanıtlayın. Gerektiğinde Uygulanamaz seçeneğini kullanın.",
+  "Check lighting, shore power, water, bollards, pontoon, piles, chains, fenders and gangways. Choose Not applicable where an item does not apply. Add notes or a damage description where needed.": "Aydınlatma, sahil elektriği, su, babalar, yüzer iskele, kazıklar, zincirler, usturmaçalar ve geçiş köprülerini kontrol edin. İlgili olmayan öğeler için Uygulanamaz seçin. Gerektiğinde not veya hasar açıklaması ekleyin."
+});
+Object.assign(recentTranslations.el, {
+  "Piles": "Πάσσαλοι",
+  "Chains": "Αλυσίδες",
+  "Fenders": "Προσκρουστήρες",
+  "Gangways": "Γέφυρες πρόσβασης",
+  "Not applicable": "Δεν εφαρμόζεται",
+  "Answer all nine inspection checks. Choose Not applicable where needed.": "Απαντήστε και στα εννέα σημεία ελέγχου. Επιλέξτε Δεν εφαρμόζεται όπου χρειάζεται.",
+  "Check lighting, shore power, water, bollards, pontoon, piles, chains, fenders and gangways. Choose Not applicable where an item does not apply. Add notes or a damage description where needed.": "Ελέγξτε φωτισμό, παροχή ρεύματος ξηράς, νερό, δέστρες, πλωτή προβλήτα, πασσάλους, αλυσίδες, προσκρουστήρες και γέφυρες πρόσβασης. Επιλέξτε Δεν εφαρμόζεται όπου χρειάζεται. Προσθέστε σημειώσεις ή περιγραφή ζημιάς αν απαιτείται."
+});
+Object.assign(recentTranslations.ar, {
+  "Piles": "الخوازيق",
+  "Chains": "السلاسل",
+  "Fenders": "المصدات",
+  "Gangways": "جسور الوصول",
+  "Not applicable": "لا ينطبق",
+  "Answer all nine inspection checks. Choose Not applicable where needed.": "أجب عن جميع بنود الفحص التسعة. اختر لا ينطبق عند الحاجة.",
+  "Check lighting, shore power, water, bollards, pontoon, piles, chains, fenders and gangways. Choose Not applicable where an item does not apply. Add notes or a damage description where needed.": "افحص الإضاءة وكهرباء الرصيف والمياه ومرابط الإرساء والرصيف العائم والخوازيق والسلاسل والمصدات وجسور الوصول. اختر لا ينطبق للبنود غير المناسبة. أضف ملاحظات أو وصفاً للضرر عند الحاجة."
+});

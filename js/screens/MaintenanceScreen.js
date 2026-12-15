@@ -1,3 +1,4 @@
+import { listenForBoats } from '../db.js';
 import {onActiveBoatRows} from '../util/BoatLifecycle.js';
 import { italianUI as itUI } from '../i18n.js';
 import {readYardWorkPackages,maintenanceScope,launchLabel} from '../util/YardWorkPackageApi.js';
@@ -15,6 +16,8 @@ import {
 import { db } from '../firebase.js';
 
 let unsubscribe = null;
+let unsubscribeFleetBoats = null;
+let fleetBoatNames = new Map();
 let launchLoadToken=0;
 let currentBoatId = 0;
 let currentBoatName = '';
@@ -24,7 +27,8 @@ let attentionFilter = false;
 let visibility = 'current';
 
 export function mountMaintenanceScreen() {
-  launchLoadToken++;
+  unmountMaintenanceScreen();
+  fleetBoatNames = new Map();
   const screen = document.getElementById('screen');
 
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
@@ -137,13 +141,19 @@ export function mountMaintenanceScreen() {
   });
 
   const fleetScope = params.get('scope');
-  if (['fleet', 'fleet-open'].includes(fleetScope) && !urlBoatId && Number(store.activeClientId) > 0) {
+  if (['fleet', 'fleet-open'].includes(fleetScope) && !urlBoatId && !store.assignedYacht && Number(store.activeClientId) > 0) {
     currentBoatId = 0;
     currentBoatName = '';
     const openOnly = fleetScope === 'fleet-open';
     document.getElementById('mtPill').textContent = tr(openOnly ? 'Open maintenance' : 'Fleet maintenance');
     document.getElementById('mtVisibility').closest('.mt-visibility').hidden = openOnly;
-    subscribeToMaintenance(Number(store.activeClientId), 0, openOnly);
+    const clientId = Number(store.activeClientId), generation = launchLoadToken;
+    unsubscribeFleetBoats = listenForBoats(clientId, (boats, error) => {
+      if (error || generation !== launchLoadToken || clientId !== Number(store.activeClientId)) return;
+      fleetBoatNames = new Map(boats.map(boat => [Number(boat.id), boat.name]));
+      renderList();
+    });
+    subscribeToMaintenance(clientId, 0, openOnly);
   } else {
     resolveBoatAndSubscribe(urlBoatId);
   }
@@ -362,6 +372,7 @@ function renderList() {
 
         <div class="mt-info">
           <div class="mt-title">${escapeHtml(dockWalkRecordLabel(m.type) || itUI('Maintenance'))}</div>
+          ${!currentBoatId ? `<div class="mt-assigned">${m.boatId ? `${tr('Boat:')} ${escapeHtml(fleetBoatNames.get(m.boatId) || tr('Unknown boat'))}` : tr('No boat linked')}</div>` : ''}
           ${m.archived ? `<div class="mt-assigned maintenance-archived">${tr('Archived')}</div>` : ''}
           ${m.workPackageName?`<div class="mt-assigned">${itUI("Work package:")} ${escapeHtml(m.workPackageName)}</div>`:''}
           <div class="mt-assigned">${escapeHtml(launchLabel(m))}</div>
@@ -476,6 +487,8 @@ function escapeHtml(s) {
   }[c]));
 }
 export function unmountMaintenanceScreen() {
+  unsubscribeFleetBoats?.();
+  unsubscribeFleetBoats = null;
   unsubscribe?.();
   unsubscribe = null;
   launchLoadToken++;

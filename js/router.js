@@ -183,6 +183,15 @@ function navigate() {
     return;
   }
 
+  // Bare operational links are marina-wide; boat pages pass an explicit boatId.
+  if (authed && !yachtMode && ['/maintenance', '/documents', '/safety'].includes(route)) {
+    const params = new URLSearchParams(location.hash.split('?')[1] || '');
+    if (!Number(params.get('boatId')) && !['fleet', 'fleet-open', 'boat'].includes(params.get('scope'))) {
+      params.set('scope', 'fleet');
+      history.replaceState(null, '', `${location.pathname}${location.search}#${route}?${params}`);
+    }
+  }
+
   unmountDockWalkScreen();
   unmountUSafeScreen();
   unmountYardStorageScreen();

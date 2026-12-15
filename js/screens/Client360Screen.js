@@ -544,7 +544,7 @@ function render() {
       const action = el.dataset.action;
 
       if (action === 'maintenance') {
-        location.hash = '#/maintenance';
+        location.hash = '#/maintenance?scope=boat';
         return;
       }
 
