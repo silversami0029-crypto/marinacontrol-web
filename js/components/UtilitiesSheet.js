@@ -74,13 +74,21 @@ export function showAddReadingDialog(berth, onAddReading, options = {}) {
   const unitEl = sheet.querySelector('#utilUnit');
   const modeEl = sheet.querySelector('#utilMode');
   if (options.initial) {
-    typeEl.value = options.initial.utilityType || options.initial.type || 'ELECTRICITY';
-    modeEl.value = options.initial.readingMode || options.initial.mode || 'CUMULATIVE';
+    typeEl.value = options.initial.type || options.initial.utilityType || 'ELECTRICITY';
+    modeEl.value = options.initial.mode || options.initial.readingMode || 'CUMULATIVE';
     sheet.querySelector('#utilValue').value = options.initial.value ?? '';
     sheet.querySelector('#utilNotes').value = options.initial.notes || '';
   }
   const syncUnit = () => {
-    unitEl.value = modeEl.value==='INSTANTANEOUS' ? (typeEl.value==='ELECTRICITY' ? 'kW' : 'L/min') : UNITS[typeEl.value];
+    const originalUnit = options.initial?.recordedUnit || options.initial?.unit || '';
+    const cubicMetres = ['M3', 'M³'].includes(originalUnit.trim().toUpperCase());
+    if (modeEl.value === 'INSTANTANEOUS') {
+      unitEl.value = typeEl.value === 'ELECTRICITY' ? 'kW' : 'L/min';
+    } else if (cubicMetres && typeEl.value !== 'ELECTRICITY') {
+      unitEl.value = originalUnit;
+    } else {
+      unitEl.value = UNITS[typeEl.value];
+    }
     sheet.querySelector('#utilValue').placeholder = modeEl.value==='CUMULATIVE' ? tr('Meter reading') : modeEl.value==='INTERVAL' ? message('Consumption for one non-overlapping period','الاستهلاك لفترة واحدة غير متداخلة') : message('Current power or flow','القدرة أو التدفق الحالي');
   };
   modeEl.addEventListener('change', syncUnit);
@@ -97,7 +105,10 @@ export function showAddReadingDialog(berth, onAddReading, options = {}) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
 
-    const value = parseFloat(valueInput.value);
+    if (save.disabled) {
+      return;
+    }
+    const value = valueInput.valueAsNumber;
     if (!Number.isFinite(value) || value<0) { valueInput.focus(); return; }
 
     save.disabled = true;

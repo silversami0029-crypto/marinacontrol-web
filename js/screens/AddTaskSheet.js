@@ -16,6 +16,9 @@ const TASK_PRIORITIES = ['LOW', 'MEDIUM', 'CRITICAL', 'OVERDUE'];
 export function showAddTaskSheet(opts = {}) {
   const { boatId, boatName, item } = opts;
   const isEdit = !!item;
+  const clientId = Number(store.activeClientId);
+  const uid = store.authUser?.uid;
+  const role = store.activeRole;
 
   const backdrop = document.createElement('div');
   backdrop.className = 'sheet-backdrop';
@@ -108,6 +111,13 @@ sheet.querySelector('#iv-close').addEventListener('click', close);
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (save.disabled) return;
+    if (!uid || uid !== store.authUser?.uid || role !== store.activeRole
+        || store.marinaSwitching || clientId !== Number(store.activeClientId)) {
+      toast(tr('Workspace changed. Refresh the current screen.'), { kind: 'error' });
+      close();
+      return;
+    }
 
     const title    = sheet.querySelector('#tk-title').value.trim();
     const category = sheet.querySelector('#tk-category').value;

@@ -52,13 +52,19 @@ export async function resolveBerth(context, reference) {
   validateBerthRecord(snapshot.data(), context.clientId);
   return { ref: snapshot.ref, data: snapshot.data() };
 }
-export async function updateScopedBerth(context, reference, fields) {
+export async function updateScopedBerth(context, reference, fields, expected = null) {
   const resolved = await resolveBerth(context, reference);
   await runTransaction(db, async transaction => {
     requireBerthContext(context);
     const snapshot = await transaction.get(resolved.ref);
     if (!snapshot.exists()) throw berthError(2);
-    validateBerthRecord(snapshot.data(), context.clientId, resolved.data.id);
+    const live = validateBerthRecord(snapshot.data(), context.clientId, resolved.data.id);
+    if (expected && (Number(expected.clientId) !== context.clientId || Number(expected.id) !== live.id
+        || Number(expected.boatId || 0) !== Number(live.boatId || 0)
+        || Number(expected.assignedDate || 0) !== Number(live.assignedDate || 0)
+        || expected.status !== (live.status || 'AVAILABLE'))) {
+      throw new Error('Berth assignment or status changed. Reopen the berth.');
+    }
     requireBerthContext(context);
     transaction.update(resolved.ref, fields);
   });

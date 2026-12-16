@@ -7,6 +7,13 @@ export const canManageWork = () => ['admin', 'manager'].includes(store.activeRol
 export async function staffWork(action, input = {}) {
   const clientId = Number(store.activeClientId), uid = store.authUser?.uid;
   if (!uid || !clientId || store.marinaSwitching) throw Error('Sign in to a marina first.');
+  const role = store.activeRole;
+  const requireSession = () => {
+    if (store.authUser?.uid !== uid || Number(store.activeClientId) !== clientId
+        || store.marinaSwitching || store.activeRole !== role) {
+      throw new Error('Workspace changed. Refresh the current screen.');
+    }
+  };
   const data = {...input, action, clientId};
   let operationKey;
   if (['ASSIGN','CREATE_EQUIPMENT_WORK','CREATE_DOCUMENT_WORK','CREATE_INVENTORY_WORK','UPDATE','UPLOAD_PHOTO'].includes(action)) {
@@ -16,14 +23,14 @@ export async function staffWork(action, input = {}) {
     if (!operations.has(key)) operations.set(key,crypto.randomUUID());
     data.operationId = operations.get(key);
   }
+  requireSession();
   let result;
   try{result=(await call(data)).data;}catch(error){
     if(operationKey&&['functions/failed-precondition','functions/invalid-argument','functions/permission-denied','functions/aborted'].includes(error.code))operations.delete(operationKey);
     throw error;
   }
   if (operationKey && operations.get(operationKey) === data.operationId) operations.delete(operationKey);
-  if (store.authUser?.uid !== uid || Number(store.activeClientId) !== clientId || store.marinaSwitching)
-    throw Error('Workspace changed. Refresh the current screen.');
+  requireSession();
   return result;
 }
 export const workEscape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

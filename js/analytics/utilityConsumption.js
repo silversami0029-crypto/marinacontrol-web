@@ -1,6 +1,6 @@
 const MODES = new Set(['CUMULATIVE', 'INTERVAL', 'INSTANTANEOUS']);
 
-const number = value => value == null || value === '' ? NaN : Number(value);
+const number = value => String(value ?? '').trim() ? Number(value) : NaN;
 const text = value => String(value || '').trim().toUpperCase();
 const time = value => {
   if (value && typeof value.toMillis === 'function') return value.toMillis();
@@ -13,6 +13,10 @@ function normalise(reading, index) {
   const mode = text(reading.readingMode || 'CUMULATIVE');
   const rawUnit = text(reading.unit).replace('M³', 'M3');
   const rawValue = number(reading.value);
+  const electric = type === 'ELECTRICITY';
+  const validUnit = mode === 'INSTANTANEOUS'
+    ? rawUnit === (electric ? 'KW' : 'L/MIN')
+    : electric ? rawUnit === 'KWH' : ['L', 'M3'].includes(rawUnit);
   const at = time(reading.recordedAt);
   const factor = ['WATER', 'WASTEWATER'].includes(type) && rawUnit === 'M3' && mode !== 'INSTANTANEOUS' ? 1000 : 1;
   const unit = mode === 'INSTANTANEOUS'
@@ -25,7 +29,7 @@ function normalise(reading, index) {
   return {
     ...reading,
     _index: index,
-    type, mode, at, unit, meter,
+    type, mode, at, unit, meter, validUnit,
     value: rawValue,
     recordedUnit: String(reading.unit ?? '').trim(),
     canonicalValue: rawValue * factor,
@@ -55,7 +59,7 @@ export function utilitySegments(clientId, rawReadings = []) {
 
     if (reading.voided) continue;
     if (!['ELECTRICITY', 'WATER', 'WASTEWATER'].includes(reading.type) || !MODES.has(reading.mode) ||
-        !Number.isFinite(reading.value) || reading.value < 0 || reading.at <= 0) {
+        !reading.validUnit || !Number.isFinite(reading.value) || reading.value < 0 || !Number.isFinite(reading.at) || reading.at <= 0) {
       issues.push({ ...reading, reason: 'INVALID_READING' });
       continue;
     }

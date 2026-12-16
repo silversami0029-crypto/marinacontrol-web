@@ -1,5 +1,5 @@
 import { dateOnlyDaysUntil } from './CalendarDate.js';
-import { isMaintenanceCompleted } from './MaintenanceState.js';
+import { isMaintenanceCompleted, maintenanceSourceInfo } from './MaintenanceState.js';
 
 const state = row => String(row.status || '').trim().toUpperCase();
 export function handoverRows(maintenance, tasks, clientId, boatId = 0, now = new Date()) {
@@ -30,22 +30,27 @@ export function handoverText(rows, marina, notes, now = new Date()) {
     rows.length ? '' : 'No outstanding tasks or maintenance in the loaded scope.', 'Notes for the next shift:', notes || 'None supplied'].join('\n');
 }
 
-// Mirrors the supplied Android DAO queries, including its inclusive inspection end boundary.
+// Use the same local calendar day and current berth list as Dock Walk.
 export function handoverSummary(maintenance, bookings, berths, inspections, clientId, now = new Date()) {
   const scoped = records => records.filter(row => Number(row.clientId) === Number(clientId));
   const start = new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
   const end = new Date(now.getFullYear(),now.getMonth(),now.getDate()+1).getTime();
   const today = row => Number(row.arrivalDate) >= start && Number(row.arrivalDate) < end;
-  const active = scoped(maintenance).filter(row => !row.completed && !['COMPLETED','DELETED','CANCELLED','DEFERRED'].includes(state(row)));
-  const inspected = new Set(scoped(inspections).filter(row => Number(row.inspectionDate) >= start && Number(row.inspectionDate) <= end).map(row => String(row.berthId)));
+  const active = handoverRows(maintenance, [], clientId, 0, now).filter(row => !row.deferred);
+  const ids = new Set(scoped(berths).map(row => Number(row.id)).filter(id => Number.isSafeInteger(id) && id > 0));
+  const inspected = new Set(scoped(inspections)
+    .filter(row => row.completed && ids.has(Number(row.berthId))
+      && Number(row.inspectionDate) >= start && Number(row.inspectionDate) < end)
+    .map(row => Number(row.berthId)));
   return {
     checkedIn: scoped(bookings).filter(row => row.status === 'CHECKED_IN' && today(row)).length,
     awaiting: scoped(bookings).filter(row => ['REQUESTED','CONFIRMED'].includes(row.status) && today(row)).length,
-    issues: active.filter(row => String(row.source || '').toLowerCase() === 'dock walk inspection').length,
-    inspectionsDue: Math.max(0,scoped(berths).length-inspected.size), maintenance: active.length
+    issues: active.filter(row => maintenanceSourceInfo(row.source).kind === 'dock-walk').length,
+    inspectionsDue: ids.size - inspected.size, maintenance: active.length
   };
 }
 export function latestHandover(records, clientId) {
-  return records.filter(row => Number(row.clientId) === Number(clientId) && typeof row.notes === 'string')
+  return records.filter(row => Number(row.clientId) === Number(clientId)
+    && typeof row.notes === 'string' && row.notes.trim() && !row.deletedAt && !row.isDeleted)
     .sort((a,b) => Number(b.createdAt || 0)-Number(a.createdAt || 0) || String(b._docId || '').localeCompare(String(a._docId || '')))[0] || null;
 }

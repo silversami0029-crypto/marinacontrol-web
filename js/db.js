@@ -1,5 +1,5 @@
 import { isVisibleMember, normalizeMemberStatus } from './util/MemberStatus.js';
-import { berthContext, requireBerthContext, nextUnusedBerthId, updateScopedBerth,
+import { berthContext, requireBerthContext, resolveBerth, nextUnusedBerthId, updateScopedBerth,
   deleteScopedBerth, deleteAllScopedBerths, berthError } from './util/BerthIntegrity.js';
 import {boatLifecycleCall} from './util/BoatLifecycle.js';
 import { boatImportDetails } from './util/BoatCsv.js';
@@ -500,7 +500,7 @@ export function listenForBookingRequests(clientId, callback) {
    BERTH WRITE OPERATIONS
    ============================================================ */
 
-export async function updateBerthStatus(clientId, berthId, newStatus, userId) {
+export async function updateBerthStatus(clientId, berthId, newStatus, userId, expected = null) {
   const data = {
     status: newStatus,
     lastModified: Date.now(),
@@ -512,9 +512,11 @@ export async function updateBerthStatus(clientId, berthId, newStatus, userId) {
   if (newStatus !== 'OCCUPIED') {
     data.boatId = null;
     data.assignedBoatName = null;
+    data.assignedDate = null;
+    data.expectedEndDate = null;
   }
 
-  await updateScopedBerth(berthContext(clientId), berthId, data);
+  await updateScopedBerth(berthContext(clientId), berthId, data, expected);
   console.log('[db] Berth', berthId, 'status →', newStatus);
 }
 
@@ -548,7 +550,7 @@ export async function deleteBerth(berthId) {
    ASSIGN BOAT TO BERTH
    Mirrors BoatFragment.saveAssignmentWithDates()
    ============================================================ */
-export async function assignBoatToBerth(berthId, boat, userId) {
+export async function assignBoatToBerth(berthId, boat, userId, expected = null) {
   const context = berthContext();
   if (Number(boat.clientId) !== context.clientId) throw berthError(7);
   await updateScopedBerth(context, berthId, {
@@ -560,11 +562,11 @@ export async function assignBoatToBerth(berthId, boat, userId) {
     lastModified:     Date.now(),
     lastModifiedBy:   String(userId ?? ''),
     syncedAt:         0
-  });
+  }, expected);
   console.log('[db] Boat', boat.id, 'assigned to berth', berthId);
 }
 
-export async function releaseBoatFromBerth(berthId, userId) {
+export async function releaseBoatFromBerth(berthId, userId, expected = null) {
   await updateScopedBerth(berthContext(), berthId, {
     boatId:           null,
     assignedBoatName: null,
@@ -575,7 +577,7 @@ export async function releaseBoatFromBerth(berthId, userId) {
     lastModified:     Date.now(),
     lastModifiedBy:   String(userId ?? ''),
     syncedAt:         0
-  });
+  }, expected);
   console.log('[db] Boat released from berth', berthId);
 }
 
@@ -831,15 +833,17 @@ export function listenForUtilityReadings(clientId, berthId, callback) {
         utilityType: data.utilityType || '',
         readingMode: data.readingMode || 'CUMULATIVE',
         readingType: data.readingType || '',
-        value:       Number(data.value ?? 0),
+        value:       data.value,
         unit:        data.unit || '',
         notes:       data.notes || '',
-        recordedAt:  Number(data.recordedAt ?? 0),
-        source:      data.source || 'MANUAL'
-        ,voidedAt:    Number(data.voidedAt || 0)
-        ,voidedBy:    data.voidedBy || ''
-        ,voidReason:  data.voidReason || ''
-        ,correctionOf:data.correctionOf || null
+        recordedAt:  data.recordedAt,
+        deletedAt:   data.deletedAt,
+        isVoided:    data.isVoided,
+        source:       data.source || 'MANUAL',
+        voidedAt:     data.voidedAt || 0,
+        voidedBy:     data.voidedBy || '',
+        voidReason:   data.voidReason || '',
+        correctionOf: data.correctionOf || null
       };
     });
     callback(readings, null);
@@ -866,12 +870,14 @@ export async function createUtilityReading(clientId, userId, fields) {
   const unit = String(fields.unit || '').trim().toUpperCase();
   const mode = String(fields.readingMode || '').trim().toUpperCase();
   const type = String(fields.utilityType || '').trim().toUpperCase();
-  const amount = fields.value == null || fields.value === '' ? NaN : Number(fields.value);
+  const amount = String(fields.value ?? '').trim() ? Number(fields.value) : NaN;
   const validUnit = mode==='INSTANTANEOUS'
     ? type==='ELECTRICITY' && unit==='KW' || ['WATER','WASTEWATER'].includes(type) && unit==='L/MIN'
     : type==='ELECTRICITY' && unit==='KWH' || ['WATER','WASTEWATER'].includes(type) && ['L','M3','M³'].includes(unit);
   if (!Number.isFinite(amount) || amount<0 || !validUnit || !['CUMULATIVE','INTERVAL','INSTANTANEOUS'].includes(mode))
     throw new Error('Invalid utility reading value, mode or unit');
+  const context = berthContext(clientId);
+  const berth = await resolveBerth(context, Number(fields.berthId));
   const newId = await nextUtilityReadingId(clientId);
 
   const data = {
@@ -895,24 +901,65 @@ export async function createUtilityReading(clientId, userId, fields) {
   const ref = doc(db, 'utility_readings', `${clientId}_${newId}`);
   await runTransaction(db, async transaction => {
     checkBillingClient(clientId);
+    const live = await transaction.get(berth.ref);
+    requireBerthContext(context);
+    if (!live.exists() || live.data().clientId !== clientId || live.data().id !== Number(fields.berthId)) {
+      throw new Error('Berth changed. Reopen the reading form.');
+    }
     if ((await transaction.get(ref)).exists()) {
       throw new Error('A reading already uses this ID. Refresh and retry; no reading was overwritten.');
     }
-    checkBillingClient(clientId);
+    requireBerthContext(context);
     transaction.set(ref, data);
   });
   console.log('[db] Utility reading created', newId);
   return newId;
 }
 
+async function readingChargeRefs(clientId, reading) {
+  const charges = await getDocsFromServer(query(
+    collection(db, 'utility_charges'),
+    where('clientId', '==', Number(clientId))
+  ));
+  return charges.docs.filter(snapshot => {
+    const charge = snapshot.data();
+    return Number(charge.berthId) === Number(reading.berthId)
+      && [charge.fromReadingId, charge.toReadingId].some(id => id != null && Number(id) === Number(reading.id));
+  }).map(snapshot => snapshot.ref);
+}
+
+async function checkReadingChange(transaction, context, original, reading, chargeRefs) {
+  const current = original.data();
+  if (!original.exists() || current.clientId !== context.clientId
+      || Number(current.berthId) !== Number(reading.berthId)
+      || Number(current.id) !== Number(reading.id)
+      || current.voidedAt || current.isVoided || current.deletedAt) {
+    throw new Error('This reading changed or was already corrected. Refresh before retrying.');
+  }
+  const charges = await Promise.all(chargeRefs.map(ref => transaction.get(ref)));
+  requireBerthContext(context);
+  if (charges.some(charge => charge.data()?.billed)) {
+    throw new Error('This reading is linked to an invoice. Review the invoice before changing the reading.');
+  }
+}
+
 export async function voidUtilityReading(clientId, reading, userId, reason = '') {
-  if (Number(reading?.clientId) !== Number(clientId) || !reading?._docId) throw new Error('Invalid utility reading');
-  await updateDoc(doc(db, 'utility_readings', String(reading._docId)), {
-    voidedAt: Date.now(),
-    voidedBy: String(userId ?? ''),
-    voidReason: String(reason || '').trim(),
-    lastModified: Date.now(),
-    lastModifiedBy: String(userId ?? '')
+  const context = berthContext(clientId);
+  if (Number(reading?.clientId) !== context.clientId || !reading?._docId) {
+    throw new Error('Invalid utility reading');
+  }
+  const ref = doc(db, 'utility_readings', String(reading._docId));
+  const chargeRefs = await readingChargeRefs(clientId, reading);
+  await runTransaction(db, async transaction => {
+    const original = await transaction.get(ref);
+    await checkReadingChange(transaction, context, original, reading, chargeRefs);
+    transaction.update(ref, {
+      voidedAt: Date.now(),
+      voidedBy: String(userId ?? ''),
+      voidReason: String(reason || '').trim(),
+      lastModified: Date.now(),
+      lastModifiedBy: String(userId ?? '')
+    });
   });
 }
 
@@ -920,10 +967,15 @@ export async function correctUtilityReading(clientId, reading, userId, fields) {
   clientId = Number(clientId);
   checkBillingClient(clientId);
   if (Number(reading?.clientId) !== Number(clientId) || !reading?._docId) throw new Error('Invalid utility reading');
+  const context = berthContext(clientId);
+  if (Number(fields.berthId) !== Number(reading.berthId)) {
+    throw new Error('The correction belongs to a different berth.');
+  }
+  const chargeRefs = await readingChargeRefs(clientId, reading);
   const unit = String(fields.unit || '').trim().toUpperCase();
   const mode = String(fields.readingMode || '').trim().toUpperCase();
   const type = String(fields.utilityType || '').trim().toUpperCase();
-  const amount = Number(fields.value);
+  const amount = String(fields.value ?? '').trim() ? Number(fields.value) : NaN;
   const validUnit = mode === 'INSTANTANEOUS'
     ? type === 'ELECTRICITY' && unit === 'KW' || ['WATER', 'WASTEWATER'].includes(type) && unit === 'L/MIN'
     : type === 'ELECTRICITY' && unit === 'KWH' || ['WATER', 'WASTEWATER'].includes(type) && ['L','M3','M³'].includes(unit);
@@ -934,7 +986,7 @@ export async function correctUtilityReading(clientId, reading, userId, fields) {
   const replacement = {
     id:newId, clientId:Number(clientId), berthId:Number(fields.berthId), assetId:reading.assetId ?? null,
     utilityType:type, readingType:fields.readingType, readingMode:mode, value:amount,
-    unit:fields.unit, notes:fields.notes || '', source:'MANUAL', recordedAt:Number(reading.recordedAt || now),
+    unit:fields.unit, notes:fields.notes || '', source:'MANUAL', recordedAt: Number(reading.at || reading.recordedAt || now),
     correctionOf:reading._docId, createdAt:now, lastModified:now, lastModifiedBy:String(userId ?? '')
   };
   const replacementRef = doc(db, 'utility_readings', `${clientId}_${newId}`);
@@ -947,12 +999,7 @@ export async function correctUtilityReading(clientId, reading, userId, fields) {
     if (existingReplacement.exists()) {
       throw new Error('A reading already uses this ID. Refresh and retry; no reading was overwritten.');
     }
-    const current = original.data();
-    if (!original.exists() || Number(current.clientId) !== Number(clientId) ||
-        Number(current.voidedAt || 0) > 0) {
-      throw new Error('This reading changed or was already corrected. Refresh before retrying.');
-    }
-    checkBillingClient(clientId);
+    await checkReadingChange(transaction, context, original, reading, chargeRefs);
     transaction.set(replacementRef, replacement);
     transaction.update(originalRef, {
       voidedAt:now, voidedBy:String(userId ?? ''), voidReason:'Corrected', correctedBy:String(newId),
@@ -996,6 +1043,14 @@ export async function prepareUtilityInvoice(clientId, berth) {
   const boatId = Number(berth?.boatId || 0);
   if (!boatId) throw new Error('No boat assigned to this berth');
 
+  const context = berthContext(clientId);
+  const resolved = await resolveBerth(context, berthId);
+  const assignedAt = Number(resolved.data.assignedDate || 0);
+  if (Number(berth.clientId) !== context.clientId || Number(resolved.data.boatId) !== boatId
+      || assignedAt !== Number(berth.assignedDate || 0)) {
+    throw new Error('Berth assignment changed. Reopen Berth Details.');
+  }
+
   const [readingSnap, boatSnap, chargeSnap] = await Promise.all([
     getDocsFromServer(query(
       collection(db, 'utility_readings'),
@@ -1012,11 +1067,11 @@ export async function prepareUtilityInvoice(clientId, berth) {
   if (!boatDoc || !Number.isSafeInteger(customerId) || customerId <= 0)
     throw new Error('Assign a customer to this boat before generating a utility invoice');
   const readings = readingSnap.docs.map(d => ({
-    _docId: d.id,
     ...d.data(),
+    _docId: d.id,
     id: Number(d.data().id || 0),
-    value: Number(d.data().value || 0),
-    recordedAt: Number(d.data().recordedAt || 0)
+    value: d.data().value,
+    recordedAt: d.data().recordedAt
   }));
   const existing = new Map(chargeSnap.docs.map(d => [d.data().chargeKey, {
     _docId: d.id,
@@ -1024,15 +1079,29 @@ export async function prepareUtilityInvoice(clientId, berth) {
   }]));
   const charges = [];
 
-  const consumption = utilitySegments(clientId, readings);
+  // A cumulative interval crossing a change of vessel has no reliable split.
+  // Keep the complete history visible, but start a new baseline for this stay.
+  const stayReadings = readings.filter(reading => {
+    const at = reading.recordedAt?.toMillis?.()
+      ?? (Number.isFinite(reading.recordedAt?.seconds) ? reading.recordedAt.seconds * 1000 : Number(reading.recordedAt));
+    return !assignedAt || !Number.isFinite(at) || at <= 0 || at >= assignedAt;
+  });
+  const consumption = utilitySegments(clientId, stayReadings);
   const issues = consumption.issues.filter(issue => !issue.informational);
   if (issues.length) {
     const error = new Error('Utility invoice blocked. Review the flagged readings in Reading History.');
     error.utilityReadingIssues = issues;
     throw error;
   }
-  const candidates = consumption.segments.filter(segment => segment.mode==='INTERVAL' ||
-    !consumption.segments.some(other => other.key===segment.key && other.at>segment.at));
+  const latestCumulative = new Map();
+  for (const segment of consumption.segments) {
+    if (segment.mode === 'CUMULATIVE') {
+      latestCumulative.set(segment.key, segment);
+    }
+  }
+  const candidates = consumption.segments.filter(segment =>
+    segment.mode === 'INTERVAL' || latestCumulative.get(segment.key) === segment
+  );
   for (const segment of candidates) {
     const {type, quantity, unit, from:previous, to:latest} = segment;
     if (quantity===0) continue;
@@ -1049,29 +1118,75 @@ export async function prepareUtilityInvoice(clientId, berth) {
     const chargeKey = segment.mode==='CUMULATIVE'
       ? `${clientId}_${berthId}_${type}_${previous.id}_${latest.id}`
       : `${clientId}_${berthId}_${type}_INTERVAL_${encodeURIComponent(latest._docId || latest.id)}`;
-    let charge = existing.get(chargeKey);
-    if (!charge) {
-      charge = {
-        _docId: chargeKey, chargeKey, clientId, berthId, boatId, customerId,
-        utilityType:type, unit, readingMode:segment.mode,
-        fromReadingId:previous?.id ?? null, toReadingId:latest.id,
-        fromValue:previous?.value ?? null, toValue:latest.value,
-        quantity, rate, currency: savedCurrency(tariff.currency), amount:quantity*rate, billed:false,
-        invoiceId:null, invoiceDocId:null, createdAt:Date.now()
-      };
-      if (!Number.isFinite(charge.amount)) throw new Error('Invalid utility charge amount');
-      const chargeRef = doc(db, 'utility_charges', chargeKey);
-      charge = await runTransaction(db, async tx => {
-        checkBillingClient(clientId);
-        const prior = await tx.get(chargeRef);
-        if (prior.exists()) return { ...prior.data(), _docId: prior.id };
-        tx.set(chargeRef, charge);
-        return charge;
-      });
+    const prior = existing.get(chargeKey);
+    if (prior?.billed || (prior && Number(prior.boatId) !== boatId)) {
+      continue;
     }
-    if (charge.billed !== true && Number(charge.boatId) === boatId) charges.push(charge);
+
+    const amount = quantity * rate;
+    if (!Number.isFinite(amount)) {
+      throw new Error('Invalid utility charge amount');
+    }
+    if (amount === 0) {
+      continue;
+    }
+
+    const chargeRef = doc(db, 'utility_charges', chargeKey);
+    const charge = await runTransaction(db, async tx => {
+      const [stored, live] = await Promise.all([tx.get(chargeRef), tx.get(resolved.ref)]);
+      requireBerthContext(context);
+      const assignment = live.data();
+      if (!live.exists() || assignment.clientId !== context.clientId || assignment.id !== berthId
+          || Number(assignment.boatId) !== boatId || Number(assignment.assignedDate || 0) !== assignedAt) {
+        throw new Error('Berth assignment changed. Reopen Berth Details.');
+      }
+      if (stored.exists()) {
+        const previousCharge = stored.data();
+        if (previousCharge.billed || Number(previousCharge.boatId) !== boatId) {
+          return previousCharge;
+        }
+        if (Number(previousCharge.clientId) !== context.clientId || Number(previousCharge.berthId) !== berthId
+            || Number(previousCharge.customerId) !== customerId) {
+          throw new Error('Utility charge changed. Review the pending charge.');
+        }
+      }
+
+      const prepared = {
+        _docId: chargeKey,
+        chargeKey, clientId, berthId, boatId, customerId,
+        berthDocId: resolved.ref.id,
+        boatDocId: boatDoc.id,
+        assignedAt,
+        readingDocIds: [previous?._docId, latest._docId].filter(Boolean),
+        utilityType: type,
+        unit,
+        readingMode: segment.mode,
+        fromReadingId: previous?.id ?? null,
+        toReadingId: latest.id,
+        fromValue: previous?.value ?? null,
+        toValue: latest.value,
+        quantity, rate, amount,
+        currency: savedCurrency(tariff.currency),
+        billed: false,
+        invoiceId: null,
+        invoiceDocId: null,
+        createdAt: stored.data()?.createdAt ?? Date.now()
+      };
+      tx.set(chargeRef, prepared, { merge: true });
+      return prepared;
+    });
+    requireBerthContext(context);
+    if (charge.billed !== true && Number(charge.boatId) === boatId) {
+      if (Number(charge.customerId) !== customerId) {
+        throw new Error('Customer changed. Review the pending utility charge.');
+      }
+      charges.push(charge);
+    }
   }
 
+  if (!charges.length && stayReadings.length < readings.length) {
+    throw new Error('No unbilled usage for the current stay. Cumulative meters need two readings during this assignment.');
+  }
   if (!charges.length) throw new Error('No unbilled utility charges');
 
   checkBillingClient(clientId);
@@ -1103,38 +1218,66 @@ export async function prepareUtilityInvoice(clientId, berth) {
    ============================================================ */
 
 export async function saveTariff(clientId, userId, fields) {
-  checkBillingClient(clientId);
+  return saveUtilityTariffs(clientId, userId, [fields]);
+}
+
+export async function saveUtilityTariffs(clientId, userId, rates) {
+  const context = berthContext(clientId);
   const currency = await marinaCurrency(clientId);
-  if (fields.currency !== currency) throw new Error('Marina currency changed. Reopen utility rates.');
-  const effectiveFrom = Number(fields.effectiveFrom);
-  if (!Number.isFinite(effectiveFrom) || !Number.isFinite(Number(fields.pricePerUnit)) || Number(fields.pricePerUnit) < 0)
-    throw new Error('Enter a valid effective date and rate');
-  const snap = await getDocs(query(
-    collection(db, 'utility_tariffs'),
-    where('clientId', '==', Number(clientId)),
-    where('utilityType', '==', fields.utilityType)
-  ));
-  const future = snap.docs.map(d => Number(d.data().effectiveFrom))
-    .filter(value => value > effectiveFrom).sort((a, b) => a - b)[0] || null;
-  const id = Date.now();
-  const tariffRef = doc(db, 'utility_tariffs', `${clientId}_${crypto.randomUUID()}`);
-  await runTransaction(db, async tx => {
-    checkBillingClient(clientId);
-    const existing = await Promise.all(snap.docs.map(d => tx.get(d.ref)));
-    for (const current of existing) {
-      const t = current.data();
-      if (current.exists() && Number(t.effectiveFrom) <= effectiveFrom
-          && (t.effectiveTo == null || Number(t.effectiveTo) > effectiveFrom)) {
-        tx.update(current.ref, { active: false, effectiveTo: effectiveFrom, updatedAt: Date.now() });
-      }
+  const types = new Set();
+  const changes = rates.map(rate => {
+    if (rate.currency !== currency) {
+      throw new Error('Marina currency changed. Reopen utility rates.');
     }
-    tx.set(tariffRef, {
-      id, clientId: Number(clientId), currency,
-      utilityType: fields.utilityType, unit: fields.unit,
-      pricingMode: fields.pricingMode, pricePerUnit: Number(fields.pricePerUnit),
-      effectiveFrom, effectiveTo: future, active: future == null,
-      createdAt: Date.now(), updatedAt: Date.now(), lastModifiedBy: String(userId || '')
-    });
+    if (types.has(rate.utilityType) || !['ELECTRICITY', 'WATER', 'WASTEWATER'].includes(rate.utilityType)
+        || !['METERED', 'INCLUDED'].includes(rate.pricingMode)
+        || !Number.isFinite(rate.effectiveFrom) || !Number.isFinite(rate.pricePerUnit) || rate.pricePerUnit < 0) {
+      throw new Error('Enter a valid utility, effective date and rate.');
+    }
+    types.add(rate.utilityType);
+    return { rate, ref: doc(db, 'utility_tariffs', context.clientId + '_' + crypto.randomUUID()) };
+  });
+
+  const snapshot = await getDocsFromServer(query(
+    collection(db, 'utility_tariffs'),
+    where('clientId', '==', context.clientId)
+  ));
+  const records = snapshot.docs.filter(record => types.has(record.data().utilityType));
+  await runTransaction(db, async tx => {
+    requireBerthContext(context);
+    const existing = await Promise.all(records.map(record => tx.get(record.ref)));
+    requireBerthContext(context);
+    const now = Date.now();
+    for (const [index, { rate, ref }] of changes.entries()) {
+      let nextStart = null;
+      for (const record of existing) {
+        const prior = record.data();
+        if (!record.exists() || prior.clientId !== context.clientId || prior.utilityType !== rate.utilityType) {
+          continue;
+        }
+        const start = Number(prior.effectiveFrom || 0);
+        if (start > rate.effectiveFrom) {
+          nextStart = nextStart == null ? start : Math.min(start, nextStart);
+        } else if (prior.effectiveTo == null || Number(prior.effectiveTo) > rate.effectiveFrom) {
+          tx.update(record.ref, { active: false, effectiveTo: rate.effectiveFrom, updatedAt: now });
+        }
+      }
+      tx.set(ref, {
+        id: now + index,
+        clientId: context.clientId,
+        currency,
+        utilityType: rate.utilityType,
+        unit: rate.unit,
+        pricingMode: rate.pricingMode,
+        pricePerUnit: rate.pricePerUnit,
+        effectiveFrom: rate.effectiveFrom,
+        effectiveTo: nextStart,
+        active: nextStart == null,
+        createdAt: now,
+        updatedAt: now,
+        lastModifiedBy: String(userId || '')
+      });
+    }
   });
 }
 

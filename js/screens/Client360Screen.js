@@ -15,6 +15,7 @@ import { assignCustomerToBoat } from '../db.js';
 import { showClient360Help } from './Client360Help.js';
 import { db } from '../firebase.js';
 
+let generation = 0;
 let currentCustomer = null;
 let currentSearchQuery = '';
 let currentBoats = [];
@@ -69,6 +70,12 @@ const HEADER_HTML = `
 
 export async function mountClient360Screen() {
   const screen = document.getElementById('screen');
+  const version = ++generation;
+  const hash = location.hash;
+  const uid = store.authUser?.uid;
+  const role = store.activeRole;
+  const current = () => version === generation && hash === location.hash && screen.isConnected
+    && uid === store.authUser?.uid && role === store.activeRole && !store.marinaSwitching && clientId === Number(store.activeClientId);
 
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
   let customerId = Number(params.get('customerId') || 0);
@@ -88,16 +95,16 @@ export async function mountClient360Screen() {
     screen.innerHTML = HEADER_HTML + `
       <div class="boats-loading"><div class="spinner-ring"></div></div>
     `;
-  wireHeader({
-  onSearch: null,
-  onBack: () => {
-    if (window.history.length > 1) {
-      window.history.back();
-    } else {
-      location.hash = '#/customer-directory';
-    }
-  }
-});
+    wireHeader({
+      onSearch: null,
+      onBack: () => {
+        if (window.history.length > 1) {
+          window.history.back();
+        } else {
+          location.hash = '#/customer-directory';
+        }
+      }
+    });
 
     let activeBoat = null;
     try {
@@ -107,16 +114,22 @@ export async function mountClient360Screen() {
           where('clientId', '==', clientId),
           where('id', '==', Number(store.activeBoatId))
         ));
-        if (!snap.empty) activeBoat = snap.docs[0].data();
+        if (!current()) return;
+        if (!snap.empty) {
+          activeBoat = { ...snap.docs[0].data(), _docId: snap.docs[0].id };
+        }
       }
 
       if (!activeBoat) {
         const snap = await getDocs(query(
           collection(db, 'boats'),
           where('clientId', '==', clientId),
-          where('isActive', '==', true)
+          where('isActive', 'in', [true, 1])
         ));
-        if (!snap.empty) activeBoat = snap.docs[0].data();
+        if (!current()) return;
+        if (!snap.empty) {
+          activeBoat = { ...snap.docs[0].data(), _docId: snap.docs[0].id };
+        }
       }
 
       if (!activeBoat) {
@@ -137,6 +150,7 @@ export async function mountClient360Screen() {
 
       customerId = Number(activeBoat.customerId || 0);
     } catch (err) {
+      if (!current()) return;
       console.error('[360] active boat lookup failed', err);
       screen.innerHTML = `<div class="boats-empty"><h2>${tr("Couldn't resolve active boat")}</h2></div>`;
       return;
@@ -144,15 +158,7 @@ export async function mountClient360Screen() {
 
     /* Active boat has no customer → assign flow */
     if (!customerId) {
-      const fullBoatSnap = await getDocs(query(
-        collection(db, 'boats'),
-        where('clientId', '==', clientId),
-        where('id', '==', Number(activeBoat.id || 0))
-      ));
-      const fullBoat = fullBoatSnap.empty
-        ? { ...activeBoat, id: Number(activeBoat.id || 0), name: activeBoat.name || '' }
-        : { _docId: fullBoatSnap.docs[0].id, ...fullBoatSnap.docs[0].data() };
-
+      const fullBoat = activeBoat;
       screen.innerHTML = `
         <div class="c360-empty">
           <div class="c360-empty-inner">
@@ -168,6 +174,7 @@ export async function mountClient360Screen() {
           collection(db, 'customers'),
           where('clientId', '==', clientId)
         ));
+        if (!current()) return;
         const customers = custSnap.docs
           .map(d => ({ _docId: d.id, ...d.data(), id: Number(d.data().id || 0) }))
           .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
@@ -178,11 +185,15 @@ export async function mountClient360Screen() {
           onAssign: async (pickedCustomerId) => {
             try {
               const userId = store.userProfile?.userId || 0;
-              await assignCustomerToBoat(String(fullBoat.id), pickedCustomerId, userId);
+              if (!current()) return;
+              if (!fullBoat._docId) throw new Error('Boat no longer available');
+              await assignCustomerToBoat(fullBoat._docId, pickedCustomerId, userId);
+              if (!current()) return;
               toast(tr('Customer assigned'), { kind: 'success' });
               location.hash = `#/client-360?customerId=${pickedCustomerId}`;
-              setTimeout(() => mountClient360Screen(), 50);
+
             } catch (err) {
+              if (!current()) return;
               console.error('[360 assign] failed', err);
               toast(tr('Failed to assign customer'), { kind: 'error' });
             }
@@ -211,9 +222,10 @@ export async function mountClient360Screen() {
   });
 
   try {
-    await loadAll(clientId, customerId);
-    render();
+    await loadAll(clientId, customerId, current);
+    if (current()) render();
   } catch (err) {
+    if (!current()) return;
     console.error('[360] load failed', err);
     document.getElementById('c360Body').innerHTML = `
       <div class="boats-empty">
@@ -261,8 +273,13 @@ function wireHeader({ onSearch, onBack }) {
 /* ============================================================
    LOAD
    ============================================================ */
-async function loadAll(clientId, customerId) {
-  const custSnap = await getDocs(
+async function loadAll(clientId, customerId, current) {
+  const read = async request => {
+    const result = await getDocs(request);
+    if (!current()) throw new Error('Client view changed');
+    return result;
+  };
+  const custSnap = await read(
     query(
       collection(db, 'customers'),
       where('clientId', '==', clientId),
@@ -275,7 +292,7 @@ async function loadAll(clientId, customerId) {
 
   if (!currentCustomer) return;
 
-  const boatsSnap = await getDocs(
+  const boatsSnap = await read(
     query(
       collection(db, 'boats'),
       where('clientId', '==', clientId),
@@ -291,15 +308,18 @@ async function loadAll(clientId, customerId) {
   bookingHistory = [];
   bookingHistoryUnavailable = false;
   try {
-    bookingHistory = await loadBookingHistory(clientId, customerId, currentBoats);
+    const history = await loadBookingHistory(clientId, customerId, currentBoats);
+    if (!current()) return;
+    bookingHistory = history;
   } catch (error) {
+    if (!current()) return;
     console.error('[360] berth booking history failed', error);
     bookingHistoryUnavailable = true;
   }
 
   currentBerth = null;
   for (const boat of currentBoats) {
-    const berthSnap = await getDocs(
+    const berthSnap = await read(
       query(
         collection(db, 'berths'),
         where('clientId', '==', clientId),
@@ -317,7 +337,7 @@ async function loadAll(clientId, customerId) {
   }
   currentSafety = [];
   for (const boat of currentBoats) {
-    const safetySnap = await getDocs(
+    const safetySnap = await read(
       query(
         collection(db, 'safety_items'),
         where('clientId', '==', clientId),
@@ -329,6 +349,7 @@ async function loadAll(clientId, customerId) {
       const result = await safetyAvailability('LIST', {boatId: Number(boat.id)});
       states = new Map(result.states.map(row => [row.safetyId, row.availability]));
     } catch (error) { console.error('[client safety availability]', error.code); }
+    if (!current()) return;
     safetySnap.forEach(d => {
       const data = d.data();
       if (data.status === 'DELETED') return;
@@ -348,7 +369,7 @@ async function loadAll(clientId, customerId) {
 
   currentDocuments = [];
   for (const boat of currentBoats) {
-    const docsSnap = await getDocs(
+    const docsSnap = await read(
       query(
         collection(db, 'documents'),
         where('clientId', '==', clientId),
@@ -371,7 +392,7 @@ async function loadAll(clientId, customerId) {
 
   currentEquipment = [];
   for (const boat of currentBoats) {
-    const eqSnap = await getDocs(
+    const eqSnap = await read(
       query(
         collection(db, 'equipment'),
         where('clientId', '==', clientId),
@@ -395,7 +416,7 @@ async function loadAll(clientId, customerId) {
 
   currentInventory = [];
   for (const boat of currentBoats) {
-    const invSnap = await getDocs(
+    const invSnap = await read(
       query(
         collection(db, 'inventory'),
         where('clientId', '==', clientId),
@@ -420,7 +441,7 @@ async function loadAll(clientId, customerId) {
 
   currentTasks = [];
   for (const boat of currentBoats) {
-    const taskSnap = await getDocs(
+    const taskSnap = await read(
       query(
         collection(db, 'tasks'),
         where('clientId', '==', clientId),
@@ -446,7 +467,7 @@ async function loadAll(clientId, customerId) {
   }
 
   currentInvoices = [];
-  const invSnap = await getDocs(
+  const invSnap = await read(
     query(
       collection(db, 'invoices'),
       where('clientId', '==', clientId),
@@ -475,7 +496,7 @@ async function loadAll(clientId, customerId) {
 
   currentMaintenance = [];
   for (const boat of currentBoats) {
-    const maintSnap = await getDocs(
+    const maintSnap = await read(
       query(
         collection(db, 'maintenance'),
         where('clientId', '==', clientId),

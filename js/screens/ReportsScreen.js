@@ -15,7 +15,8 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { db } from '../firebase.js';
 
-const TABS = ['Unpaid', 'Expiring', 'Occupancy', 'Revenue', 'Inspections'];
+const TABS = ['Unpaid', 'Expiring', 'Occupancy', 'Revenue', 'Inspections', 'Daily Report'];
+let dailyRows = [];
 let reportGeneration = 0;
 let stopDocumentReports = null;
 let stopXeroReports = null;
@@ -50,9 +51,11 @@ export async function mountReportsScreen() {
   screen.classList.add('rp-screen');
 
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
+  const exportMenu = params.get('view') === 'export';
   currentTab = Number(params.get('tab') || 0);
-  if (!Number.isInteger(currentTab) || currentTab < 0 || currentTab > 4 || currentTab===4&&!canReport) currentTab = 0;
+  if (!Number.isInteger(currentTab) || currentTab < 0 || currentTab >= TABS.length || currentTab===4&&!canReport) currentTab = 0;
 
+  if (exportMenu) currentTab = -1;
   screen.innerHTML = `
     <div class="rp-header" id="rpHeader">
       <div class="rp-header-row">
@@ -77,7 +80,7 @@ export async function mountReportsScreen() {
       </div>
     </div>
 
-    <div class="rp-tabs" id="rpTabs">
+    <div class="rp-tabs" id="rpTabs" ${exportMenu ? 'hidden' : ''}>
       ${TABS.map((label, i) => i===4&&!canReport?'': `
         <button type="button" class="rp-tab${i === currentTab ? ' is-active' : ''}" data-rp-tab="${i}">${tr(label)}</button>
       `).join('')}
@@ -107,21 +110,94 @@ export async function mountReportsScreen() {
 
   screen.querySelectorAll('[data-rp-tab]').forEach(btn => {
     btn.addEventListener('click', () => {
-      currentTab = Number(btn.dataset.rpTab);
-      screen.querySelectorAll('[data-rp-tab]').forEach(b =>
-        b.classList.toggle('is-active', Number(b.dataset.rpTab) === currentTab)
-      );
-      location.hash = `#/reports?tab=${currentTab}`;
-      renderTab();
+      location.hash = '#/reports?tab=' + btn.dataset.rpTab;
     });
   });
 
+  const footer = screen.querySelector('.rp-footer');
+  const exportButton = screen.querySelector('#rpExport');
+  exportButton.disabled = true;
+  if (exportMenu) {
+    screen.querySelector('.rp-pill').textContent = tr('Export Data');
+    screen.querySelector('#rpTabs').remove();
+    footer.remove();
+    const body = screen.querySelector('#rpBody');
+    body.replaceChildren();
+    const help = document.createElement('p');
+    help.className = 'help-desc';
+    help.textContent = tr('Select a report to review it before exporting.');
+    body.append(help);
+    TABS.forEach((label, index) => {
+      if (index === 4 && !canReport) return;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'sheet-item';
+      button.textContent = tr(label);
+      button.onclick = () => {
+        location.hash = '#/reports?tab=' + index;
+      };
+      body.append(button);
+    });
+    return;
+  }
   // Single handler — always exports whichever tab is active
   document.getElementById('rpExport')?.addEventListener('click', () => exportReport(currentTab));
 
+  if (currentTab === 5) {
+    await renderDailyReport(generation);
+    return;
+  }
   if(currentTab===4){renderTab();return;}
   await loadAll(generation);
   if(generation===reportGeneration)renderTab();
+}
+
+async function renderDailyReport(generation) {
+  const clientId = Number(store.activeClientId);
+  const uid = store.authUser?.uid;
+  const current = () => generation === reportGeneration && !store.marinaSwitching
+    && clientId === Number(store.activeClientId) && uid === store.authUser?.uid;
+  const body = document.getElementById('rpBody');
+  dailyRows = [];
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+  const today = value => toMs(value) >= start && toMs(value) < end;
+  const read = async name => {
+    const result = await getDocs(query(collection(db, name), where('clientId', '==', clientId)));
+    return result.docs.map(doc => ({ ...doc.data(), id: doc.data().id ?? doc.id }));
+  };
+  try {
+    const [berths, bookings, inspections] = await Promise.all([
+      read('berths'), read('berth_bookings'), read('inspections')
+    ]);
+    if (!current()) return;
+    const ids = new Set(berths.map(berth => Number(berth.id))
+      .filter(id => Number.isSafeInteger(id) && id > 0));
+    const inspected = new Set(inspections.filter(row => row.completed && today(row.inspectionDate)
+      && ids.has(Number(row.berthId))).map(row => Number(row.berthId)));
+    const stays = bookings.filter(row => ['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT'].includes(row.status));
+    const summary = summarizeCurrentBerths(berths, activeBerthBookings(bookings, now.getTime()));
+    const heading = [store.activeMarina?.name, now.toLocaleDateString(uiLocale())].join(' · ');
+    dailyRows = [
+      { left: heading, right: '' },
+      { left: tr('Arrivals'), right: stays.filter(row => today(row.arrivalDate)).length },
+      { left: tr('Departures'), right: stays.filter(row => today(row.departureDate)).length },
+      { left: tr('Occupied'), right: summary.occupied },
+      { left: tr('Available'), right: summary.available },
+      { left: tr('Maintenance'), right: summary.maintenance },
+      { left: tr('Inspected today'), right: inspected.size },
+      { left: tr('Remaining'), right: ids.size - inspected.size }
+    ];
+    body.innerHTML = `<div class="rp-summary">${dailyRows.map(row => `
+      <div class="rp-summary-row">
+        <div class="rp-summary-label">${escapeHtml(row.left)}</div>
+        <div class="rp-summary-value">${row.right}</div>
+      </div>`).join('')}</div>`;
+    document.getElementById('rpExport').disabled = false;
+  } catch (error) {
+    if (current()) body.textContent = tr('Failed to load');
+  }
 }
 
 async function loadAll(generation) {
@@ -240,7 +316,7 @@ function renderUnpaid() {
   const overdueAmt = amounts(overdue);
   const pendingAmt = amounts(pending);
 
-  const byBoat = {};
+  const byBoat = Object.create(null);
   for (const inv of unpaid) {
     const bn = inv.boatName || itUI('Unknown boat');
     if (!byBoat[bn]) byBoat[bn] = { count: 0, total: [], overdue: 0 };
@@ -333,7 +409,7 @@ function renderExpiring() {
   const expiring = getExpiringDocuments(now);
 
   const typeCounts = {};
-  const byBoat = {};
+  const byBoat = Object.create(null);
   for (const d of expiring) {
     const type = d.type || itUI('Other');
     typeCounts[type] = (typeCounts[type] || 0) + 1;
@@ -472,10 +548,7 @@ function renderOccupancy() {
 /* ============================================================
    TAB 3 — REVENUE
    ============================================================ */
-function renderRevenue() {
-  const body = document.getElementById('rpBody');
-  if (!body) return;
-
+function revenueRows() {
   const paid = invoicesCache.filter(inv =>
     String(inv.status || '').toUpperCase() === 'PAID'
   );
@@ -499,10 +572,18 @@ function renderRevenue() {
     return d >= from && d <= to;
   });
 
+  return filtered;
+}
+
+function renderRevenue() {
+  const body = document.getElementById('rpBody');
+  if (!body) return;
+
+  const filtered = revenueRows();
   const total = filtered;
   const avg = currencyTotals(filtered).map(group => money(group.amount / filtered.filter(inv => savedCurrency(inv.currency) === group.currency).length, group.currency)).join(' · ') || '—';
 
-  const byBoat = {};
+  const byBoat = Object.create(null);
   for (const inv of filtered) {
     const bn = inv.boatName || itUI('Unknown boat');
     if (!byBoat[bn]) byBoat[bn] = [];
@@ -520,7 +601,8 @@ function renderRevenue() {
         <option value="MAINTENANCE"${revenueFilters.category === 'MAINTENANCE' ? ' selected' : ''}>${tr("Maintenance")}</option>
         <option value="EQUIPMENT"${revenueFilters.category === 'EQUIPMENT' ? ' selected' : ''}>${tr("Equipment")}</option>
         <option value="CREW"${revenueFilters.category === 'CREW' ? ' selected' : ''}>${tr("Crew")}</option>
-        <option value="GENERAL"${revenueFilters.category === 'GENERAL' ? ' selected' : ''}>${tr("General")}</option>
+        <option value="UTILITIES"${revenueFilters.category === 'UTILITIES' ? ' selected' : ''}>${tr("Utilities")}</option>
+        <option value="GENERAL" ${revenueFilters.category === 'GENERAL' ? ' selected' : ''}>${tr("General")}</option>
       </select>
       <select class="rp-filter-select" id="rpDateFilter">
         <option value="ALL"${revenueFilters.dateRange === 'ALL' ? ' selected' : ''}>${tr("All Time")}</option>
@@ -620,6 +702,7 @@ function startOfYear(ms) {
 }
 function addMonths(ms, n) {
   const d = new Date(ms);
+  d.setDate(1);
   d.setMonth(d.getMonth() + n);
   return d.getTime();
 }
@@ -683,7 +766,7 @@ async function downloadReport(tab, generation, snapshot) {
     await downloadOccupancy(jsPDF, snapshot, generation);
     return;
   }
-  const titles = ['Unpaid Invoices', 'Expiring Documents', 'Occupancy', 'Revenue', 'Inspections'];
+  const titles = ['Unpaid Invoices', 'Expiring Documents', 'Occupancy', 'Revenue', 'Inspections', 'Daily Report'];
   const title = titles[tab] || itUI('Report');
   const generated = new Date().toLocaleString(uiLocale());
 
@@ -704,7 +787,7 @@ async function downloadReport(tab, generation, snapshot) {
     y += 5;
     doc.setFontSize(9);
     doc.text(row.mid || '', 20, y);
-    if (row.right) doc.text(String(row.right), 150, y);
+    if (row.right !== undefined) doc.text(String(row.right), 150, y);
     y += 8;
     doc.setFontSize(11);
   });
@@ -831,6 +914,7 @@ async function downloadOccupancy(JsPdf, snapshot, generation) {
 }
 
 function getDetailRows(tab) {
+  if (tab === 5) return dailyRows;
   const rows = [];
 
   if (tab === 0) {
@@ -843,8 +927,8 @@ function getDetailRows(tab) {
       });
     });
   } else if (tab === 3) {
-    const paid = invoicesCache.filter(inv => String(inv.status || '').toUpperCase() === 'PAID');
-    const byBoat = {};
+    const paid = revenueRows();
+    const byBoat = Object.create(null);
     for (const inv of paid) {
       const bn = inv.boatName || itUI('Unknown boat');
       if (!byBoat[bn]) byBoat[bn] = [];

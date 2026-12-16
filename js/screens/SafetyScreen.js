@@ -160,6 +160,9 @@ export function mountSafetyScreen() {
     });
   });
 
+  if (fleetScope && params.get('action') === 'inspect') {
+    document.getElementById('sfSearchToggle').click();
+  }
   resolveBoatAndSubscribe(urlBoatId, version);
 }
 

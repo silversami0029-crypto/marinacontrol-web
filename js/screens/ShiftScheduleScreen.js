@@ -6,9 +6,9 @@ import { store } from '../store.js';
 import { toast } from '../ui/toast.js';
 import { showShiftHelp } from './ShiftHelp.js';
 import { showShiftAssignSheet } from './ShiftAssignSheet.js';
-import { confirmSheet } from '../ui/confirm.js';
+import { scheduleContext, availableCrew, writeShift } from '../util/ShiftAccess.js';
 import {
-  collection, query, where, onSnapshot, getDocs, deleteDoc, doc
+  collection, query, where, onSnapshot, getDocs
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { db } from '../firebase.js';
 
@@ -17,10 +17,20 @@ const SHIFT_TYPES = ['Morning', 'Afternoon', 'Night'];
 const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 let unsubscribe = null;
+let schedule = null;
+let stopSession = null;
+let closeEditor = null;
+let loaded = false;
 let mountGeneration = 0;
 
 export function unmountShiftScheduleScreen() {
   mountGeneration++;
+  loaded = false;
+  closeEditor?.();
+  closeEditor = null;
+  stopSession?.();
+  stopSession = null;
+  schedule = null;
   unsubscribe?.();
   unsubscribe = null;
 }
@@ -33,6 +43,21 @@ export async function mountShiftScheduleScreen() {
 
   unmountShiftScheduleScreen();
   const generation = mountGeneration;
+  const session = scheduleContext();
+  const current = () => generation === mountGeneration && session.current();
+  schedule = { ...session, current, editable: () => current() && session.editable() };
+  if (!current() || !['admin', 'manager', 'viewer'].includes(store.activeRole)) {
+    screen.replaceChildren();
+    return;
+  }
+  stopSession = store.subscribe(() => {
+    if (!current()) {
+      unmountShiftScheduleScreen();
+      if (screen.querySelector('#shHeader')) {
+        screen.replaceChildren();
+      }
+    }
+  });
   crewCache = [];
   currentAssignments = [];
   weekStart = getMonday(new Date());
@@ -118,15 +143,20 @@ export async function mountShiftScheduleScreen() {
     refreshWeek();
   });
 
-  // Load crew once
+  if (!schedule.editable()) {
+    subscribeToShifts();
+    refreshWeek();
+    return;
+  }
   try {
     const clientId = Number(store.activeClientId);
     const crewSnap = await getDocs(query(
       collection(db, 'crew'),
       where('clientId', '==', clientId)
     ));
-    if (generation !== mountGeneration) return;
+    if (!current()) return;
     crewCache = crewSnap.docs
+      .filter(record => availableCrew(record.data()))
       .map(d => {
         const data = d.data();
         return {
@@ -136,12 +166,12 @@ export async function mountShiftScheduleScreen() {
           role: data.role || ''
         };
       })
-      .filter(c => c.name && c.name.trim());
+      .filter(c => Number.isSafeInteger(c.id) && c.id > 0 && c.name.trim());
   } catch (err) {
     console.error('[shift] crew load failed', err);
   }
 
-  if (generation !== mountGeneration) return;
+  if (!current()) return;
   subscribeToShifts();
   refreshWeek();
 }
@@ -174,6 +204,7 @@ function formatWeekLabel() {
 }
 
 function subscribeToShifts() {
+  const context = schedule;
   const clientId = Number(store.activeClientId);
   if (!clientId) return;
 
@@ -183,6 +214,8 @@ function subscribeToShifts() {
   );
 
   unsubscribe = onSnapshot(q, (snap) => {
+    if (!context.current()) return;
+    loaded = true;
     currentAssignments = snap.docs.map(d => {
       const data = d.data();
       return {
@@ -201,6 +234,9 @@ function subscribeToShifts() {
     });
     renderGrid();
   }, (err) => {
+    if (!context.current()) return;
+    loaded = false;
+    closeEditor?.();
     console.error('[shift] listen failed', err);
     const body = document.getElementById('shBody');
     if (body) {
@@ -213,6 +249,7 @@ function renderGrid() {
   const body = document.getElementById('shBody');
   if (!body) return;
 
+  if (!loaded || !schedule?.current()) return;
   const dayTimestamps = [];
   for (let i = 0; i < 7; i++) {
     const d = new Date(weekStart);
@@ -222,22 +259,23 @@ function renderGrid() {
 
   const rows = SHIFT_TYPES.map(shiftType => {
     const cells = dayTimestamps.map(ts => {
-      const assignment = currentAssignments.find(a =>
-        Number(a.date) === ts && a.shiftType === shiftType
+      const assignments = currentAssignments.filter(entry =>
+        startOfDay(entry.date) === ts && entry.shiftType === shiftType
       );
-      if (assignment) {
-        return `
-          <button class="sh-cell is-assigned" data-ts="${ts}" data-shift="${shiftType}">
-            <div class="sh-cell-name">${escapeHtml(assignment.crewName || '—')}</div>
-            <div class="sh-cell-role">(${escapeHtml(tr(assignment.role || ''))})</div>
-          </button>
-        `;
-      }
-      return `
-        <button class="sh-cell" data-ts="${ts}" data-shift="${shiftType}">
+      const disabled = schedule.editable() ? '' : 'disabled';
+      if (!assignments.length) {
+        return `<button class="sh-cell" data-ts="${ts}" data-shift="${shiftType}" ${disabled}>
           <span class="sh-cell-empty">—</span>
+        </button>`;
+      }
+      const buttons = assignments.map(assignment => `
+        <button class="sh-cell is-assigned" data-ts="${ts}" data-shift="${shiftType}"
+                data-assignment="${escapeHtml(assignment._docId)}" ${disabled}>
+          <div class="sh-cell-name">${escapeHtml(assignment.crewName || '—')}</div>
+          <div class="sh-cell-role">(${escapeHtml(tr(assignment.role || ''))})</div>
         </button>
-      `;
+      `).join('');
+      return assignments.length === 1 ? buttons : `<div class="sh-cell">${buttons}</div>`;
     }).join('');
 
     return `
@@ -258,44 +296,40 @@ function renderGrid() {
     </div>
   `;
 
-  body.querySelectorAll('.sh-cell').forEach(cell => {
+  body.querySelectorAll('button.sh-cell').forEach(cell => {
     cell.addEventListener('click', () => {
       const ts = Number(cell.dataset.ts);
       const shiftType = cell.dataset.shift;
-      const existing = currentAssignments.find(a =>
-        Number(a.date) === ts && a.shiftType === shiftType
-      );
+      const existing = currentAssignments.find(row => row._docId === cell.dataset.assignment);
       openCell(ts, shiftType, existing);
     });
   });
 }
 
 async function openCell(ts, shiftType, existing) {
+  const context = schedule;
+  if (!loaded || !context?.editable()) return;
+  closeEditor?.();
   if (existing) {
     const choice = await showCellMenu(existing, shiftType, ts);
-    if (choice === 'change') {
-      showShiftAssignSheet({
-        date: ts,
-        shiftType,
-        crewList: crewCache,
-        existing
-      });
-    } else if (choice === 'remove') {
+    if (!choice || !context.editable()) return;
+    if (choice === 'remove') {
       try {
-        await deleteDoc(doc(db, 'shift_assignments', String(existing._docId)));
-        toast(tr('Assignment removed'), { kind: 'success' });
-      } catch (err) {
-        console.error('[shift] remove failed', err);
-        toast(tr('Failed to remove'), { kind: 'error' });
+        await writeShift(context, existing, null);
+        if (context.current()) toast(tr('Assignment removed'), { kind: 'success' });
+      } catch (error) {
+        if (context.current()) toast(tr(error.message), { kind: 'error' });
       }
+      return;
     }
-  } else {
-    showShiftAssignSheet({
-      date: ts,
-      shiftType,
-      crewList: crewCache
-    });
   }
+  closeEditor = showShiftAssignSheet({
+    date: ts,
+    shiftType,
+    crewList: crewCache,
+    existing,
+    context
+  });
 }
 
 function showCellMenu(existing, shiftType, ts) {
@@ -347,7 +381,11 @@ function showCellMenu(existing, shiftType, ts) {
       setTimeout(() => { backdrop.remove(); sheet.remove(); }, 220);
     };
 
-    backdrop.addEventListener('click', () => { close(); resolve(null); });
+    closeEditor = () => {
+      close();
+      resolve(null);
+    };
+    backdrop.addEventListener('click', closeEditor);
     sheet.querySelector('[data-sheet-close]').addEventListener('click', () => { close(); resolve(null); });
     sheet.querySelector('#shCellChange').addEventListener('click', () => { close(); resolve('change'); });
     sheet.querySelector('#shCellRemove').addEventListener('click', () => { close(); resolve('remove'); });

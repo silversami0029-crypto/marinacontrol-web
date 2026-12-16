@@ -4,18 +4,9 @@ import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/screens/ShiftAssignSheet.js
 
-import { store } from '../store.js';
 import { toast } from '../ui/toast.js';
 import { logHistory } from '../util/history.js';
-
-import {
-  doc,
-  setDoc,
-  updateDoc,
-  serverTimestamp
-} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
-
-import { db } from '../firebase.js';
+import { writeShift } from '../util/ShiftAccess.js';
 
 const ROLES = [
   'Dockhand',
@@ -30,8 +21,12 @@ export function showShiftAssignSheet({
   date,
   shiftType,
   crewList,
-  existing
+  existing,
+  context
 }) {
+  if (!context?.editable()) return;
+  let closed = false;
+  let saving = false;
   const backdrop = document.createElement('div');
   backdrop.className = 'sheet-backdrop';
 
@@ -161,6 +156,7 @@ export function showShiftAssignSheet({
   });
 
   const close = () => {
+    closed = true;
     backdrop.classList.remove('is-open');
     sheet.classList.remove('is-open');
 
@@ -194,7 +190,7 @@ export function showShiftAssignSheet({
 
   const updateSaveState = () => {
     saveBtn.disabled =
-      !(pickedRole && pickedCrew);
+      saving || !ROLES.includes(pickedRole) || !pickedCrew;
   };
 
   if (pickedRole) {
@@ -272,130 +268,39 @@ export function showShiftAssignSheet({
       });
     });
 
-  saveBtn.addEventListener(
-    'click',
-    async () => {
-      if (!pickedRole || !pickedCrew) {
-        return;
-      }
-
-      saveBtn.disabled = true;
-      saveBtn.textContent = tr('Saving…');
-
-      const clientId =
-        Number(store.activeClientId);
-
-      const now = Date.now();
-
-      const assignmentId = existing
-        ? Number(existing.id)
-        : now;
-
-      try {
-        if (existing) {
-          await updateDoc(
-            doc(
-              db,
-              'shift_assignments',
-              String(existing._docId)
-            ),
-            {
-              crewId:
-                Number(pickedCrew.id),
-              crewName:
-                pickedCrew.name,
-              role:
-                pickedRole,
-              updatedAt:
-                now,
-              syncTime:
-                serverTimestamp()
-            }
-          );
-        } else {
-          const documentId =
-            `${clientId}_${assignmentId}`;
-
-          await setDoc(
-            doc(
-              db,
-              'shift_assignments',
-              documentId
-            ),
-            {
-              id:
-                assignmentId,
-              clientId:
-                clientId,
-              crewId:
-                Number(pickedCrew.id),
-              crewName:
-                pickedCrew.name,
-              date:
-                Number(date),
-              shiftType:
-                shiftType,
-              role:
-                pickedRole,
-              notes:
-                '',
-              createdAt:
-                now,
-              updatedAt:
-                now,
-              syncTime:
-                serverTimestamp(),
-              syncedAt:
-                0
-            }
-          );
-        }
-
-        await logHistory({
-          entityType:
-            'SHIFT',
-          entityId:
-            assignmentId,
-          itemName:
-            `${shiftType} shift`,
-          boatId:
-            0,
-          action:
-            existing
-              ? 'UPDATED'
-              : 'CREATED',
-          title:
-            existing
-              ? itUI('Shift reassigned')
-              : itUI('Shift assigned'),
-          detail:
-            `${pickedCrew.name} (${pickedRole})`
-        });
-
-        close();
-
-        toast(
-          existing
-            ? itUI('Shift reassigned')
-            : itUI('Shift assigned'),
-          { kind: 'success' }
-        );
-      } catch (error) {
-        console.error(
-          '[shift] save failed',
-          error
-        );
-
-        saveBtn.disabled = false;
+  saveBtn.addEventListener('click', async () => {
+    if (closed || saving || !context.editable() || !pickedCrew || !ROLES.includes(pickedRole)) {
+      return;
+    }
+    const selection = { crew: pickedCrew, role: pickedRole, date, shiftType };
+    saving = true;
+    updateSaveState();
+    saveBtn.textContent = tr('Saving…');
+    try {
+      const assignmentId = await writeShift(context, existing, selection);
+      if (!context.current()) return;
+      const title = existing ? itUI('Shift reassigned') : itUI('Shift assigned');
+      close();
+      toast(title, { kind: 'success' });
+      await logHistory({
+        entityType: 'SHIFT',
+        entityId: assignmentId,
+        itemName: `${shiftType} shift`,
+        boatId: 0,
+        action: existing ? 'UPDATED' : 'CREATED',
+        title,
+        detail: `${selection.crew.name} (${selection.role})`
+      });
+    } catch (error) {
+      if (!closed && context.current()) {
+        saving = false;
+        updateSaveState();
         saveBtn.textContent = tr('Assign');
-
-        toast(
-          tr('Failed to save assignment'),
-          { kind: 'error' }
-        );
+        toast(tr(error.message || 'Failed to save assignment'), { kind: 'error' });
       }
     }
-  );
+  });
+  return close;
 }
 
 function escapeHtml(value) {

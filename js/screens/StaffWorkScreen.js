@@ -23,13 +23,35 @@ function ensureStyles(){
     .staff-work-sheet .staff-work-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px;box-sizing:border-box;}
   `;document.head.append(css);
 }
+function workSession() {
+  const uid = store.authUser?.uid;
+  const role = store.activeRole;
+  const clientId = Number(store.activeClientId);
+  return () => uid && uid === store.authUser?.uid && role === store.activeRole
+    && clientId === Number(store.activeClientId) && !store.marinaSwitching;
+}
+
 function dialog(title,html) {
   ensureStyles();
   const backdrop=document.createElement('div');backdrop.className='sheet-backdrop is-open';
   const sheet=document.createElement('div');sheet.className='sheet staff-work-sheet is-open';sheet.setAttribute('role','dialog');sheet.setAttribute('aria-modal','true');
   sheet.innerHTML=`<div class="staff-work-sheet-header">${sheetCloseButton()}<div class="sheet-title">${esc(title)}</div></div><div class="staff-work-body" data-work-body>${html}<p data-work-status role="status" aria-live="polite"></p></div>`;
   document.getElementById('modalRoot').append(backdrop,sheet);
-  const close=()=>{backdrop.remove();sheet.remove();};backdrop.onclick=()=>{if(!sheet.dataset.busy)close();};sheet.querySelector('[data-sheet-close]').onclick=()=>{if(!sheet.dataset.busy)close();};
+  const current = workSession();
+  const close = () => {
+    stop();
+    observer.disconnect();
+    backdrop.remove();
+    sheet.remove();
+  };
+  const stop = store.subscribe(() => {
+    if (!current()) close();
+  });
+  const observer = new MutationObserver(() => {
+    if (!sheet.isConnected) close();
+  });
+  observer.observe(sheet.parentNode, { childList: true });
+  backdrop.onclick=()=>{if(!sheet.dataset.busy)close();};sheet.querySelector('[data-sheet-close]').onclick=()=>{if(!sheet.dataset.busy)close();};
   return {sheet,close};
 }
 function status(sheet,message) {const el=sheet.querySelector('[data-work-status]');if(el){el.textContent=t(String(message||''));el.dataset.kind='';}}
@@ -42,9 +64,14 @@ async function busy(sheet,fn) {
 export function unmountStaffWorkScreen(){cleanup();cleanup=()=>{};}
 export function mountStaffWorkScreen(){
   unmountStaffWorkScreen();ensureStyles();
-  const screen=document.getElementById('screen'),clientId=Number(store.activeClientId),uid=store.authUser?.uid;
+  const screen = document.getElementById('screen');
+  if (!canManageWork() && store.activeRole !== 'staff') {
+    screen.replaceChildren();
+    return;
+  }
   let alive=true,loading=false,rows=[],cursor=null,mode='OPEN',closeHelp=null,crewLink=null,assignmentChanged=false;
-  const current=()=>alive&&uid===store.authUser?.uid&&clientId===Number(store.activeClientId)&&!store.marinaSwitching;
+  const session = workSession();
+  const current = () => alive && session();
   const manage=canManageWork();
   screen.innerHTML=`<div style="padding:16px"><div class="cm-header"><div class="cm-header-row"><div class="cm-pill">${L(manage?'Staff Work':'My Tasks')}</div><button type="button" class="cm-icon-btn" data-work-help aria-label="${L('Help')}" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><circle cx="12" cy="7.5" r="0.8" fill="currentColor"/></svg></button><div class="cm-header-spacer"></div>${button('refresh','Refresh')}</div></div>
     <p>${L(manage?'Assign work, review evidence and approve completion.':'Your assigned work. Submit completed work for manager review.')}</p>
@@ -83,7 +110,18 @@ export function mountStaffWorkScreen(){
   });
   load(false).then(()=>{const id=new URLSearchParams(location.hash.split('?')[1]||'').get('workId');if(id&&current())openStaffWorkDetail(id,()=>load(false));});
   const timer=setInterval(()=>{if(document.visibilityState==='visible'&&!document.querySelector('#modalRoot .sheet'))load(false);},30000);
-  cleanup=()=>{alive=false;clearInterval(timer);closeHelp?.(true);};
+  const stop = store.subscribe(() => {
+    if (!session()) {
+      cleanup();
+      if (screen.querySelector('[data-work-list]')) screen.replaceChildren();
+    }
+  });
+  cleanup = () => {
+    alive = false;
+    stop();
+    clearInterval(timer);
+    closeHelp?.(true);
+  };
 }
 export async function openStaffWorkDetail(workId,onChanged=()=>{}) {
   const {sheet,close}=dialog(t('Work details'),`<p>${L('Loading…')}</p>`);
@@ -113,7 +151,9 @@ export async function openStaffWorkDetail(workId,onChanged=()=>{}) {
     });
     sheet.querySelector('[data-work-photo]')?.addEventListener('change',event=>busy(sheet,async()=>{
       const file=event.target.files[0];if(!file)return;noteDraft=sheet.querySelector('[data-work-note]').value;
-      const base64=await jpegEvidence(file);await staffWork('UPLOAD_PHOTO',{workId,revision:item.revision,base64,note:sheet.querySelector('[data-work-note]').value});await render();onChanged();
+      const base64 = await jpegEvidence(file);
+      if (!sheet.isConnected) return;
+      await staffWork('UPLOAD_PHOTO',{workId,revision:item.revision,base64,note:sheet.querySelector('[data-work-note]').value});await render();onChanged();
     }));
     sheet.querySelectorAll('[data-event-photo]').forEach(b=>b.onclick=()=>busy(sheet,async()=>{
       const image=await staffWork('GET_PHOTO',{workId,eventId:b.dataset.eventPhoto});if(!sheet.isConnected)return;

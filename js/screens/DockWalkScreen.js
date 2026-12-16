@@ -31,6 +31,9 @@ const calendar = new Intl.DateTimeFormat(undefined, { day: '2-digit', month: 'sh
 const dateText = ms => ms > 0 ? `${calendar.format(ms)} ${clock.format(ms)}` : '—';
 let cleanup = () => {};
 
+// A sheet may close or the screen may remount before its last browser write finishes.
+const draftWrites = new Map();
+
 export async function countDockWalkIssues(clientId) {
   const snapshot = await getDocs(query(collection(db, 'inspections'), where('clientId', '==', clientId)));
   const latest = new Map();
@@ -74,6 +77,9 @@ export function mountDockWalkScreen() {
   let records;
   let failed = false;
   let closeSheet = () => {};
+  let localWorkPanel = null;
+  let sheetGeneration = 0;
+  const draftKey = berth => JSON.stringify([uid, Number(clientId), Number(berth.id)]);
   const context = {uid, clientId:Number(clientId)};
   let localRows=[], localError='', syncing=false, cacheMode=false;
   const loadingServer=new Set(['berths','inspections']);
@@ -134,39 +140,176 @@ export function mountDockWalkScreen() {
     const message=[navigator.onLine===false?t('Offline'):t('Online'), `${drafts} ${t('browser drafts')} · ${pending} ${t('pending sync')}`,
       syncing?t('Syncing…'):'',cacheMode?t('Showing browser-saved berth/history data; it may be outdated.'):'' ,localError].filter(Boolean).join(' · ');
     screen.querySelector('[data-offline-status]').textContent=message;
+    if (localWorkPanel?.isConnected) {
+      for (const button of localWorkPanel.querySelectorAll('[data-delete-local]')) {
+        button.disabled = syncing || button.hasAttribute('aria-busy');
+      }
+    }
     screen.querySelector('[data-sync]').disabled=syncing||!pending||navigator.onLine===false||!writable();
   }
   async function refreshLocal() {
-    try {const rows=await listDockWalkDrafts(context);if(!current())return;localRows=rows;localError='';render();}
-    catch(err){if(current()){localError=t('Browser storage unavailable. Inspection drafts cannot be protected in this browser.');renderLocalStatus();}}
+    try {
+      const rows = await listDockWalkDrafts(context);
+      if (!current()) {
+        return;
+      }
+
+      localRows = rows;
+      localError = '';
+      if (localWorkPanel?.isConnected) {
+        renderLocalRows(localWorkPanel);
+      }
+      render();
+    } catch (err) {
+      if (current()) {
+        localError = t('Browser storage unavailable. Inspection drafts cannot be protected in this browser.');
+        renderLocalStatus();
+      }
+    }
   }
+
+  let syncRequested = false;
+
   async function syncPending() {
-    if(syncing||!writable()||navigator.onLine===false)return;
-    syncing=true;renderLocalStatus();
-    try {await syncDockWalkPending(context,()=>{if(current())refreshLocal();});}
-    catch(err){if(current())localError=err.message||t('Unable to sync. Browser copies retained.');}
-    finally {syncing=false;if(current())await refreshLocal();}
+    if (!writable() || navigator.onLine === false) {
+      return;
+    }
+
+    // Each pass reads a snapshot. A submission during that pass needs a fresh read.
+    if (syncing) {
+      syncRequested = true;
+      return;
+    }
+
+    syncing = true;
+    renderLocalStatus();
+    try {
+      do {
+        syncRequested = false;
+        await syncDockWalkPending(context, () => {
+          if (current()) {
+            refreshLocal();
+          }
+        });
+      } while (syncRequested && writable() && navigator.onLine !== false);
+    } catch (err) {
+      if (current()) {
+        localError = err.message || t('Unable to sync. Browser copies retained.');
+      }
+    } finally {
+      syncing = false;
+      if (current()) {
+        await refreshLocal();
+      }
+    }
   }
+
   function localWork() {
     if(!current())return;
     const panel=sheet(t('Drafts & pending sync'),`<p>${label('Stored in this browser for your signed-in account and selected marina. Clearing browser data removes these copies. Reconnect and sync before changing devices.')}</p><div data-local-rows></div><p role="status"></p>`);
-    const body=panel.querySelector('[data-local-rows]');
-    if(!localRows.length){body.textContent=t('No browser drafts or pending inspections.');return;}
-    for(const item of localRows){
-      const article=document.createElement('article');article.style.cssText='padding:12px 0;border-bottom:1px solid #48515d;overflow-wrap:anywhere';
-      article.innerHTML=`<strong>${esc(item.berthNumber||item.berthId)} · ${label(item.state==='DRAFT'?'Draft':'Saved in browser — pending sync')}</strong><p>${esc(dateText(item.inspectionDate||item.updatedAt))}</p><p>${esc(item.values?.notes||'')}</p>${item.lastError?`<p role="alert" style="color:#ff9999">${esc(item.lastError)}</p>`:''}`;
-      if(item.state==='DRAFT'&&writable()){
-        const resume=document.createElement('button');resume.type='button';resume.className='md-close-btn';resume.textContent=t('Resume draft');
-        resume.onclick=()=>{const berth=berths?.find(b=>Number(b.id)===Number(item.berthId));if(berth)inspectionForm(berth,item);else panel.querySelector('[role=status]').textContent=t('Load this berth again while online before resuming its draft.');};article.append(resume);
+    localWorkPanel = panel;
+    renderLocalRows(panel);
+  }
+
+  function renderLocalRows(panel) {
+    const body = panel.querySelector('[data-local-rows]');
+    body.replaceChildren();
+    panel.querySelector('[role=status]').textContent = '';
+    if (!localRows.length) {
+      body.textContent = t('No browser drafts or pending inspections.');
+      return;
+    }
+
+    for (const item of localRows) {
+      const article = document.createElement('article');
+      article.style.cssText = 'padding:12px 0;border-bottom:1px solid #48515d;overflow-wrap:anywhere';
+      const state = item.state === 'DRAFT' ? 'Draft' : 'Saved in browser — pending sync';
+      article.innerHTML = `<strong>${esc(item.berthNumber || item.berthId)} · ${label(state)}</strong>
+        <p>${esc(dateText(item.inspectionDate || item.updatedAt))}</p>
+        <p>${esc(item.values?.notes || '')}</p>
+        ${item.lastError ? `<p role="alert" style="color:#ff9999">${esc(item.lastError)}</p>` : ''}`;
+
+      if (item.state === 'DRAFT' && writable()) {
+        const resume = document.createElement('button');
+        resume.type = 'button';
+        resume.className = 'md-close-btn';
+        resume.textContent = t('Resume draft');
+        resume.onclick = () => {
+          const berth = berths?.find(row => Number(row.id) === Number(item.berthId));
+          if (berth && writable()) {
+            openInspection(berth, item.cloudId);
+          } else {
+            panel.querySelector('[role=status]').textContent =
+              t('Load this berth again while online before resuming its draft.');
+          }
+        };
+        article.append(resume);
       }
-      const remove=document.createElement('button');remove.type='button';remove.className='md-close-btn';remove.textContent=t('Delete local copy');remove.disabled=syncing;
-      remove.onclick=async()=>{
-        if(syncing||!current()||!confirm(t('Delete this browser copy? This cannot undo an inspection already received by the server.')))return;
-        remove.disabled=true;
-        try {await deleteDockWalkDraft(context,item.cloudId);await refreshLocal();if(current()&&panel.isConnected)localWork();}catch(err){error(panel,err);remove.disabled=false;}
-      };article.append(remove);body.append(article);
+
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'md-close-btn';
+      remove.textContent = t('Delete local copy');
+      remove.dataset.deleteLocal = '';
+      remove.disabled = syncing;
+      remove.onclick = async () => {
+        if (syncing || !current() || !confirm(t('Delete this browser copy? This cannot undo an inspection already received by the server.'))) {
+          return;
+        }
+        remove.disabled = true;
+        remove.setAttribute('aria-busy', 'true');
+        try {
+          await deleteDockWalkDraft(context, item.cloudId);
+          await refreshLocal();
+        } catch (err) {
+          error(panel, err);
+        } finally {
+          remove.removeAttribute('aria-busy');
+          remove.disabled = syncing;
+        }
+      };
+      article.append(remove);
+      body.append(article);
     }
   }
+
+  async function openInspection(berth, selectedId = null) {
+    if (!writable()) {
+      return;
+    }
+
+    const generation = ++sheetGeneration;
+    const pending = draftWrites.get(draftKey(berth));
+    try {
+      if (pending) {
+        await pending;
+      }
+      const rows = await listDockWalkDrafts(context);
+      if (generation !== sheetGeneration || !writable()) {
+        return;
+      }
+      localRows = rows;
+    } catch (err) {
+      if (generation === sheetGeneration && current()) {
+        localError = t('Browser storage unavailable. Inspection drafts cannot be protected in this browser.');
+        renderLocalStatus();
+      }
+      return;
+    }
+
+    const saved = localRows.find(row => Number(row.berthId) === Number(berth.id)
+      && (!selectedId || row.cloudId === selectedId));
+    if (selectedId && !saved) {
+      localWork();
+      return;
+    }
+    if (saved && saved.state !== 'DRAFT') {
+      localWork();
+      return;
+    }
+    inspectionForm(berth, saved);
+  }
+
   function render() {
     if (!current()) return;
     renderLocalStatus();
@@ -207,15 +350,14 @@ export function mountDockWalkScreen() {
       card.querySelector('[data-history-open]').onclick = () => berthSheet(berth);
       card.querySelector('[data-options]').onclick = () => inspectionOptions(berth);
       const inspect = card.querySelector('[data-inspect]');
-      if (inspect) inspect.onclick = () => {
-        if(!writable())return;
-        const saved=localRows.find(row=>Number(row.berthId)===Number(berth.id));
-        if(saved?.state && saved.state!=='DRAFT')localWork();else inspectionForm(berth,saved);
-      };
+      if (inspect) {
+        inspect.onclick = () => openInspection(berth);
+      }
     });
   }
 
   function sheet(title, body) {
+    sheetGeneration++;
     closeSheet();
     const backdrop = document.createElement('div');
     const panel = document.createElement('div');
@@ -229,7 +371,12 @@ export function mountDockWalkScreen() {
     const previous = document.activeElement;
     const keydown = event => { if (event.key === 'Escape') close(); };
     const close = () => {
-      backdrop.remove(); panel.remove();
+      sheetGeneration++;
+      if (localWorkPanel === panel) {
+        localWorkPanel = null;
+      }
+      backdrop.remove();
+      panel.remove();
       document.removeEventListener('keydown', keydown);
       if (previous?.isConnected) previous.focus();
     };
@@ -409,7 +556,7 @@ export function mountDockWalkScreen() {
       <input class="add-input" type="search" aria-label="${label('Search inspection history')}"
         placeholder="${label('Search inspection history')}">
       <div data-history-list></div>`);
-    on(panel, 'inspect', () => inspectionForm(berth));
+    on(panel, 'inspect', () => openInspection(berth));
     const input = panel.querySelector('input[type=search]');
     const historyList = panel.querySelector('[data-history-list]');
     const renderHistory = () => {
@@ -447,8 +594,12 @@ export function mountDockWalkScreen() {
     select.disabled = true;
     return crewOptions(berth, onlyBoat).then(names => {
       if (!current() || !panel.isConnected) return;
+      // A restored draft already has its saved selection while crew data loads.
+      const existing = new Set(Array.from(select.options, option => option.value));
       for (const name of new Set([...names, ...(selected ? [selected] : [])])) {
-        select.add(new Option(name, name, false, name === selected));
+        if (!existing.has(name)) {
+          select.add(new Option(name, name, false, name === selected));
+        }
       }
       select.disabled = false;
     }).catch(err => error(panel, err));
@@ -493,7 +644,16 @@ export function mountDockWalkScreen() {
         if(current())await refreshLocal();
       }).catch(err=>{if(current()&&panel.isConnected)output.textContent=t('Draft could not be saved in this browser. Keep this form open and try again.');throw err;});
       // Keep the rejection observable to explicit save/submit without unhandled event promises.
-      saveChain.catch(()=>{});return saveChain;
+      const key = draftKey(berth);
+      const write = saveChain;
+      draftWrites.set(key, write);
+      const clearWrite = () => {
+        if (draftWrites.get(key) === write) {
+          draftWrites.delete(key);
+        }
+      };
+      write.then(clearWrite, clearWrite);
+      return write;
     }
     let photoUrl=null;
     function showPhoto(){

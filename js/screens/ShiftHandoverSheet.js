@@ -8,6 +8,7 @@ import { collection, query, where, onSnapshot } from 'https://www.gstatic.com/fi
 
 export function showShiftHandover(anchor = null) {
   const uid = store.authUser?.uid, clientId = Number(store.activeClientId);
+  const role = store.activeRole;
   const boatId = store.activeMarina?.clientType === 'yacht_operator' ? Number(store.assignedYacht?.id) : 0;
   if (!uid || !clientId || store.marinaSwitching || (store.activeMarina?.clientType === 'yacht_operator' && !boatId)) return () => {};
   const root = document.getElementById('modalRoot');
@@ -35,14 +36,22 @@ export function showShiftHandover(anchor = null) {
   let dirty=false, saving=false, retryRecord=null;
   const canSave=()=>['admin','manager','staff','inspector'].includes(store.activeRole) && !boatId;
   find('[data-notes]').addEventListener('input',()=>{dirty=true; if(!saving)retryRecord=null; render();});
+  if (!canSave()) {
+    find('[data-notes]').readOnly = true;
+    find('[data-save]').hidden = true;
+    find('[data-note-help]').textContent = t('Latest saved handover');
+  }
   if(boatId) { find('[data-notes]').disabled=true; find('[data-save]').hidden=true; find('[data-note-help]').textContent=t('Marina-wide handover notes are available to marina staff accounts.'); }
-  const current = () => !closed && sheet.isConnected && (!anchor || anchor.isConnected) && store.authUser?.uid === uid && Number(store.activeClientId) === clientId
+  const current = () => role === store.activeRole && !closed && sheet.isConnected && (!anchor || anchor.isConnected) && store.authUser?.uid === uid && Number(store.activeClientId) === clientId
     && !store.marinaSwitching && (store.activeMarina?.clientType === 'yacht_operator' ? Number(store.assignedYacht?.id) === boatId && boatId > 0 : boatId === 0);
   const close = () => { if (closed) return; closed = true; stops.forEach(stop=>stop()); observer.disconnect(); sheet.remove(); backdrop.remove(); };
   const observer = new MutationObserver(() => { if (!current()) close(); });
   root.append(backdrop,sheet); observer.observe(root,{childList:true});
   if (anchor?.parentElement) observer.observe(anchor.parentElement,{childList:true});
   requestAnimationFrame(()=>{if(!closed){backdrop.classList.add('is-open');sheet.classList.add('is-open');}});
+  stops.push(store.subscribe(() => {
+    if (!current()) close();
+  }));
   backdrop.onclick=close; find('[data-close]').onclick=close; find('[data-sheet-close]').onclick=close;
   const labels = { ALL:'All', OVERDUE:'Overdue', UNASSIGNED:'Unassigned', DEFERRED:'Deferred' };
   for (const [key,label] of Object.entries(labels)) {
@@ -75,6 +84,17 @@ export function showShiftHandover(anchor = null) {
       link.style.color='var(--color-water-blue,#2196F3)';link.onclick=close;card.append(link);list.append(card);
     }
   }
+  // Recalculate deadlines even if no Firestore record changes around midnight.
+  let displayedDay = new Date().toDateString();
+  const timer = setInterval(() => {
+    const day = new Date().toDateString();
+    if (day !== displayedDay) {
+      displayedDay = day;
+      render();
+    }
+  }, 30000);
+  stops.push(() => clearInterval(timer));
+
   find('[data-download]').onclick=()=>{
     if(!current()){close();return;}if(loading.size||errors.size)return;
     try {
@@ -84,7 +104,7 @@ export function showShiftHandover(anchor = null) {
     }catch{find('[data-error]').textContent=t('Could not download the briefing. Copy your notes before closing.');}
   };
   find('[data-save]').onclick=async()=>{
-    if(!current()){close();return;}if(saving||!canSave()||loading.has('shift_handovers')||errors.has('shift_handovers'))return;
+    if(!current()){close();return;}if(!dirty||saving||!canSave()||loading.has('shift_handovers')||errors.has('shift_handovers'))return;
     saving=true;find('[data-notes]').disabled=true;find('[data-error]').textContent='';render();
     try {
       await saveHandoverNote(clientId,store.userProfile?.userId || uid,find('[data-notes]').value,()=>current()&&canSave(),retryRecord);

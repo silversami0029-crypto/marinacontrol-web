@@ -31,10 +31,10 @@ const SECTIONS = [
     title: 'QUICK ACTIONS',
     icon: ICONS.quick,
     items: [
-      { id: 'assign-berth',    label: 'Assign Berth',    route: '#/berths' },
+      { id: 'assign-berth',    label: 'Assign Berth',    route: '#/berths?action=assign' },
       { id: 'create-invoice',  label: 'Create Invoice',  action: 'create-invoice' },
       { id: 'add-task',        label: 'Add Task',        action: 'add-task' },
-      { id: 'log-inspection',  label: 'Log Inspection',  action: 'log-inspection' },
+      { id: 'log-inspection',  label: 'Log Inspection',  route: '#/safety?scope=fleet&action=inspect' },
       { id: 'dock-walk',       label: 'Dock Walk',       route: '#/dock-walk' },
       { id: 'shift-handover',  label: 'Shift Handover',  action: 'shift-handover' }
     ]
@@ -100,11 +100,11 @@ const SECTIONS = [
     icon: ICONS.reports,
     items: [
       { id: 'inspection-report', label: 'Inspections', route: '#/reports?tab=4' },
-      { id: 'daily-report', label: 'Daily Report',     route: '#/reports?tab=0' },
+      { id: 'daily-report', label: 'Daily Report',     route: '#/reports?tab=5' },
       { id: 'operations-trends', label: 'Operations Trends', route: '#/operations-trends' },
       { id: 'occupancy',    label: 'Occupancy Trends', route: '#/reports?tab=2' },
       { id: 'expiring-docs', label: 'Expiring Docs',    route: '#/reports?tab=1' },
-      { id: 'export-data',  label: 'Export Data',      route: '#/reports?tab=3' }
+      { id: 'export-data',  label: 'Export Data',      route: '#/reports?view=export' }
     ]
   },
   {
@@ -121,8 +121,14 @@ const SECTIONS = [
 ];
 
 let drawerOpen = false;
-let lastSelectedId = null;
+
 let userRowSubscribed = false;
+let menuSession = '';
+let actionVersion = 0;
+
+function sessionKey() {
+  return JSON.stringify([store.authUser?.uid, store.activeClientId, store.activeRole, store.activeMarina?.clientType]);
+}
 
 export function initDrawer() {
   const backdrop = document.getElementById('drawerBackdrop');
@@ -133,6 +139,9 @@ export function initDrawer() {
   const scroll = drawer.querySelector('.drawer-scroll');
   if (!scroll) return;
 
+  menuSession = sessionKey();
+
+  actionVersion++;
   scroll.innerHTML = isInspectorUser() ? ['my-inspections','procedures'].map((route,i)=>`<button class="drawer-item" type="button" data-item-id="${route}" data-route="#/${route}" style="min-height:48px"><span class="drawer-item-label">${escapeHtml(t(i?'Procedures':'My Inspections'))}</span></button>`).join('') + renderUserRow() : isStaffWorkUser() ? `<button class="drawer-item" type="button" data-item-id="my-work" data-route="#/my-work" style="min-height:48px"><span class="drawer-item-label">${escapeHtml(t('My Work'))}</span></button>` + renderUserRow() : isDockMaster() ? ['dock-walk', 'berths'].map((route, i) =>
     `<button class="drawer-item" type="button" data-item-id="${route}" data-route="#/${route}" style="min-height:48px"><span class="drawer-item-label">${escapeHtml(t(i ? 'Berths' : 'Dock Walk'))}</span></button>`).join('') + renderUserRow() :
     `<button class="drawer-item" type="button" data-item-id="home"
@@ -154,65 +163,42 @@ export function initDrawer() {
 
   drawer.querySelectorAll('.drawer-item').forEach(item => {
     item.addEventListener('click', async () => {
+      if (store.marinaSwitching || !item.isConnected || menuSession !== sessionKey()) return;
+      const version = ++actionVersion;
+      const initialHash = location.hash;
+      const current = () => version === actionVersion && item.isConnected
+        && location.hash === initialHash && !store.marinaSwitching && sessionKey() === menuSession;
       if (item.dataset.itemId === 'home') { goHome(); return; }
       const route = item.dataset.route;
       const action = item.dataset.action;
       const toastMessage = item.dataset.toast;
 
-      lastSelectedId = item.dataset.itemId || null;
-      applySelection();
+      if (!isDesktopDrawer()) closeDrawer();
 
-      if (!isDesktopDrawer()) {
-        closeDrawer();
-      }
-
-      if (action === 'create-invoice') {
-        const activeBoatId = Number(store.activeBoatId || 0);
-        let customerId = 0;
-        if (activeBoatId) {
-          const boat = store.boatsFull?.find(b => Number(b.id) === activeBoatId);
-          customerId = Number(boat?.customerId || 0);
-        }
-        const m = await import('../screens/AddInvoiceSheet.js');
-        m.showAddInvoiceSheet({ customerId });
-        return;
-      }
-
-  if (action === 'add-task') {
-  const boat = await resolveActiveBoat();
-
-  if (!boat) {
-    toast(tr('Activate a boat first'), { kind: 'error' });
-    return;
-  }
-
-  const module = await import('../screens/AddTaskSheet.js');
-
-  module.showAddTaskSheet({
-    boatId: Number(boat.id),
-    boatName: boat.name || boat.boatName || ''
-  });
-
-  return;
-}
-
-      if (action === 'log-inspection') {
-        location.hash = '#/safety';
-        return;
-      }
-
-      if (action === 'shift-handover') {
-        if (item.dataset.loading) return;
-        const clientId = Number(store.activeClientId), uid = store.authUser?.uid;
-        const anchor = document.getElementById('screen')?.firstElementChild;
-        item.dataset.loading = '1';
+      if (action === 'create-invoice' || action === 'add-task' || action === 'shift-handover') {
         try {
-          const { showShiftHandover } = await import('../screens/ShiftHandoverSheet.js');
-          if (uid && uid === store.authUser?.uid && clientId === Number(store.activeClientId)
-              && !store.marinaSwitching && (!anchor || anchor.isConnected)) showShiftHandover(anchor);
-        } catch {
-          toast(tr('Could not open shift handover. Refresh and try again.'), { kind: 'error' });
-        } finally { delete item.dataset.loading; }
+          if (action === 'create-invoice') {
+            const { showAddInvoiceSheet } = await import('../screens/AddInvoiceSheet.js');
+            if (current()) await showAddInvoiceSheet({ clientId: Number(store.activeClientId) });
+          } else if (action === 'add-task') {
+            const boat = await resolveActiveBoat(current);
+            if (!current()) return;
+            if (!boat) {
+              toast(tr('Activate a boat first'), { kind: 'error' });
+              return;
+            }
+            const { showAddTaskSheet } = await import('../screens/AddTaskSheet.js');
+            if (current()) {
+              showAddTaskSheet({ boatId: Number(boat.id), boatName: boat.name || boat.boatName || '' });
+            }
+          } else {
+            const anchor = document.getElementById('screen')?.firstElementChild;
+            const { showShiftHandover } = await import('../screens/ShiftHandoverSheet.js');
+            if (current() && (!anchor || anchor.isConnected)) showShiftHandover(anchor);
+          }
+        } catch (error) {
+          if (current()) toast(tr(error.message || 'Failed to load'), { kind: 'error' });
+        }
         return;
       }
 
@@ -228,6 +214,7 @@ export function initDrawer() {
 
       if (route) {
         location.hash = route;
+        applySelection();
       } else if (toastMessage) {
         toast(toastMessage);
       }
@@ -244,6 +231,10 @@ export function initDrawer() {
   if (!userRowSubscribed) {
     userRowSubscribed = true;
     store.subscribe(() => {
+      if (menuSession !== sessionKey()) {
+        initDrawer();
+        return;
+      }
       const row = document.querySelector('#appDrawer .drawer-user');
       if (!row) return;
       const template = document.createElement('template');
@@ -274,7 +265,7 @@ export function initDrawer() {
   if (drawer.dataset.routeWired !== '1') {
     drawer.dataset.routeWired = '1';
     window.addEventListener('hashchange', () => {
-      lastSelectedId = null;
+
       syncDrawerLayout();
       applySelection();
     });
@@ -348,18 +339,18 @@ export function applySelection() {
     item.classList.remove('is-active');
   });
 
-  let target = null;
-
-  if (lastSelectedId) {
-    target = drawer.querySelector(`.drawer-item[data-item-id="${lastSelectedId}"]`);
-  }
-
-  if (!target) {
-    const hash = (location.hash || '').replace(/^#/, '');
-    const route = '/' + hash.split('?')[0].replace(/^\//, '');
-    target = [...drawer.querySelectorAll('.drawer-item[data-route]')]
-      .find(item => item.dataset.route.split('?')[0] === `#${route}`);
-  }
+  const links = [...drawer.querySelectorAll('.drawer-item[data-route]')];
+  const [path, query] = location.hash.split('?');
+  const params = new URLSearchParams(query);
+  const target = links.find(item => item.dataset.route === location.hash)
+    || links.find(item => {
+      const [destination, options] = item.dataset.route.split('?');
+      if (destination !== path || !options) return false;
+      return [...new URLSearchParams(options)].every(([key, value]) => params.get(key) === value);
+    })
+    || links.find(item => item.dataset.route === path)
+    || links.find(item => item.dataset.route === path + '?scope=fleet')
+    || (path === '#/reports' && links.find(item => item.dataset.itemId === 'outstanding'));
 
   if (!target) return;
 
@@ -369,7 +360,6 @@ export function applySelection() {
 
 // Navigation only: preserves active marina, role and active boat.
 export function goHome() {
-  lastSelectedId = 'home';
   if (!isDesktopDrawer()) closeDrawer();
   location.hash = isInspectorUser() ? '#/my-inspections' : isDockMaster() ? '#/dock-walk' : isStaffWorkUser() ? '#/my-work' : '#/home';
   applySelection();
@@ -434,111 +424,44 @@ function escapeAttr(value) {
     .replace(/&/g, '&amp;')
     .replace(/"/g, '&quot;');
 }
-async function resolveActiveBoat() {
+async function resolveActiveBoat(current) {
   const clientId = Number(store.activeClientId || 0);
   if (!clientId) return null;
 
-  try {
-    const snapshot = await getDocs(query(
-      collection(db, 'boats'),
-      where('clientId', '==', clientId)
-    ));
+  const snapshot = await getDocs(query(
+    collection(db, 'boats'),
+    where('clientId', '==', clientId)
+  ));
 
-    const boats = snapshot.docs.map(document => document.data());
-    const storedId = Number(store.activeBoatId || 0);
+  if (!current()) return null;
+  const boats = snapshot.docs.map(document => document.data());
+  const storedId = Number(store.activeBoatId || 0);
 
-    const activeBoat =
-      boats.find(boat => Number(boat.id) === storedId) ||
-      boats.find(boat =>
-        boat.isActive === true ||
-        Number(boat.isActive) === 1
-      );
-
-    if (!activeBoat) return null;
-
-    store.activeBoatId = Number(activeBoat.id);
-
-    if (Array.isArray(store.boatsFull)) {
-      const index = store.boatsFull.findIndex(
-        boat => Number(boat.id) === Number(activeBoat.id)
-      );
-
-      if (index >= 0) {
-        store.boatsFull[index] = {
-          ...store.boatsFull[index],
-          ...activeBoat
-        };
-      } else {
-        store.boatsFull.push(activeBoat);
-      }
-    }
-
-    return activeBoat;
-  } catch (error) {
-    console.error('[drawer] active boat lookup failed', error);
-    return null;
-  }
-}
-
-async function openClient360FromDrawer() {
-  const clientId = Number(store.activeClientId);
-  if (!clientId) {
-    toast(tr('No client assigned'), { kind: 'error' });
-    return;
-  }
-
-  try {
-    let activeBoat = null;
-
-    if (store.activeBoatId) {
-      const snap = await getDocs(
-        query(
-          collection(db, 'boats'),
-          where('clientId', '==', clientId),
-          where('id', '==', Number(store.activeBoatId))
-        )
-      );
-      if (!snap.empty) activeBoat = snap.docs[0].data();
-    }
-
-    if (!activeBoat) {
-      const snap = await getDocs(
-        query(
-          collection(db, 'boats'),
-          where('clientId', '==', clientId),
-          where('isActive', '==', true)
-        )
-      );
-      if (!snap.empty) activeBoat = snap.docs[0].data();
-    }
-
-    if (!activeBoat) {
-      toast(tr('No active boat. Set a boat as active first.'), { kind: 'error', duration: 3000 });
-      return;
-    }
-
-    const customerId = Number(activeBoat.customerId || 0);
-    if (!customerId) {
-      toast(tr('No customer is assigned to this boat. Assign a customer first.'), { kind: 'error', duration: 3000 });
-      return;
-    }
-
-    const custSnap = await getDocs(
-      query(
-        collection(db, 'customers'),
-        where('clientId', '==', clientId),
-        where('id', '==', customerId)
-      )
+  const activeBoat =
+    boats.find(boat => Number(boat.id) === storedId) ||
+    boats.find(boat =>
+      boat.isActive === true ||
+      Number(boat.isActive) === 1
     );
 
-    if (custSnap.empty) {
-      toast(tr('Assigned customer no longer exists. Reassign a customer first.'), { kind: 'error', duration: 3000 });
-      return;
-    }
+  if (!activeBoat) return null;
 
-    location.hash = `#/client-360?customerId=${customerId}`;
-  } catch (err) {
-    console.error('[drawer 360] check failed', err);
-    toast(tr('Could not open 360° Client View'), { kind: 'error' });
+  store.activeBoatId = Number(activeBoat.id);
+
+  if (Array.isArray(store.boatsFull)) {
+    const index = store.boatsFull.findIndex(
+      boat => Number(boat.id) === Number(activeBoat.id)
+    );
+
+    if (index >= 0) {
+      store.boatsFull[index] = {
+        ...store.boatsFull[index],
+        ...activeBoat
+      };
+    } else {
+      store.boatsFull.push(activeBoat);
+    }
   }
+
+  return activeBoat;
 }

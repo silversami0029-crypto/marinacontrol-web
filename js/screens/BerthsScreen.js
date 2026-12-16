@@ -1,3 +1,4 @@
+import { berthContext, requireBerthContext } from '../util/BerthIntegrity.js';
 import { summarizeCurrentBerths } from '../util/BerthSummary.js';
 import { isDockMaster } from '../roles.js';
 import { sheetCloseButton } from '../ui/sheetClose.js';
@@ -33,7 +34,7 @@ import {
   updateBerthStatus, updateBerth, deleteBerth,
   assignBoatToBerth, releaseBoatFromBerth,
   listenForUtilityReadings, createUtilityReading,
-  getActiveTariff, saveTariff, prepareUtilityInvoice,
+  getActiveTariff, saveUtilityTariffs, prepareUtilityInvoice,
   voidUtilityReading, correctUtilityReading
 } from '../db.js';
 
@@ -142,6 +143,10 @@ export function mountBerthsScreen() {
 
   pierMap = mountBerthPierMap(document.getElementById('berthPierMap'), { clientId: store.activeClientId, t, onOpen: openBerthMenu });
   setupSearch();
+  const action = new URLSearchParams(location.hash.split('?')[1]).get('action');
+  if (action === 'assign' && !isDockMaster()) {
+    document.getElementById('berthSearchToggle').click();
+  }
 
   if (unsubscribe) unsubscribe();
   if (bookingUnsubscribe) bookingUnsubscribe();
@@ -817,7 +822,7 @@ function onSetStatus(newStatus) {
   return async (berth) => {
     try {
       const userId = store.userProfile?.userId || 0;
-      await updateBerthStatus(store.activeClientId, berth._docId || berth.id, newStatus, userId);
+      await updateBerthStatus(berth.clientId, berth._docId || berth.id, newStatus, userId, berth);
       toast(tr(`Berth ${berth.berthNumber} set to ${newStatus.toLowerCase()}`), { kind: 'success' });
     } catch (err) {
       console.error('[berth status]', err);
@@ -838,7 +843,7 @@ function onViewBerth(berth) {
 
   const status = (berth.status || 'AVAILABLE').toUpperCase();
   const boat = berth.assignedBoatName || 'None';
-  const utilsId = 'viewUtil_' + berth.id;
+  const utilsId = 'viewUtil_' + berth.id + '_' + (utilitiesGeneration + 1);
 
   sheet.innerHTML = `
     <button type="button" id="berthDetailCloseTop" aria-label="${t('Close')}" style="position:absolute;right:18px;top:16px;border:0;background:transparent;color:inherit;font-size:28px;line-height:1;cursor:pointer;">&times;</button>
@@ -892,7 +897,9 @@ function onViewBerth(berth) {
     backdrop.classList.remove('is-open');
     sheet.classList.remove('is-open');
     setTimeout(() => { backdrop.remove(); sheet.remove(); }, 220);
-    if (viewUtilUnsub) { try { viewUtilUnsub(); } catch (e) {} viewUtilUnsub = null; }
+    utilitiesGeneration++;
+    viewUtilUnsub?.();
+    viewUtilUnsub = null;
   };
 
   backdrop.addEventListener('click', close);
@@ -923,9 +930,18 @@ function onViewBerth(berth) {
   });
 
   sheet.querySelector('#viewGenerate').addEventListener('click', async () => {
-    const invoiceClientId = Number(store.activeClientId);
+    const invoiceClientId = Number(berth.clientId);
+    const generate = sheet.querySelector('#viewGenerate');
+    if (generate.disabled) {
+      return;
+    }
+    generate.disabled = true;
     try {
       const draft = await prepareUtilityInvoice(invoiceClientId, berth);
+      checkBillingClient(invoiceClientId);
+      if (!sheet.classList.contains('is-open')) {
+        return;
+      }
       close();
       const { showAddInvoiceSheet } = await import('./AddInvoiceSheet.js');
       if (draft.groups) showUtilityInvoiceChoices(draft.groups);
@@ -940,6 +956,8 @@ function onViewBerth(berth) {
         return;
       }
       toast(err.message || itUI('Unable to generate utility invoice'), { kind: 'error' });
+    } finally {
+      generate.disabled = false;
     }
   });
 
@@ -950,43 +968,45 @@ async function renderViewUtilities(berth, containerId) {
   const generation = ++utilitiesGeneration;
   if (viewUtilUnsub) { try { viewUtilUnsub(); } catch (e) {} viewUtilUnsub = null; }
 
-  let elecTariff = null;
-  let waterTariff = null;
-  let wastewaterTariff = null;
+  const clientId = Number(store.activeClientId);
+  const container = document.getElementById(containerId);
+  const current = () => generation === utilitiesGeneration && container?.isConnected
+    && !store.marinaSwitching && Number(store.activeClientId) === clientId;
+  let revision = 0;
 
-  try {
-    elecTariff = await getActiveTariff(store.activeClientId, 'ELECTRICITY');
-    waterTariff = await getActiveTariff(store.activeClientId, 'WATER');
-    wastewaterTariff = await getActiveTariff(store.activeClientId, 'WASTEWATER');
-  } catch (err) {
-    console.warn('[utilities] tariffs unavailable', err);
-  }
+  viewUtilUnsub = listenForUtilityReadings(clientId, berth.id, async (readings, err) => {
+    const request = ++revision;
+    if (!current()) {
+      return;
+    }
+    if (err) {
+      container.textContent = t('Failed to load');
+      return;
+    }
 
-  if (generation !== utilitiesGeneration || !document.getElementById(containerId)) return;
-  viewUtilUnsub = listenForUtilityReadings(
-    store.activeClientId,
-    berth.id,
-    (readings, err) => {
-      const container = document.getElementById(containerId);
-      if (!container) return;
-
-      if (err) {
-        container.innerHTML = `<div class="view-util-empty">${t("Failed to load")}</div>`;
+    const history = utilityHistory(clientId, readings);
+    const types = ['ELECTRICITY', 'WATER', 'WASTEWATER'];
+    const results = types.map(type => latestFor(history, type));
+    try {
+      const tariffs = await Promise.all(types.map((type, index) => {
+        const reading = results[index].latest;
+        return reading ? getActiveTariff(clientId, type, reading.at) : null;
+      }));
+      if (!current() || request !== revision) {
         return;
       }
-
-      const history = utilityHistory(store.activeClientId, readings);
-      const elec = latestFor(history, 'ELECTRICITY');
-      const water = latestFor(history, 'WATER');
-      const wastewater = latestFor(history, 'WASTEWATER');
-
-      container.innerHTML = `
-        ${renderViewUtilBlock('Electricity', elec, elecTariff, 'kWh')}
-        ${renderViewUtilBlock('Water', water, waterTariff, 'L')}
-        ${renderViewUtilBlock('Wastewater', wastewater, wastewaterTariff, 'L')}
-      `;
+      container.innerHTML = [
+        renderViewUtilBlock('Electricity', results[0], tariffs[0], 'kWh'),
+        renderViewUtilBlock('Water', results[1], tariffs[1], 'L'),
+        renderViewUtilBlock('Wastewater', results[2], tariffs[2], 'L')
+      ].join('');
+    } catch (error) {
+      if (current() && request === revision) {
+        container.textContent = t('Failed to load');
+      }
+      console.warn('[utilities] tariffs unavailable', error);
     }
-  );
+  });
 }
 
 function latestFor(history, type) {
@@ -1018,8 +1038,9 @@ function renderViewUtilBlock(label, { latest, mixed }, tariff, unit) {
   return `
     <div class="view-util-block">
       <div class="view-util-label">${tr(label)}</div>
-      <div class="view-util-line">${t('Latest')}: ${latest.value} ${escapeHtml(latest.unit || unit)} <span class="util-mode-badge">${t(latest.mode)}</span></div>
-      ${consumption != null ? `<div class="view-util-line">${t('Calculated consumption')}: ${consumption.toFixed(2)} ${unit}</div>` : `<div class="view-util-line view-util-empty">${latest.mode === 'INSTANTANEOUS' ? t('Instantaneous readings are not consumption') : t('A previous cumulative reading is required')}</div>`}
+      <div class="view-util-line">${t('Latest')}: ${latest.value} ${escapeHtml(latest.recordedUnit || latest.unit || unit)} <span class="util-mode-badge">${t(latest.mode)}</span></div>
+      ${latest.issue ? `<div class="view-util-line util-warning">${escapeHtml(describeReadingIssue(latest))}</div>`
+        : consumption != null ? `<div class="view-util-line">${t('Calculated consumption')}: ${consumption.toFixed(2)} ${unit}</div>` : `<div class="view-util-line view-util-empty">${latest.mode === 'INSTANTANEOUS' ? t('Instantaneous readings are not consumption') : t('A previous cumulative reading is required')}</div>`}
       ${mixed ? `<div class="view-util-line util-warning">${t('Mixed reading modes are calculated separately')}</div>` : ''}
       <div class="view-util-line">${tariffLine}</div>
       ${consumption != null && tariff && !isIncluded ? `<div class="view-util-line">${itUI("Charge:")} ${money(charge, tariff.currency, uiLocale())}</div>` : ''}
@@ -1138,7 +1159,7 @@ function showVoidReadingSheet(reading) {
         <div class="add-scroll">
           <div class="view-util-block" style="margin-bottom:16px;">
             <div class="view-util-label">${t(reading.type === 'WASTEWATER' ? itUI('Wastewater') : reading.type === 'WATER' ? itUI('Water') : itUI('Electricity'))} · ${t(reading.mode)}</div>
-            <div class="view-util-line">${reading.value} ${escapeHtml(reading.unit || '')}</div>
+            <div class="view-util-line">${reading.value} ${escapeHtml(reading.recordedUnit || reading.unit || '')}</div>
           </div>
           <label class="add-section-title" for="voidReason">${t('Reason for voiding this reading')}</label>
           <textarea class="add-input" id="voidReason" rows="3" maxlength="250" placeholder="${t('Enter a reason')}" style="min-height:92px;resize:vertical;"></textarea>
@@ -1182,9 +1203,11 @@ function showVoidReadingSheet(reading) {
 }
 
 function openAddReadingFromView(berth) {
+  const context = berthContext(berth.clientId);
   showAddReadingDialog(berth, async (fields) => {
+    requireBerthContext(context);
     const userId = store.userProfile?.userId || 0;
-    await createUtilityReading(store.activeClientId, userId, fields);
+    await createUtilityReading(context.clientId, userId, fields);
     toast(tr('Reading saved'), { kind: 'success' });
   });
 }
@@ -1375,18 +1398,21 @@ function escapeAttr(s) {
    ASSIGN / RELEASE BOAT
    ============================================================ */
 async function onAssignBoat(berth) {
+  const context = berthContext(berth.clientId);
   const { getDocs, query, collection, where } = await import('../firebase.js');
   const { db } = await import('../firebase.js');
 
   try {
     const boatsSnap = await getDocs(
-      query(collection(db, 'boats'), where('clientId', '==', store.activeClientId))
+      query(collection(db, 'boats'), where('clientId', '==', context.clientId))
     );
 
+    requireBerthContext(context);
     const allBoats = boatsSnap.docs.map(d => {
       const data = d.data();
       return {
-        id:   Number(data.id ?? d.id),
+        id: Number(data.id ?? d.id),
+        clientId: Number(data.clientId),
         name: data.name || ''
       };
     });
@@ -1397,15 +1423,18 @@ async function onAssignBoat(berth) {
         .map(b => Number(b.boatId))
     );
 
-    const unassigned = allBoats.filter(b => !assignedBoatIds.has(b.id));
+    const unassigned = allBoats.filter(boat =>
+      Number.isSafeInteger(boat.id) && boat.id > 0 && !assignedBoatIds.has(boat.id)
+    );
 
     showAssignBoatSheet({
       berth,
       boats: unassigned,
       onAssign: async (boat) => {
         try {
+          requireBerthContext(context);
           const userId = store.userProfile?.userId || 0;
-          await assignBoatToBerth(berth._docId || berth.id, boat, userId);
+          await assignBoatToBerth(berth._docId || berth.id, boat, userId, berth);
           toast(tr(`${boat.name} assigned to berth ${berth.berthNumber}`), { kind: 'success' });
         } catch (err) {
           console.error('[assign boat]', err);
@@ -1432,7 +1461,7 @@ async function onReleaseBoat(berth) {
 
   try {
     const userId = store.userProfile?.userId || 0;
-    await releaseBoatFromBerth(berth._docId || berth.id, userId);
+    await releaseBoatFromBerth(berth._docId || berth.id, userId, berth);
     toast(tr(`${boatName} released from berth ${berth.berthNumber}`), { kind: 'success' });
   } catch (err) {
     console.error('[release boat]', err);
@@ -1568,8 +1597,11 @@ async function openTariffsSheet(berth) {
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (save.disabled) {
+      return;
+    }
     save.disabled = true;
-    save.textContent = tr('Saving¦');
+    save.textContent = tr('Saving…');
 
     try {
       checkBillingClient(clientId);
@@ -1587,38 +1619,35 @@ async function openTariffsSheet(berth) {
       const wastewaterVal = wastewaterPricingMode === 'METERED' ? parseFloat(wastewaterPriceEl.value) : 0;
       if (wastewaterPricingMode === 'METERED' && (!Number.isFinite(wastewaterVal) || wastewaterVal < 0))
         throw new Error(tr('Enter wastewater price'));
-      const wastewaterDate = new Date(sheet.querySelector('#tf-wastewaterDate').value).getTime() || Date.now();
-
-      const elecDate = new Date(sheet.querySelector('#tf-elecDate').value).getTime() || Date.now();
-      const waterDate = new Date(sheet.querySelector('#tf-waterDate').value).getTime() || Date.now();
-
-      const userId = store.userProfile?.userId || 0;
-
-      await saveTariff(clientId, userId, {
-        currency,
-        utilityType: 'ELECTRICITY',
-        unit: 'kWh',
-        pricingMode: 'METERED',
-        pricePerUnit: elecVal,
-        effectiveFrom: elecDate
-      });
-
-      await saveTariff(clientId, userId, {
-        currency,
-        utilityType: 'WATER',
-        unit: 'L',
-        pricingMode: waterMode,
-        pricePerUnit: waterVal,
-        effectiveFrom: waterDate
-      });
-
+      const rates = [
+        {
+          currency,
+          utilityType: 'ELECTRICITY',
+          unit: 'kWh',
+          pricingMode: 'METERED',
+          pricePerUnit: elecVal,
+          effectiveFrom: Date.parse(sheet.querySelector('#tf-elecDate').value)
+        },
+        {
+          currency,
+          utilityType: 'WATER',
+          unit: 'L',
+          pricingMode: waterMode,
+          pricePerUnit: waterVal,
+          effectiveFrom: Date.parse(sheet.querySelector('#tf-waterDate').value)
+        }
+      ];
       if (wastewaterPricingMode) {
-        await saveTariff(clientId, userId, {
-        currency,
-          utilityType: 'WASTEWATER', unit: 'L', pricingMode: wastewaterPricingMode,
-          pricePerUnit: wastewaterVal, effectiveFrom: wastewaterDate
+        rates.push({
+          currency,
+          utilityType: 'WASTEWATER',
+          unit: 'L',
+          pricingMode: wastewaterPricingMode,
+          pricePerUnit: wastewaterVal,
+          effectiveFrom: Date.parse(sheet.querySelector('#tf-wastewaterDate').value)
         });
       }
+      await saveUtilityTariffs(clientId, store.userProfile?.userId || 0, rates);
 
       // Bust the tariff cache so View Berth reloads fresh
       if (store._tariffCache) delete store._tariffCache;

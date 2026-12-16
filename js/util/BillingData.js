@@ -277,6 +277,53 @@ export async function createBillingInvoice(clientId, fields, opts = {}) {
         throw new Error('Utility charges changed or were already invoiced. Reopen the utility invoice.');
     }
     if (charges.length) {
+      // Verify the berth, customer and source readings in the same transaction as billing.
+      const sources = new Map();
+      const load = (collectionName, id) => {
+        if (typeof id !== 'string' || !id || id.includes('/')) {
+          throw new Error('Reopen the utility invoice to verify the source records.');
+        }
+        const key = collectionName + '/' + id;
+        if (!sources.has(key)) {
+          sources.set(key, tx.get(doc(db, collectionName, id)));
+        }
+        return sources.get(key);
+      };
+
+      await Promise.all(charges.map(async snapshot => {
+        const charge = snapshot.data();
+        const ids = charge.readingDocIds;
+        const cumulative = charge.readingMode === 'CUMULATIVE';
+        if (Number(charge.customerId) !== fields.customerId || !Array.isArray(ids)
+            || ids.length !== (cumulative ? 2 : 1)) {
+          throw new Error('Reopen the utility invoice to verify the customer and readings.');
+        }
+
+        const [berth, boat, ...readings] = await Promise.all([
+          load('berths', charge.berthDocId),
+          load('boats', charge.boatDocId),
+          ...ids.map(id => load('utility_readings', id))
+        ]);
+        const assignment = berth.data();
+        const vessel = boat.data();
+        if (Number(assignment?.clientId) !== Number(clientId) || Number(assignment.id) !== Number(charge.berthId)
+            || Number(assignment.boatId) !== fields.boatId || Number(assignment.assignedDate || 0) !== charge.assignedAt
+            || Number(vessel?.clientId) !== Number(clientId) || Number(vessel.id) !== fields.boatId
+            || Number(vessel.customerId) !== fields.customerId) {
+          throw new Error('Berth, boat or customer changed. Reopen the utility invoice.');
+        }
+
+        readings.forEach((record, index) => {
+          const reading = record.data();
+          const baseline = cumulative && index === 0;
+          if (Number(reading?.clientId) !== Number(clientId) || Number(reading.berthId) !== Number(charge.berthId)
+              || reading.voidedAt || reading.isVoided || reading.deletedAt
+              || Number(reading.id) !== (baseline ? charge.fromReadingId : charge.toReadingId)
+              || Number(reading.value) !== (baseline ? charge.fromValue : charge.toValue)) {
+            throw new Error('Utility readings changed. Reopen the utility invoice.');
+          }
+        });
+      }));
       const sum = charges.reduce((total, snap) => total + Number(snap.data().amount || 0), 0);
       const expected = Number(sum.toFixed(new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits));
       if (vat) {

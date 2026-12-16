@@ -27,7 +27,26 @@ const ALL_ROLES = ['admin', 'manager', 'staff', 'inspector', 'viewer', 'dockmast
    MOUNT
    ============================================================ */
 
+let adminSession = null;
+let usersRequest = 0;
+
+function guardAdminSheet(session, sheet, backdrop) {
+  const stop = store.subscribe(check);
+  const observer = new MutationObserver(check);
+  observer.observe(document.getElementById('screen'), { childList: true });
+  observer.observe(sheet.parentNode, { childList: true });
+  function check() {
+    if (sheet.isConnected && session.current()) return;
+    observer.disconnect();
+    stop();
+    sheet.remove();
+    backdrop.remove();
+  }
+}
+
 export function mountUserManagementScreen() {
+  const uid = store.authUser?.uid;
+  if (!uid || store.activeRole !== 'admin' || store.marinaSwitching) return;
   if (!store.activeClientId) {
     document.getElementById('screen').innerHTML = `
       <div class="boats-empty">
@@ -172,6 +191,27 @@ if (umHelpBtn) umHelpBtn.addEventListener('click', showUserManagementHelp);
     rotateInviteCode();
   });
 
+  const list = document.getElementById('umList');
+  const clientId = Number(store.activeClientId);
+  const session = {
+    clientId,
+    current: () => adminSession === session && list.isConnected && !store.marinaSwitching
+      && store.activeRole === 'admin' && store.authUser?.uid === uid
+      && clientId === Number(store.activeClientId)
+  };
+  adminSession = session;
+  const stop = store.subscribe(checkAccess);
+  const observer = new MutationObserver(checkAccess);
+  observer.observe(screen, { childList: true });
+  function checkAccess() {
+    if (session.current()) return;
+    stop();
+    observer.disconnect();
+    if (adminSession === session) {
+      adminSession = null;
+      if (list.isConnected) screen.replaceChildren();
+    }
+  }
   loadInviteCode();
   loadUsers();
 }
@@ -186,6 +226,9 @@ if (umHelpBtn) umHelpBtn.addEventListener('click', showUserManagementHelp);
    ============================================================ */
 
 async function loadUsers() {
+  const session = adminSession;
+  if (!session?.current()) return;
+  const request = ++usersRequest;
   const list = document.getElementById('umList');
 
   if (!list) return;
@@ -194,9 +237,10 @@ async function loadUsers() {
     const callable = httpsCallable(functions, 'listMarinaUsers');
 
     const response = await callable({
-      clientId: Number(store.activeClientId)
+      clientId: session.clientId
     });
 
+    if (!session.current() || request !== usersRequest) return;
     currentUsers = (response?.data?.users || []).map(user => ({
       ...user,
       id: Number(user.userId)
@@ -217,6 +261,7 @@ async function loadUsers() {
     syncSelectAllCheckbox();
     updateCount();
   } catch (error) {
+    if (!session.current() || request !== usersRequest) return;
     console.error('[users] load failed', {
       code: error?.code,
       message: error?.message,
@@ -241,6 +286,8 @@ async function loadUsers() {
    ============================================================ */
 
 async function loadInviteCode() {
+  const session = adminSession;
+  if (!session?.current()) return;
   const codeElement = document.getElementById('umInviteCode');
   const copyButton = document.getElementById('umCopyBtn');
 
@@ -253,9 +300,10 @@ async function loadInviteCode() {
     const callable = httpsCallable(functions, 'getMarinaInvite');
 
     const response = await callable({
-      clientId: Number(store.activeClientId)
+      clientId: session.clientId
     });
 
+    if (!session.current()) return;
     const code = response?.data?.inviteCode || itUI('Unavailable');
 
     codeElement.textContent = code;
@@ -269,6 +317,8 @@ async function loadInviteCode() {
 }
 
 async function rotateInviteCode() {
+  const session = adminSession;
+  if (!session?.current()) return;
   const confirmed = confirm(
     itUI('Rotate invite code? The current code will stop working immediately.')
   );
@@ -282,9 +332,10 @@ async function rotateInviteCode() {
     );
 
     const response = await callable({
-      clientId: Number(store.activeClientId)
+      clientId: session.clientId
     });
 
+    if (!session.current()) return;
     const code = response?.data?.inviteCode || itUI('Unavailable');
 
     document.getElementById('umInviteCode').textContent = code;
@@ -586,6 +637,8 @@ function onBulkButtonTap() {
    ============================================================ */
 
 async function confirmBulkDelete() {
+  const session = adminSession;
+  if (!session?.current()) return;
   const currentUserId = Number(
     store.userProfile?.userId || 0
   );
@@ -615,7 +668,7 @@ async function confirmBulkDelete() {
     cancelText: tr('Cancel')
   });
 
-  if (!confirmed) return;
+  if (!confirmed || !session.current()) return;
 
   const callable = httpsCallable(
     functions,
@@ -626,12 +679,14 @@ async function confirmBulkDelete() {
   let failed = 0;
 
   for (const userId of ids) {
+    if (!session.current()) return;
     try {
       await callable({
-        clientId: Number(store.activeClientId),
+        clientId: session.clientId,
         userId: Number(userId)
       });
 
+      if (!session.current()) return;
       deleted++;
       selectedIds.delete(userId);
     } catch (error) {
@@ -646,6 +701,7 @@ async function confirmBulkDelete() {
     }
   }
 
+  if (!session.current()) return;
   exitBulkMode();
 
   // Reload from active marina memberships.
@@ -669,6 +725,8 @@ async function confirmBulkDelete() {
    ============================================================ */
 
 function showRoleSheet(user) {
+  const session = adminSession;
+  if (!session?.current()) return;
   let updating = false;
   const clientId = Number(store.activeClientId);
   const backdrop = document.createElement('div');
@@ -726,6 +784,7 @@ function showRoleSheet(user) {
   document
     .getElementById('modalRoot')
     .append(backdrop, sheet);
+  guardAdminSheet(session, sheet, backdrop);
 
 
 
@@ -756,7 +815,7 @@ function showRoleSheet(user) {
   const controls = sheet.querySelectorAll('button');
   sheet.querySelectorAll('.assign-row').forEach(button => {
     button.addEventListener('click', async () => {
-      if (updating) return;
+      if (updating || !session.current() || !sheet.isConnected) return;
       const newRole = button.dataset.role;
       if (newRole === user.role) { close(); return; }
 
@@ -769,6 +828,7 @@ function showRoleSheet(user) {
       try {
         const callable = httpsCallable(functions, 'updateMarinaUserRole');
         await callable({ clientId, userId: Number(user.id), role: newRole });
+        if (!session.current()) return;
         status.textContent = tr('Role updated');
         toast(tr(`Role updated to ${newRole}`), { kind: 'success' });
         if (Number(store.activeClientId) === clientId) await loadUsers();
@@ -912,6 +972,8 @@ function showAddUserChooser() {
 }
 
 function showAddUserSheet() {
+  const session = adminSession;
+  if (!session?.current()) return;
   const backdrop = document.createElement('div');
   backdrop.className = 'sheet-backdrop';
 
@@ -1021,6 +1083,7 @@ function showAddUserSheet() {
   document
     .getElementById('modalRoot')
     .append(backdrop, sheet);
+  guardAdminSheet(session, sheet, backdrop);
 
   requestAnimationFrame(() => {
     backdrop.classList.add('is-open');
@@ -1049,6 +1112,7 @@ sheet.querySelector('#iv-close').addEventListener('click', close);
   };
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (saveButton.disabled || !session.current() || !sheet.isConnected) return;
 
     const name = sheet
       .querySelector('#um-name')
@@ -1095,13 +1159,14 @@ sheet.querySelector('#iv-close').addEventListener('click', close);
       );
 
       await callable({
-        clientId: Number(store.activeClientId),
+        clientId: session.clientId,
         name,
         email,
         password,
         role
       });
 
+      if (!session.current()) return;
       close();
 
       toast(
