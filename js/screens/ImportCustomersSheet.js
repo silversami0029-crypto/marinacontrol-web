@@ -110,49 +110,89 @@ function pickAndImportCsv(updateMatches) {
 }
 
 function parseCsv(text) {
-  const lines = text.split(/\r?\n/);
-  const rows = [];
-  const statusIndex = splitCsvLine(lines[0] || '').findIndex(
-    header => header.trim().toLowerCase() === 'status'
-  );
+    const content = text.replace(/^\uFEFF/, '');
+    const invalidText = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\uFFFD]/u;
 
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i];
-    if (!line || !line.trim()) continue;
+    if (invalidText.test(content)) {
+        throw new Error(tr('Invalid member file. Export a UTF-8 CSV and try again. No members were imported.'));
+    }
 
-    const parts = splitCsvLine(line);
-    if (parts.length < 1) continue;
+    const records = readMemberRecords(content);
+    const headers = (records.shift() || []).map(value => value.trim().toLowerCase());
+    const columns = ['name', 'email', 'phone', 'notes', 'status'];
 
-    rows.push({
-      name:  parts[0]?.trim() ?? '',
-      email: parts[1]?.trim() ?? '',
-      phone: parts[2]?.trim() ?? '',
-      notes: parts[3]?.trim() ?? '',
-      status: parts[statusIndex]?.trim() ?? ''
+    while (headers.length && !headers[headers.length - 1]) {
+        headers.pop();
+    }
+
+    if (headers[0] !== 'name' || headers.some((header, index) => header !== columns[index])) {
+        throw new Error(tr('Use the member CSV format with Name, Email, Phone, Notes and optional Status in that order.'));
+    }
+
+    return records.map(fields => {
+        if (fields.slice(headers.length).some(value => value.trim())) {
+            throw new Error(tr('Extra columns found. Check the member CSV before importing.'));
+        }
+
+        return {
+            name: fields[0]?.trim() || '',
+            email: fields[1]?.trim() || '',
+            phone: fields[2]?.trim() || '',
+            notes: fields[3]?.trim() || '',
+            status: fields[4]?.trim() || ''
+        };
     });
-  }
-
-  return rows;
 }
 
-function splitCsvLine(line) {
-  const result = [];
-  let cur = '';
-  let inQuotes = false;
+function readMemberRecords(content) {
+    const records = [];
+    let fields = [];
+    let value = '';
+    let quoted = false;
+    let closedQuote = false;
 
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (c === '"') {
-      if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
-      else inQuotes = !inQuotes;
-    } else if (c === ',' && !inQuotes) {
-      result.push(cur); cur = '';
-    } else {
-      cur += c;
+    for (let index = 0; index <= content.length; index++) {
+        const character = content[index] ?? '\n';
+
+        if (quoted) {
+            if (character !== '"') {
+                value += character;
+            } else if (content[index + 1] === '"') {
+                value += '"';
+                index++;
+            } else {
+                quoted = false;
+                closedQuote = true;
+            }
+            continue;
+        }
+
+        if (character === ',' || character === '\n' || character === '\r') {
+            fields.push(value);
+            value = '';
+            closedQuote = false;
+
+            if (character !== ',') {
+                if (fields.length > 1 || fields[0].trim()) {
+                    records.push(fields);
+                }
+                fields = [];
+            }
+        } else if (character === '"' && !value.trim() && !closedQuote) {
+            quoted = true;
+            value = '';
+        } else if (character === '"' || (closedQuote && character.trim())) {
+            throw new Error(tr('Invalid quotation marks in the member CSV.'));
+        } else {
+            value += character;
+        }
     }
-  }
-  result.push(cur);
-  return result;
+
+    if (quoted) {
+        throw new Error(tr('Unclosed quotation mark in the member CSV.'));
+    }
+
+    return records;
 }
 
 async function runImportWithProgress(rows, clientId, userId, options) {

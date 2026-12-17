@@ -59,7 +59,7 @@ export function mountAccountingIntegrationsScreen() {
         ? t('Connected to {tenant}', {tenant: data.tenantName})
         : t('No {provider} connected.', {provider: label});
       button.textContent = t(data.tenantName ? 'Reconnect to Xero' : 'Connect to Xero');
-      button.hidden = false;
+      button.hidden = data.canManageConnection === false;
     } catch (error) {
       if (active()) status.textContent = xeroError(error);
     }

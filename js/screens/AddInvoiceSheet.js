@@ -13,6 +13,33 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { db } from '../firebase.js';
 
+import { isVisibleMember } from '../util/MemberStatus.js';
+
+function selectableCustomer(member, clientId) {
+    return member?.clientId === clientId
+        && isVisibleMember(member)
+        && Number.isSafeInteger(Number(member.id))
+        && Number(member.id) > 0
+        && typeof member.name === 'string'
+        && member.name.trim().length > 0;
+}
+
+async function verifyCustomer(customer, clientId) {
+    if (!customer) {
+        throw new Error(tr('Select a customer'));
+    }
+
+    const snapshot = await getDocFromServer(customer.ref);
+    checkBillingClient(clientId);
+    const member = snapshot.data();
+
+    if (!selectableCustomer(member, clientId)
+        || Number(member.id) !== customer.id
+        || member.name.trim() !== customer.name) {
+        throw new Error(tr('This member changed or was removed. Reopen the invoice and select a customer.'));
+    }
+}
+
 const CATEGORIES = ['GENERAL', 'BERTH', 'MAINTENANCE', 'EQUIPMENT', 'CREW', 'UTILITIES'];
 const STATUSES = ['PENDING', 'PAID', 'OVERDUE'];
 
@@ -57,18 +84,21 @@ export async function showAddInvoiceSheet(opts = {}) {
   let boats = [];
 
   try {
-    const custSnap = await getDocs(query(
-      collection(db, 'customers'),
-      where('clientId', '==', clientId)
-    ));
+    const customerQuery = query(
+        collection(db, 'customers'),
+        where('clientId', '==', clientId)
+    );
+    const customerSnapshot = await getDocs(customerQuery);
 
-    customers = custSnap.docs
-      .map(d => ({
-        id: Number(d.data().id || 0),
-        name: d.data().name || ''
-      }))
-      .filter(c => c.name)
-      .sort((a, b) => a.name.localeCompare(b.name));
+    customers = customerSnapshot.docs
+        .map(snapshot => ({ref: snapshot.ref, member: snapshot.data()}))
+        .filter(({member}) => selectableCustomer(member, clientId))
+        .map(({ref, member}) => ({
+            ref,
+            id: Number(member.id),
+            name: member.name.trim()
+        }))
+        .sort((left, right) => left.name.localeCompare(right.name));
   } catch (e) {
     console.warn('[invoice] customers load failed', e);
   }
@@ -146,7 +176,7 @@ export async function showAddInvoiceSheet(opts = {}) {
 
         <label class="add-label" for="iv-customer">${tr("Customer")}</label>
         <select class="add-input add-select" id="iv-customer">
-          <option value="">${tr("Select customer¦")}</option>
+          <option value="">${tr("Select customer")}</option>
           ${customers.map(c => `
             <option value="${c.id}">
               ${escapeHtml(c.name)}
@@ -411,8 +441,8 @@ sheet.querySelector('#iv-close').addEventListener('click', close);
     const dueDate =
       new Date(dueStr + 'T00:00:00').getTime();
 
-    const customerName =
-      customerSelect.selectedOptions[0]?.textContent.trim() || '';
+    const selectedCustomer = customers.find(customer => customer.id === selectedCustomerId);
+    const customerName = selectedCustomer?.name || '';
     const boatName =
       boatSelect.selectedOptions[0]?.textContent.trim() || '';
 
@@ -420,6 +450,8 @@ sheet.querySelector('#iv-close').addEventListener('click', close);
     save.textContent = tr('Saving¦');
 
     try {
+        await verifyCustomer(selectedCustomer, clientId);
+
       if (isEdit) {
         await runTransaction(db, async transaction => {
           checkBillingClient(clientId);

@@ -63,3 +63,32 @@
 .ml-visibility select { flex: 1; min-width: 0; min-height: 44px; padding: 8px 12px; color: var(--color-text-primary); background: var(--color-surface); border: 1px solid var(--color-text-muted); border-radius: 12px; font: inherit; }
 .ml-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .ml-state { color: var(--accent-teal, #26A69A); margin-top: 6px; }
+
+/* The demo uses the shared confirmation sheet above Manage Marinas. */
+.marina-manage-sheet[data-demo-confirming] ~ .confirm-sheet .confirm-title {
+    color: var(--color-text-primary);
+}
+
+.marina-manage-sheet[data-demo-confirming] ~ .confirm-sheet .confirm-message {
+    white-space: pre-line;
+}
+
+.marina-manage-sheet[data-demo-confirming] ~ .confirm-sheet {
+    max-height: 85vh;
+    overflow-y: auto;
+}
+
+@supports not (inset: 0) {
+    .marina-manage-sheet[data-demo-confirming] ~ .confirm-backdrop {
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+    }
+
+    .marina-manage-sheet[data-demo-confirming] ~ .confirm-sheet .confirm-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 12px;
+    }
+}

@@ -1,3 +1,4 @@
+import { confirmSheet } from '../ui/confirm.js';
 import { applyAppearance, readAppearance, saveAppearance } from '../appearance.js';
 import { italianUI as itUI } from '../i18n.js';
 import {confirmMarinaLifecycle, lifecycleText as lt} from './MarinaLifecycleSheet.js';
@@ -16,6 +17,62 @@ let openSheet = null;
 const buttonStyle = 'padding:12px;border:1px solid #737D89;border-radius:8px;background:var(--color-bg);color:var(--color-text-primary);font:inherit;cursor:pointer;';
 const inviteText = (en, ar) => getLanguage() === 'ar' ? ar : itUI(en);
 const inputStyle = 'box-sizing:border-box;width:100%;margin-top:5px;padding:11px;border:1px solid #737D89;border-radius:7px;background:var(--color-bg);color:var(--color-text-primary);font:inherit;';
+
+function demoButtonMarkup(marina, managedMarinas, demoCreated) {
+    const availableSource = Number(marina.id) === 5 &&
+        marina.role === 'admin' &&
+        Number(marina.isActive) === 1 &&
+        !marina.archived &&
+        marina.lifecycle !== 'DELETING';
+
+    if (!availableSource || demoCreated) {
+        return '';
+    }
+
+    const alreadyExists = managedMarinas.some((site) => site.name === 'MarinaControl Demo');
+
+    if (alreadyExists) {
+        return '';
+    }
+
+    const label = getLanguage() === 'it' ? 'Crea demo italiana' : 'Create Italian demo';
+
+    return `<button type="button" data-create-demo style="${buttonStyle}">${label}</button>`;
+}
+
+function demoConfirmation(italian, summary) {
+    const { readings, charges, unassignedReadings, historicalCharges, incompleteInvoices, skippedMaps } = summary;
+    const lines = italian ? [
+        'MarinaControl Demo (Italia) da Bandar Al Rowdha',
+        'Posti barca: ' + summary.berths + ' · Imbarcazioni: ' + summary.vessels,
+        'Letture: ' + readings + ' · Addebiti: ' + charges,
+        'Letture senza posto barca: ' + unassignedReadings,
+        'Addebiti solo nello storico: ' + historicalCharges
+    ] : [
+        'MarinaControl Demo (Italy) from Bandar Al Rowdha',
+        'Berths: ' + summary.berths + ' · Vessels: ' + summary.vessels,
+        'Readings: ' + readings + ' · Charges: ' + charges,
+        'Readings kept without a berth: ' + unassignedReadings,
+        'Charges kept as history only: ' + historicalCharges
+    ];
+
+    if (incompleteInvoices) {
+        lines.push(italian
+            ? 'Fatture con storico utenze incompleto: ' + incompleteInvoices
+            : 'Invoices kept with incomplete utility history: ' + incompleteInvoices);
+    }
+
+    if (skippedMaps) {
+        lines.push(italian ? 'Mappa non valida esclusa.' : 'Invalid berth map excluded.');
+    }
+
+    lines.push('');
+    lines.push(italian
+        ? 'Nomi e note saranno sostituiti. Importi in EUR senza conversione. Account, messaggi, allegati e credenziali sono esclusi.'
+        : 'Names and notes will be replaced. EUR sample amounts use no conversion. Accounts, messages, attachments and credentials are excluded.');
+
+    return lines.join('\n');
+}
 
 export function showManageMarinasSheet() {
   if (openSheet || !store.authUser) return;
@@ -92,7 +149,9 @@ export function showManageMarinasSheet() {
     if (priorFocus?.isConnected) priorFocus.focus();
   }
   function onKey(event) {
-    if (document.querySelector('.marina-lifecycle-confirm')) return;
+    if (sheet.hasAttribute('data-demo-confirming') || document.querySelector('.marina-lifecycle-confirm')) {
+        return;
+    }
     if (event.key === 'Escape') { event.preventDefault(); close(); }
     if (event.key !== 'Tab') return;
     const items = [...sheet.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled)')].filter(el => el.offsetParent !== null);
@@ -121,6 +180,7 @@ export function showManageMarinasSheet() {
         ${Number(m.id) !== sourceClientId && Number(m.isActive) === 1 && !m.archived ? `<button type="button" data-switch="${Number(m.id)}" style="${buttonStyle}margin-top:8px;">${t("Switch to Marina")}</button>` : ''}
         ${m.role === 'admin' && Number(m.isActive) === 1 && !m.archived ? `
           <div style="display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-top:8px;">
+            ${demoButtonMarkup(m, managed, sheet.hasAttribute('data-demo-created'))}
             <button type="button" data-invite="${Number(m.id)}" style="${buttonStyle}">${t("Show Invite Code")}</button>
             ${m.lifecycle !== 'DELETING' ? `<button type="button" data-header-logo="${Number(m.id)}" style="${buttonStyle}">${t('Header Logo')}</button>` : ''}
             ${m.lifecycle !== 'DELETING' ? `<button type="button" data-appearance-marina="${Number(m.id)}" style="${buttonStyle}" aria-controls="mmForm">${t('Appearance')}</button>` : ''}
@@ -136,6 +196,72 @@ export function showManageMarinasSheet() {
           </div>` : ''}
         ${m.role === 'admin' ? `<div class="ml-actions">${m.lifecycle === 'DELETING' ? (m.canResume ? `<button type="button" data-resume="${Number(m.id)}" style="${buttonStyle}">${lt('Resume deletion', 'استئناف الحذف')}</button>` : '') : `<button type="button" data-lifecycle="${m.archived ? 'RESTORE' : 'ARCHIVE'}" data-marina="${Number(m.id)}" style="${buttonStyle}color:var(--accent-teal,#26A69A);">${m.archived ? lt('Restore marina', 'استعادة المارينا') : lt('Archive marina', 'أرشفة المارينا')}</button><button type="button" data-lifecycle="DELETE" data-marina="${Number(m.id)}" style="${buttonStyle}color:var(--color-danger,#FF8A80);">${lt('Delete marina', 'حذف المارينا')}</button>`}</div>` : ''}
       </div>`).join('') || `<p class="ml-empty">${!hasManaged ? lt('Loading marinas…', 'جارٍ تحميل المارينات…') : visibility === 'archived' ? lt('No archived marinas.', 'لا توجد مارينات مؤرشفة.') : lt('No marinas in this view.', 'لا توجد مارينات في هذا العرض.')}</p>`;
+    const demoButton = $('#mmList').querySelector('[data-create-demo]');
+
+    if (demoButton) {
+        demoButton.onclick = async () => {
+            if (busy || sheet.hasAttribute('data-demo-confirming') || sheet.hasAttribute('data-demo-created')) {
+                return;
+            }
+
+            const italian = getLanguage() === 'it';
+
+            let preview;
+            const checking = italian ? 'Verifica dei dati…' : 'Checking the source marina…';
+
+            await run(async () => {
+                preview = await call('cloneItalianDemo', {
+                    sourceClientId: 5,
+                    preview: true
+                });
+                status('');
+            }, checking);
+
+            if (preview && !Number.isInteger(preview.summary?.unassignedReadings)) {
+                status(italian ? 'Aggiorna cloneItalianDemo.' : 'Update cloneItalianDemo before creating the demo.', true);
+                return;
+            }
+
+            if (!preview?.preview || !preview.revision || !sheet.isConnected || !demoButton.isConnected) {
+                return;
+            }
+
+            demoButton.focus();
+            sheet.setAttribute('data-demo-confirming', '');
+            let confirmed;
+
+            try {
+                confirmed = await confirmSheet({
+                    action: 'confirm',
+                    title: italian ? 'Crea demo italiana' : 'Create Italian demo',
+                    message: demoConfirmation(italian, preview.summary),
+                    cancelText: t('Cancel'),
+                    confirmText: italian ? 'Crea demo' : 'Create demo'
+                });
+            } finally {
+                sheet.removeAttribute('data-demo-confirming');
+            }
+
+            if (!confirmed || !sheet.isConnected || !demoButton.isConnected) {
+                return;
+            }
+
+            const progress = italian ? 'Creazione di MarinaControl Demo…' : 'Creating MarinaControl Demo…';
+
+            return run(async () => {
+                const result = await call('cloneItalianDemo', {
+                    sourceClientId: 5,
+                    revision: preview.revision,
+                    confirm: 'it-marinacontrol-demo'
+                });
+
+                sheet.setAttribute('data-demo-created', '');
+                demoButton.remove();
+                await loadAndSwitch(result.clientId);
+            }, progress);
+        };
+    }
+
     $('#mmList').querySelectorAll('[data-header-logo]').forEach(button => {
       button.onclick = () => {
         const marina = managed.find(m => Number(m.id) === Number(button.dataset.headerLogo));
@@ -256,7 +382,7 @@ export function showManageMarinasSheet() {
   }
   async function call(name, data) {
     validSession();
-    const timeout = /MarinaLifecycle|MarinaDeletion/.test(name) ? 550000 : 70000;
+    const timeout = /MarinaLifecycle|MarinaDeletion|cloneItalianDemo/.test(name) ? 550000 : 70000;
     const result = await httpsCallable(functions, name, {timeout})(data);
     validSession();
     return result.data;
