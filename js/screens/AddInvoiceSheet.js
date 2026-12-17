@@ -9,11 +9,40 @@ import { store } from '../store.js';
 import { toast } from '../ui/toast.js';
 import { logHistory } from '../util/history.js';
 import {
-  collection, query, where, getDocs, getDocFromServer, doc, runTransaction
+    collection, query, where, getDocs, getDocsFromServer, getDocFromServer, doc, runTransaction
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { db } from '../firebase.js';
 
 import { isVisibleMember } from '../util/MemberStatus.js';
+
+const unavailableBoatStates = new Set(['ARCHIVED', 'DELETING', 'DELETED']);
+
+function selectableInvoiceBoat(boat, clientId) {
+    return boat?.clientId === clientId
+        && boat.archived !== true
+        && !unavailableBoatStates.has(String(boat.lifecycle || '').trim().toUpperCase())
+        && Number.isSafeInteger(Number(boat.id))
+        && Number(boat.id) > 0
+        && typeof boat.name === 'string'
+        && boat.name.trim().length > 0;
+}
+
+async function verifyInvoiceBoat(selectedBoat, clientId) {
+    if (!selectedBoat) {
+        throw new Error(tr('Select a boat'));
+    }
+
+    const snapshot = await getDocFromServer(selectedBoat.ref);
+    checkBillingClient(clientId);
+    const boat = snapshot.data();
+
+    if (!selectableInvoiceBoat(boat, clientId)
+        || Number(boat.id) !== selectedBoat.id
+        || boat.name.trim() !== selectedBoat.name
+        || Number(boat.customerId || 0) !== selectedBoat.customerId) {
+        throw new Error(tr('This boat changed or is no longer available. Reopen the invoice.'));
+    }
+}
 
 function selectableCustomer(member, clientId) {
     return member?.clientId === clientId
@@ -104,26 +133,27 @@ export async function showAddInvoiceSheet(opts = {}) {
   }
 
   try {
-    const boatSnap = await getDocs(query(
-      collection(db, 'boats'),
-      where('clientId', '==', clientId)
-    ));
+    const boatQuery = query(
+        collection(db, 'boats'),
+        where('clientId', '==', clientId)
+    );
+    const boatSnapshot = await getDocsFromServer(boatQuery);
 
-    boats = boatSnap.docs
-      .map(d => {
-        const data = d.data();
-
-        return {
-          id: Number(data.id || 0),
-          name: data.name || '',
-          customerId: Number(data.customerId || 0),
-          isActive: data.isActive === true || Number(data.isActive) === 1
-        };
-      })
-      .filter(b => b.name)
-      .sort((a, b) => a.name.localeCompare(b.name));
-  } catch (e) {
-    console.warn('[invoice] boats load failed', e);
+    boats = boatSnapshot.docs
+        .map(snapshot => ({ref: snapshot.ref, boat: snapshot.data()}))
+        .filter(({boat}) => selectableInvoiceBoat(boat, clientId))
+        .map(({ref, boat}) => ({
+            ref,
+            id: Number(boat.id),
+            name: boat.name.trim(),
+            customerId: Number(boat.customerId || 0),
+            isActive: Number(boat.isActive) === 1
+        }))
+        .sort((left, right) => left.name.localeCompare(right.name));
+  } catch (error) {
+    console.warn('[invoice] boats load failed', error);
+    toast(tr('Could not verify the boat list. Reopen the invoice when online.'), {kind: 'error'});
+    return;
   }
 
   const requestedBoatId = Number(opts.boatId || store.activeBoatId || 0);
@@ -186,7 +216,7 @@ export async function showAddInvoiceSheet(opts = {}) {
 
         <label class="add-label" for="iv-boat">${tr("Boat")}</label>
         <select class="add-input add-select" id="iv-boat">
-          <option value="">${tr("Select boat¦")}</option>
+          <option value="">${tr("Select boat")}</option>
           ${boats.map(b => `
             <option value="${b.id}" data-customer="${b.customerId}">
               ${escapeHtml(b.name)}
@@ -443,14 +473,17 @@ sheet.querySelector('#iv-close').addEventListener('click', close);
 
     const selectedCustomer = customers.find(customer => customer.id === selectedCustomerId);
     const customerName = selectedCustomer?.name || '';
-    const boatName =
-      boatSelect.selectedOptions[0]?.textContent.trim() || '';
+    const selectedBoat = boats.find(boat => boat.id === boatId);
+    const boatName = selectedBoat?.name || '';
 
     save.disabled = true;
     save.textContent = tr('Saving¦');
 
     try {
-        await verifyCustomer(selectedCustomer, clientId);
+        await Promise.all([
+            verifyCustomer(selectedCustomer, clientId),
+            verifyInvoiceBoat(selectedBoat, clientId)
+        ]);
 
       if (isEdit) {
         await runTransaction(db, async transaction => {
