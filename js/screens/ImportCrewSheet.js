@@ -6,7 +6,7 @@ import { store } from '../store.js';
 import { toast } from '../ui/toast.js';
 import { importCrewFromRows } from '../db.js';
 
-export function showImportCrewSheet() {
+export function showImportCrewSheet(selectedBoatId = 0) {
   const backdrop = document.createElement('div');
   backdrop.className = 'sheet-backdrop';
 
@@ -57,11 +57,11 @@ Mike Brown,mike@email.com,Deckhand,Experienced</pre>
   sheet.querySelector('#icCancel').addEventListener('click', close);
   sheet.querySelector('#icChoose').addEventListener('click', () => {
     close();
-    pickAndImportCsv();
+    pickAndImportCsv(selectedBoatId);
   });
 }
 
-function pickAndImportCsv() {
+function pickAndImportCsv(selectedBoatId) {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = '.csv,.txt,text/csv';
@@ -84,7 +84,7 @@ function pickAndImportCsv() {
         return;
       }
 
-      runImportWithProgress(rows);
+      runImportWithProgress(rows, selectedBoatId);
     } catch (err) {
       console.error('[csv crew] read failed', err);
       showResultModal({
@@ -140,7 +140,7 @@ function splitCsvLine(line) {
   return result;
 }
 
-async function runImportWithProgress(rows) {
+async function runImportWithProgress(rows, selectedBoatId) {
   const backdrop = document.createElement('div');
   backdrop.className = 'confirm-backdrop is-open';
 
@@ -172,7 +172,7 @@ async function runImportWithProgress(rows) {
         progressEl.textContent = `${processed} of ${total}  ·  ${done} added, ${skipped} skipped`;
         barEl.style.width = pct + '%';
       },
-      store.assignedYacht?.id
+      store.assignedYacht?.id || selectedBoatId
     );
 
     progressEl.textContent = tr('Done');

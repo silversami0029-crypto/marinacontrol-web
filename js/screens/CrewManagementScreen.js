@@ -76,8 +76,22 @@ export function mountCrewManagementScreen() {
     </button>
   `;
 
-  document.getElementById('cmBack').addEventListener('click', () => {
-    location.hash = store.assignedYacht ? '#/my-yacht' : '#/boats';
+    const params = new URLSearchParams(location.hash.split('?')[1] || '');
+    const boatId = Number(store.assignedYacht?.id || params.get('boatId') || 0);
+    const boat = store.assignedYacht || (boatId && store.boatsFull.find(item => Number(item.id) === boatId));
+
+    if (boatId) {
+        const name = boat?.name || `${tr('Boat')} #${boatId}`;
+        screen.querySelector('.cm-pill').textContent = `${tr('Crew')} · ${name}`;
+        document.getElementById('cmFabAdd').disabled = !boat;
+    }
+
+    document.getElementById('cmBack').addEventListener('click', () => {
+        if (store.assignedYacht) {
+            location.hash = '#/my-yacht';
+        } else {
+            location.hash = boatId ? `#/boat-dashboard?boatId=${boatId}` : '#/boats';
+        }
   });
 
 const cmHelpBtn = document.getElementById('cmHelp');
@@ -99,12 +113,14 @@ if (cmHelpBtn) cmHelpBtn.addEventListener('click', showCrewHelp);
 
   document.getElementById('cmSearchInput').addEventListener('input', renderList);
 
-  document.getElementById('cmFabAdd').addEventListener('click', showAddCrewChooser);
+    document.getElementById('cmFabAdd').addEventListener('click', () => {
+        showAddCrewChooser(boatId);
+    });
 
-  subscribeToCrew();
+    subscribeToCrew(boatId);
 }
 
-function subscribeToCrew() {
+function subscribeToCrew(boatId) {
   const clientId = Number(store.activeClientId);
   if (!clientId) {
     document.getElementById('cmList').innerHTML =
@@ -115,7 +131,7 @@ function subscribeToCrew() {
   const q = query(
     collection(db, 'crew'),
     where('clientId', '==', clientId),
-    ...(store.assignedYacht ? [where('boatId', '==', store.assignedYacht.id)] : [])
+    ...(boatId ? [where('boatId', '==', boatId)] : [])
   );
 
   unsubscribe = onSnapshot(q, (snap) => {

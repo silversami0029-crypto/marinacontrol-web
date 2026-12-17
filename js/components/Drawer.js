@@ -9,10 +9,7 @@ import { showManageMarinasSheet } from '../screens/ManageMarinasSheet.js';
 import { store } from '../store.js';
 import { toast } from '../ui/toast.js';
 import { showAboutSheet } from '../screens/AboutSheet.js';
-import {
-  collection, query, where, getDocs
-} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
-import { db } from '../firebase.js';
+
 
 const ICONS = {
   quick: `<svg class="drawer-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
@@ -181,15 +178,9 @@ export function initDrawer() {
             const { showAddInvoiceSheet } = await import('../screens/AddInvoiceSheet.js');
             if (current()) await showAddInvoiceSheet({ clientId: Number(store.activeClientId) });
           } else if (action === 'add-task') {
-            const boat = await resolveActiveBoat(current);
-            if (!current()) return;
-            if (!boat) {
-              toast(tr('Activate a boat first'), { kind: 'error' });
-              return;
-            }
-            const { showAddTaskSheet } = await import('../screens/AddTaskSheet.js');
+            const { showQuickTaskSheet } = await import('../screens/AddTaskSheet.js');
             if (current()) {
-              showAddTaskSheet({ boatId: Number(boat.id), boatName: boat.name || boat.boatName || '' });
+                await showQuickTaskSheet(current);
             }
           } else {
             const anchor = document.getElementById('screen')?.firstElementChild;
@@ -424,44 +415,4 @@ function escapeAttr(value) {
     .replace(/&/g, '&amp;')
     .replace(/"/g, '&quot;');
 }
-async function resolveActiveBoat(current) {
-  const clientId = Number(store.activeClientId || 0);
-  if (!clientId) return null;
 
-  const snapshot = await getDocs(query(
-    collection(db, 'boats'),
-    where('clientId', '==', clientId)
-  ));
-
-  if (!current()) return null;
-  const boats = snapshot.docs.map(document => document.data());
-  const storedId = Number(store.activeBoatId || 0);
-
-  const activeBoat =
-    boats.find(boat => Number(boat.id) === storedId) ||
-    boats.find(boat =>
-      boat.isActive === true ||
-      Number(boat.isActive) === 1
-    );
-
-  if (!activeBoat) return null;
-
-  store.activeBoatId = Number(activeBoat.id);
-
-  if (Array.isArray(store.boatsFull)) {
-    const index = store.boatsFull.findIndex(
-      boat => Number(boat.id) === Number(activeBoat.id)
-    );
-
-    if (index >= 0) {
-      store.boatsFull[index] = {
-        ...store.boatsFull[index],
-        ...activeBoat
-      };
-    } else {
-      store.boatsFull.push(activeBoat);
-    }
-  }
-
-  return activeBoat;
-}

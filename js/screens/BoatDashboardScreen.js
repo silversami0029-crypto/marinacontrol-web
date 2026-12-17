@@ -245,21 +245,7 @@ export function mountBoatDashboardScreen(assignedYacht = null) {
   grid.querySelectorAll('button.dash-tile').forEach(el => {
     el.addEventListener('click', () => {
       const type = el.dataset.type;
-      const label = TILES.find(t => t.type === type)?.label || type;
-
-      if (assignedYacht || type === 'checklists') {
-        location.hash = `#/${type}?boatId=${boatId}`;
-        return;
-      }
-      if (type === 'maintenance') { location.hash = `#/maintenance?boatId=${boatId}`; return; }
-      if (type === 'crew')        { location.hash = '#/crew';        return; }
-      if (type === 'documents')   { location.hash = `#/documents?boatId=${boatId}`;   return; }
-      if (type === 'safety')      { location.hash = `#/safety?boatId=${boatId}`;      return; }
-      if (type === 'equipment')   { location.hash = '#/equipment';   return; }
-      if (type === 'inventory')   { location.hash = '#/inventory';   return; }
-      if (type === 'tasks')   { location.hash = '#/tasks';   return; }
-
-      toast(tr("ui.comingSoon", {label:tr(label)}));
+      location.hash = `#/${type}?boatId=${boatId}&from=boat-dashboard`;
     });
   });
 

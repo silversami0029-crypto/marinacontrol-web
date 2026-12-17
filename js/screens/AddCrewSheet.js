@@ -9,7 +9,7 @@ import { createCrewMember } from '../db.js';
 import { collection, query, where, getDocs } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { db } from '../firebase.js';
 
-export function showAddCrewChooser() {
+export function showAddCrewChooser(selectedBoatId = 0) {
   const backdrop = document.createElement('div');
   backdrop.className = 'sheet-backdrop';
 
@@ -103,18 +103,18 @@ sheet.querySelector('#cr-close').addEventListener('click', close);
 
   sheet.querySelector('#acsAddSingle').addEventListener('click', () => {
     close();
-    setTimeout(showAddCrewForm, 250);
+    setTimeout(() => showAddCrewForm(selectedBoatId), 250);
   });
 
   sheet.querySelector('#acsBulkImport').addEventListener('click', () => {
     close();
     setTimeout(() => {
-      import('./ImportCrewSheet.js').then(m => m.showImportCrewSheet());
+      import('./ImportCrewSheet.js').then(m => m.showImportCrewSheet(selectedBoatId));
     }, 250);
   });
 }
 
-function showAddCrewForm() {
+function showAddCrewForm(selectedBoatId) {
   const backdrop = document.createElement('div');
   backdrop.className = 'sheet-backdrop';
 
@@ -189,7 +189,7 @@ function showAddCrewForm() {
     save.textContent = tr('Adding…');
 
     try {
-      await createCrew({ name, email, role, notes });
+      await createCrew({ name, email, role, notes }, selectedBoatId);
       close();
       toast(tr(`Crew added: ${name}`), { kind: 'success' });
     } catch (err) {
@@ -210,16 +210,20 @@ function showAddCrewForm() {
 /* ============================================================
    CREATE
    ============================================================ */
-async function createCrew({ name, email, role, notes }) {
+async function createCrew({ name, email, role, notes }, selectedBoatId) {
   const clientId = Number(store.activeClientId);
   const uid = store.authUser?.uid;
   const userId = store.userProfile?.userId;
   if (!clientId || !uid) throw new Error(tr('No active client'));
 
-  // Find active boat to associate
+  // Prefer the dashboard boat after checking yacht access.
   const yachtMode = store.activeMarina?.clientType === 'yacht_operator';
   let boatId = Number(store.assignedYacht?.id || 0);
   if (yachtMode && !boatId) throw new Error(tr('No assigned yacht'));
+    if (!boatId && selectedBoatId) {
+        boatId = selectedBoatId;
+    }
+
   if (!boatId) try {
     const boatsSnap = await getDocs(
       query(

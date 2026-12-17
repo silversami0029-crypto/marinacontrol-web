@@ -153,8 +153,13 @@ if (unsubscribeBoats) {
  /* back arrow*/
 
  document.getElementById('chBack')?.addEventListener('click', () => {
-   if (store.assignedYacht) location.hash = '#/my-yacht';
-   else history.back();
+    if (store.assignedYacht) {
+        location.hash = '#/my-yacht';
+    } else if (urlBoatId && params.get('from') === 'boat-dashboard') {
+        location.hash = `#/boat-dashboard?boatId=${urlBoatId}`;
+    } else {
+        history.back();
+    }
  });
 
   document.getElementById('chAdd')?.addEventListener('click', () => {
@@ -212,15 +217,22 @@ if (unsubscribeBoats) {
       renderList();
     });
 
-  if (store.assignedYacht) {
-    boatFilter = Number(store.assignedYacht.id);
-    const select = document.getElementById('chBoatSelect');
-    currentBoats = [store.assignedYacht];
-    populateBoatDropdown();
-    select.disabled = true;
-  } else {
-    subscribeToBoats();
-  }
+    const dashboardBoat = store.assignedYacht || (
+        params.get('from') === 'boat-dashboard'
+            ? store.boatsFull.find(boat => Number(boat.id) === urlBoatId)
+            : null
+    );
+
+    if (dashboardBoat) {
+        boatFilter = Number(dashboardBoat.id);
+        screen.querySelector('.eq-pill').textContent = `${tr('Checklists')} · ${dashboardBoat.name}`;
+        currentBoats = [dashboardBoat];
+        populateBoatDropdown();
+        document.getElementById('chBoatSelect').disabled = true;
+    } else {
+        subscribeToBoats();
+    }
+
   subscribeToChecklists();
 }
 

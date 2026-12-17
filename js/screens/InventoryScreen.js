@@ -89,8 +89,13 @@ export function mountInventoryScreen() {
    /* back arrow*/
 
  document.getElementById('invBack')?.addEventListener('click', () => {
-   if (store.assignedYacht) location.hash = '#/my-yacht';
-   else history.back();
+    if (store.assignedYacht) {
+        location.hash = '#/my-yacht';
+    } else if (urlBoatId && params.get('from') === 'boat-dashboard') {
+        location.hash = `#/boat-dashboard?boatId=${urlBoatId}`;
+    } else {
+        history.back();
+    }
  });
 
   const invHelpBtn = document.getElementById('invHelp');
