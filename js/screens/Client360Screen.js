@@ -1,3 +1,4 @@
+import { isVisibleMember, memberStatuses, normalizeMemberStatus } from '../util/MemberStatus.js';
 import { mountClientCommunicationHistory } from './ClientCommunicationHistory.js';
 import {safetyAvailability} from '../util/SafetyAvailability.js';
 import {safetyLabel as safetyText, safetyStateLabel} from './SafetyAvailabilityLabels.js';
@@ -68,172 +69,260 @@ const HEADER_HTML = `
   </div>
 `;
 
+const memberStatusLabels = {
+  fr: ['Actif', 'Retiré', 'Résilié', 'Abandonné'],
+  el: ['Ενεργό', 'Αποσύρθηκε', 'Τερματίστηκε', 'Εγκαταλείφθηκε'],
+  it: ['Attivo', 'Ritirato', 'Terminato', 'Abbandonato'],
+  tr: ['Aktif', 'Geri çekildi', 'Sonlandırıldı', 'Terk edildi'],
+  ar: ['نشط', 'منسحب', 'منهى', 'متروك']
+};
+
+
+function availableBoat(boat) {
+    return !boat.archived && !['ARCHIVED', 'DELETING', 'DELETED'].includes(boat.lifecycle);
+}
+
+function memberKey(value) {
+    return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
 export async function mountClient360Screen() {
-  const screen = document.getElementById('screen');
-  const version = ++generation;
-  const hash = location.hash;
-  const uid = store.authUser?.uid;
-  const role = store.activeRole;
-  const current = () => version === generation && hash === location.hash && screen.isConnected
-    && uid === store.authUser?.uid && role === store.activeRole && !store.marinaSwitching && clientId === Number(store.activeClientId);
+    const screen = document.getElementById('screen');
+    const version = ++generation;
+    const clientId = Number(store.activeClientId);
+    const uid = store.authUser?.uid;
+    const role = store.activeRole;
+    let route = location.hash;
+    const params = new URLSearchParams(route.split('?')[1] || '');
+    const current = () => version === generation && route === location.hash
+        && screen.isConnected && uid === store.authUser?.uid && role === store.activeRole
+        && !store.marinaSwitching && clientId === Number(store.activeClientId);
 
-  const params = new URLSearchParams(location.hash.split('?')[1] || '');
-  let customerId = Number(params.get('customerId') || 0);
+    if (!clientId) {
+        screen.textContent = tr('No client assigned');
+        return;
+    }
 
-  currentSearchQuery = '';
-
-  const clientId = Number(store.activeClientId);
-  if (!clientId) {
-    screen.innerHTML = `<div class="boats-empty"><h2>${tr("No client assigned")}</h2></div>`;
-    return;
-  }
-
-  /* ------------------------------------------------------------
-     No customerId in URL → resolve from active boat
-     ------------------------------------------------------------ */
-  if (!customerId) {
+    const language = String(uiLocale()).split('-')[0];
+    const labels = {
+        en: ['Member', 'Name, email or boat', 'Select member', 'No matches'],
+        it: ['Socio', 'Nome, email o barca', 'Seleziona socio', 'Nessun risultato'],
+        fr: ['Membre', 'Nom, e-mail ou bateau', 'Choisir un membre', 'Aucun résultat'],
+        tr: ['Üye', 'Ad, e-posta veya tekne', 'Üye seçin', 'Sonuç yok'],
+        el: ['Μέλος', 'Όνομα, email ή σκάφος', 'Επιλέξτε μέλος', 'Χωρίς αποτελέσματα'],
+        ar: ['العضو', 'الاسم أو البريد أو القارب', 'اختر عضواً', 'لا توجد نتائج']
+    };
+    const [label, hint, prompt, empty] = labels[language] || labels.en;
+    const fieldStyle = 'min-width:0;width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--color-divider);border-radius:10px;color:inherit;background:var(--color-surface);font:inherit';
     screen.innerHTML = HEADER_HTML + `
-      <div class="boats-loading"><div class="spinner-ring"></div></div>
-    `;
+        <div class="c360-body">
+            <div class="c360-card">
+                <button type="button" id="memberToggle" class="c360-client-name"
+                    style="display:flex;align-items:center;justify-content:space-between;width:100%;background:none;border:0;padding:0;text-align:start;color:inherit;cursor:pointer"
+                    aria-expanded="false" aria-controls="memberPanel" disabled>
+                    <span id="memberName" style="overflow-wrap:anywhere">${prompt}</span>
+                    <span aria-hidden="true">⌄</span>
+                </button>
+                <div id="memberPanel" hidden style="margin-block:10px">
+                    <input id="memberQuery" type="search" autocomplete="off" style="${fieldStyle};margin-bottom:6px"
+                        aria-label="${hint}" placeholder="${hint}">
+                    <select id="memberChoice" size="5" aria-label="${label}" style="${fieldStyle};height:auto"></select>
+                </div>
+                <div id="memberDetails"></div>
+            </div>
+            <div id="c360Body"><div class="boats-loading"><div class="spinner-ring"></div></div></div>
+        </div>`;
+
+    const input = screen.querySelector('#memberQuery');
+    const select = screen.querySelector('#memberChoice');
+    const body = screen.querySelector('#c360Body');
+    const toggle = screen.querySelector('#memberToggle');
+    const panel = screen.querySelector('#memberPanel');
+    const heading = screen.querySelector('#memberName');
+    const details = screen.querySelector('#memberDetails');
+    const activity = screen.querySelector('#c360SearchToggle');
+    activity.disabled = true;
+    let request = 0;
+    let selected = 0;
     wireHeader({
-      onSearch: null,
-      onBack: () => {
-        if (window.history.length > 1) {
-          window.history.back();
-        } else {
-          location.hash = '#/customer-directory';
+        onBack: () => history.back(),
+        onSearch: query => {
+            if (!current() || activity.disabled) return;
+            currentSearchQuery = query;
+            render();
         }
-      }
     });
 
-    let activeBoat = null;
+    const readRows = async name => {
+        const snapshot = await getDocs(query(
+            collection(db, name),
+            where('clientId', '==', clientId)
+        ));
+        return snapshot.docs.map(doc => ({
+            ...doc.data(),
+            _docId: doc.id,
+            id: Number(doc.data().id ?? doc.id)
+        }));
+    };
+
     try {
-      if (store.activeBoatId) {
-        const snap = await getDocs(query(
-          collection(db, 'boats'),
-          where('clientId', '==', clientId),
-          where('id', '==', Number(store.activeBoatId))
-        ));
+        const [customers, boats] = await Promise.all([readRows('customers'), readRows('boats')]);
         if (!current()) return;
-        if (!snap.empty) {
-          activeBoat = { ...snap.docs[0].data(), _docId: snap.docs[0].id };
+        const names = new Map();
+        for (const boat of boats) {
+            const owner = Number(boat.customerId);
+            if (!names.has(owner)) names.set(owner, []);
+            names.get(owner).push(boat.name);
         }
-      }
 
-      if (!activeBoat) {
-        const snap = await getDocs(query(
-          collection(db, 'boats'),
-          where('clientId', '==', clientId),
-          where('isActive', 'in', [true, 1])
-        ));
-        if (!current()) return;
-        if (!snap.empty) {
-          activeBoat = { ...snap.docs[0].data(), _docId: snap.docs[0].id };
-        }
-      }
-
-      if (!activeBoat) {
-        screen.innerHTML = `
-          <div class="c360-empty">
-            <div class="c360-empty-inner">
-              <h2>${tr("No active boat")}</h2>
-              <p>${tr("Set a boat as active to view its customer.")}</p>
-              <button type="button" class="c360-empty-btn" id="c360OpenBoats">${tr("Open Boats")}</button>
-            </div>
-          </div>
-        `;
-        document.getElementById('c360OpenBoats').addEventListener('click', () => {
-          location.hash = '#/boats';
+        const members = customers.filter(member => isVisibleMember(member)
+            && Number.isSafeInteger(member.id) && member.id > 0);
+        members.sort((a, b) => String(a.name || '').localeCompare(b.name || '', uiLocale()));
+        const options = members.map(member => {
+            const status = normalizeMemberStatus(member.memberStatus) || member.memberStatus;
+            const index = memberStatuses.indexOf(status);
+            const localized = memberStatusLabels[language]?.[index] || status;
+            const name = member.name || tr('Unnamed');
+            return {
+                id: member.id,
+                name,
+                text: [name, localized, member.email || '#' + member.id].join(' · '),
+                key: memberKey([name, member.email, ...(names.get(member.id) || [])].join(' '))
+            };
         });
-        return;
-      }
 
-      customerId = Number(activeBoat.customerId || 0);
-    } catch (err) {
-      if (!current()) return;
-      console.error('[360] active boat lookup failed', err);
-      screen.innerHTML = `<div class="boats-empty"><h2>${tr("Couldn't resolve active boat")}</h2></div>`;
-      return;
-    }
-
-    /* Active boat has no customer → assign flow */
-    if (!customerId) {
-      const fullBoat = activeBoat;
-      screen.innerHTML = `
-        <div class="c360-empty">
-          <div class="c360-empty-inner">
-            <h2>${tr("No customer linked")}</h2>
-            <p>${tr("The active boat has no customer assigned.")}</p>
-            <button type="button" class="c360-empty-btn" id="c360AssignCustomer">${tr("Assign Customer")}</button>
-          </div>
-        </div>
-      `;
-
-      document.getElementById('c360AssignCustomer').addEventListener('click', async () => {
-        const custSnap = await getDocs(query(
-          collection(db, 'customers'),
-          where('clientId', '==', clientId)
-        ));
-        if (!current()) return;
-        const customers = custSnap.docs
-          .map(d => ({ _docId: d.id, ...d.data(), id: Number(d.data().id || 0) }))
-          .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-
-        showAssignCustomerSheet({
-          boat: fullBoat,
-          customers,
-          onAssign: async (pickedCustomerId) => {
-            try {
-              const userId = store.userProfile?.userId || 0;
-              if (!current()) return;
-              if (!fullBoat._docId) throw new Error('Boat no longer available');
-              await assignCustomerToBoat(fullBoat._docId, pickedCustomerId, userId);
-              if (!current()) return;
-              toast(tr('Customer assigned'), { kind: 'success' });
-              location.hash = `#/client-360?customerId=${pickedCustomerId}`;
-
-            } catch (err) {
-              if (!current()) return;
-              console.error('[360 assign] failed', err);
-              toast(tr('Failed to assign customer'), { kind: 'error' });
+        function filterOptions() {
+            const term = memberKey(input.value.trim());
+            const matches = options.filter(option => option.key.includes(term));
+            const placeholder = new Option(matches.length ? prompt : empty, '');
+            placeholder.disabled = true;
+            select.replaceChildren(placeholder);
+            for (const option of matches) {
+                select.add(new Option(option.text, String(option.id)));
             }
-          }
+            select.value = !term && selected ? String(selected) : '';
+            select.disabled = !matches.length;
+            select.size = Math.max(2, Math.min(6, matches.length + 1));
+        }
+
+        function setOpen(open) {
+            panel.hidden = !open;
+            toggle.setAttribute('aria-expanded', String(open));
+            if (open) {
+                input.value = '';
+                filterOptions();
+                input.focus();
+            } else {
+                toggle.focus();
+            }
+        }
+
+        toggle.disabled = !members.length;
+        toggle.addEventListener('click', () => setOpen(panel.hidden));
+        panel.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                setOpen(false);
+            }
         });
-      });
-      return;
+        toggle.parentElement.addEventListener('focusout', event => {
+            if (event.relatedTarget && !toggle.parentElement.contains(event.relatedTarget)) {
+                panel.hidden = true;
+                toggle.setAttribute('aria-expanded', 'false');
+            }
+        });
+
+        async function openProfile(id, updateRoute) {
+            if (!current() || !options.some(option => option.id === id)) return;
+            if (updateRoute) {
+                params.set('customerId', String(id));
+                history.replaceState(history.state, '', '#/client-360?' + params);
+                route = location.hash;
+            }
+            const token = ++request;
+            const valid = () => current() && token === request;
+            if (!panel.hidden) setOpen(false);
+            selected = id;
+            heading.textContent = options.find(option => option.id === id).name;
+            details.replaceChildren();
+            input.value = '';
+            filterOptions();
+            currentSearchQuery = '';
+            currentCustomer = null;
+            activity.disabled = true;
+            screen.querySelector('#c360SearchInput').value = '';
+            screen.querySelector('#c360SearchBar').hidden = true;
+            screen.querySelector('#c360Header').hidden = false;
+            body.innerHTML = '<div class="boats-loading"><div class="spinner-ring"></div></div>';
+            try {
+                await loadAll(clientId, id, valid);
+                if (!valid()) return;
+                if (currentCustomer) {
+                    heading.textContent = currentCustomer.name || tr('Unnamed');
+                    details.innerHTML = renderClientCard(currentCustomer);
+                } else {
+                    heading.textContent = prompt;
+                }
+                render();
+                activity.disabled = !currentCustomer;
+            } catch (error) {
+                if (!valid()) return;
+                console.error('[360] profile unavailable', error);
+                body.textContent = tr("Couldn't load client view");
+            }
+        }
+
+        input.addEventListener('input', filterOptions);
+        input.addEventListener('keydown', event => {
+            if (event.key === 'Enter' && select.options.length === 2) {
+                event.preventDefault();
+                openProfile(Number(select.options[1].value), true);
+            } else if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                select.focus();
+            }
+        });
+        select.addEventListener('change', () => openProfile(Number(select.value), true));
+        filterOptions();
+
+        const active = boats.find(boat => availableBoat(boat) && boat.id === Number(store.activeBoatId))
+            || boats.find(boat => availableBoat(boat) && (boat.isActive === true || boat.isActive === 1));
+        const explicit = params.has('customerId');
+        const initial = Number(explicit ? params.get('customerId') : active?.customerId);
+        if (options.some(option => option.id === initial)) {
+            await openProfile(initial, false);
+            return;
+        }
+
+        if (members.length) setOpen(true);
+        body.textContent = explicit ? tr('Customer not found') : (members.length ? prompt : empty);
+        if (!explicit && active && !Number(active.customerId) && members.length) {
+            body.innerHTML = `<div class="c360-card">
+                <p>${tr('The active boat has no customer assigned.')} · ${escapeHtml(active.name)}</p>
+                <button type="button" class="c360-empty-btn" id="c360AssignCustomer">${tr('Assign Customer')}</button>
+            </div>`;
+            body.querySelector('button').addEventListener('click', () => {
+                if (!current()) return;
+                showAssignCustomerSheet({
+                    boat: active,
+                    customers: members,
+                    onAssign: async id => {
+                        if (!current() || selected || !members.some(member => member.id === Number(id))) return;
+                        try {
+                            await assignCustomerToBoat(active._docId, id, store.userProfile?.userId || 0);
+                            if (current() && !selected) location.hash = '#/client-360?customerId=' + id;
+                        } catch (error) {
+                            if (current()) toast(tr('Failed to assign customer'), { kind: 'error' });
+                        }
+                    }
+                });
+            });
+        }
+    } catch (error) {
+        if (!current()) return;
+        console.error('[360] member list unavailable', error);
+        body.textContent = tr("Couldn't load client view");
     }
-  }
-
-  /* ------------------------------------------------------------
-     Full render with customerId
-     ------------------------------------------------------------ */
-  screen.innerHTML = HEADER_HTML + `
-    <div class="c360-body" id="c360Body">
-      <div class="boats-loading"><div class="spinner-ring"></div></div>
-    </div>
-  `;
-
-  wireHeader({
-    onSearch: (query) => {
-      currentSearchQuery = query;
-      render();
-    },
-    onBack: () => history.back()
-  });
-
-  try {
-    await loadAll(clientId, customerId, current);
-    if (current()) render();
-  } catch (err) {
-    if (!current()) return;
-    console.error('[360] load failed', err);
-    document.getElementById('c360Body').innerHTML = `
-      <div class="boats-empty">
-        <h2>${tr("Couldn't load client view")}</h2>
-        <p>${escapeHtml(err.message || itUI('Unknown error'))}</p>
-      </div>
-    `;
-  }
 }
 
 /* ============================================================
@@ -286,7 +375,7 @@ async function loadAll(clientId, customerId, current) {
       where('id', '==', customerId)
     )
   );
-  currentCustomer = custSnap.empty
+  currentCustomer = custSnap.empty || !isVisibleMember(custSnap.docs[0].data())
     ? null
     : { ...custSnap.docs[0].data(), _docId: custSnap.docs[0].id };
 
@@ -543,7 +632,6 @@ function render() {
 
   body.innerHTML = `
     ${alerts.length ? renderAlerts(alerts) : ''}
-    ${renderClientCard(c)}
     ${renderBoatsCard()}
     ${renderBerthCard()}
     ${renderBookingHistory()}
@@ -565,7 +653,11 @@ function render() {
       const action = el.dataset.action;
 
       if (action === 'maintenance') {
-        location.hash = '#/maintenance?scope=boat';
+        const boats = currentBoats.filter(availableBoat);
+        const id = boats.length === 1 ? boats[0].id : Number(body.querySelector('#maintenanceBoat')?.value);
+        if (id && boats.some(boat => boat.id === id)) {
+            location.hash = '#/maintenance?boatId=' + id;
+        }
         return;
       }
 
@@ -736,15 +828,10 @@ function renderClientCard(c) {
     : '';
 
   return `
-    <div class="c360-card">
-      <div class="c360-client-head">
-        <div class="c360-client-name">${escapeHtml(c.name || tr('Unnamed'))}</div>
-        ${c.isPreferred ? '<span class="c360-star">★</span>' : ''}
-      </div>
+      ${c.isPreferred ? '<span class="c360-star">★</span>' : ''}
       ${c.email ? `<div class="c360-line">${escapeHtml(c.email)}</div>` : ''}
       ${c.phone ? `<div class="c360-line">${escapeHtml(c.phone)}</div>` : ''}
       ${since ? `<div class="c360-line c360-line-dim">${tr("Member since")} ${escapeHtml(since)}</div>` : ''}
-    </div>
   `;
 }
 
@@ -1155,9 +1242,14 @@ function renderComingNextCard(title, message) {
    QUICK ACTIONS
    ============================================================ */
 function renderQuickActions() {
+  const boats = currentBoats.filter(boat => availableBoat(boat) && boat.id > 0);
   return `
     <div class="c360-actions">
-      <button type="button" class="c360-action" data-action="maintenance" data-label="Maintenance">${tr("🔧 Maintenance")}</button>
+      ${boats.length > 1 ? `
+        <select id="maintenanceBoat" class="c360-action" aria-label="${tr('Boat')}">
+          ${boats.map(boat => `<option value="${boat.id}">${escapeHtml(boat.name)}</option>`).join('')}
+        </select>` : ''}
+      <button type="button" ${boats.length ? '' : 'disabled'} class="c360-action" data-action="maintenance" data-label="Maintenance">${tr("🔧 Maintenance")}</button>
       <button type="button" class="c360-action" data-action="notes" data-label="Notes">${tr("📝 Notes")}</button>
       <button type="button" class="c360-action" data-action="invoice" data-label="Invoice">${tr("💷 Invoice")}</button>
       <button type="button" class="c360-action" data-action="berth" data-label="Berth">${tr("⚓ Berth")}</button>

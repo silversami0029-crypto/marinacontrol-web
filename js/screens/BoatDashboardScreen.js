@@ -117,15 +117,26 @@ const TILES = [
 
 /* ---------- Collection mapping ---------- */
 const COUNT_SOURCES = {
-  maintenance: { collection: 'maintenance', filterIncomplete: true },
-  crew:        { collection: 'crew' },
-  documents:   { collection: 'documents' },
-  safety:      { collection: 'safety_items', filterActive: true },
-  equipment:   { collection: 'equipment' },
-  inventory:   { collection: 'inventory' },
-  tasks:       { collection: 'tasks', filterDeleted: true },
-  checklists:  { collection: 'checklists' },
-  tasks:       { collection: 'tasks' }
+    maintenance: {
+        collection: 'maintenance',
+        visible: item => item.archived !== true
+    },
+    crew: {
+        collection: 'crew',
+        visible: item => Boolean(item.name && item.name.trim())
+    },
+    documents: { collection: 'documents' },
+    safety: {
+        collection: 'safety_items',
+        visible: item => item.status !== 'DELETED'
+    },
+    equipment: { collection: 'equipment' },
+    inventory: { collection: 'inventory' },
+    tasks: {
+        collection: 'tasks',
+        visible: item => item.status !== 'DELETED'
+    },
+    checklists: { collection: 'checklists' }
 };
 
 /* ============================================================
@@ -277,14 +288,9 @@ async function loadCounts(boatId, grid, reportUnavailable) {
           where('boatId', '==', Number(boatId))
         );
         const snap = await getDocs(q);
-        let n = 0;
-        snap.forEach(d => {
-          const data = d.data();
-          if (src.filterIncomplete && (data.completed || data.status === 'COMPLETED')) return;
-          if (src.filterActive && data.status === 'DELETED') return;
-          n++;
-        });
-        counts[type] = n;
+        counts[type] = src.visible
+            ? snap.docs.filter(doc => src.visible(doc.data())).length
+            : snap.size;
       } catch {
         counts[type] = reportUnavailable ? null : 0;
       }
@@ -322,7 +328,7 @@ async function computeStatuses(boatId, clientId) {
     let overdue = 0, upcoming = 0;
     snap.forEach(d => {
       const x = d.data();
-      if (x.completed || x.status === 'COMPLETED') return;
+      if (x.archived === true || x.completed || x.status === 'COMPLETED') return;
       if (x.status === 'DEFERRED' || x.status === 'CANCELLED') return;
       if (!x.date) return;
       const due = new Date(x.date + 'T00:00:00').getTime();
