@@ -17,12 +17,16 @@ import { db } from '../firebase.js';
 let stopLifecycle = null;
 let stopFleetDocuments = null;
 let loadGeneration = 0;
+let fleetLoadingHost = null;
 export function unmountFleetScreen() {
   stopLifecycle?.();
   stopLifecycle = null;
   stopFleetDocuments?.();
   stopFleetDocuments = null;
   loadGeneration++;
+    fleetLoadingHost?.parentElement?.removeAttribute('aria-busy');
+    fleetLoadingHost?.remove();
+    fleetLoadingHost = null;
 }
 let fleetFilter = 'all';   // 'all' | 'attention' | 'critical'
 let tileStatus = {};
@@ -121,6 +125,14 @@ export function mountFleetScreen() {
   unmountFleetScreen();
   const screen = document.getElementById('screen');
 
+    const loadingStylesHref = new URL('../../css/yard-storage.css', import.meta.url).href;
+    if (![...document.querySelectorAll('link')].some((link) => link.href === loadingStylesHref)) {
+        const loadingStyles = document.createElement('link');
+        loadingStyles.rel = 'stylesheet';
+        loadingStyles.href = loadingStylesHref;
+        document.head.append(loadingStyles);
+    }
+
   fleetFilter = 'all';
   tileStatus = {};
 
@@ -155,12 +167,12 @@ export function mountFleetScreen() {
           <span class="fleet-compliance-warning">⚠</span>
 
           <span class="fleet-compliance-actions"
-                id="fleetComplianceActions">${tr("0 actions")}</span>
+                id="fleetComplianceActions">…</span>
 
           <span class="fleet-compliance-divider">•</span>
 
           <span class="fleet-compliance-due"
-                id="fleetComplianceDueSoon">${tr("0 due soon")}</span>
+                id="fleetComplianceDueSoon">…</span>
         </div>
 
         <div class="fleet-compliance-link">${tr("View details&nbsp;›")}</div>
@@ -170,10 +182,9 @@ export function mountFleetScreen() {
         <div class="dash-health-title">${tr("Fleet Health")}</div>
 
         <div class="dash-health-body" id="fleetHealthBody">
-          <div class="dash-health-good">
-            <span class="dash-check" style="color:var(--fleet-success, #3DD68C);">✅</span>
-            <span class="dash-health-label" style="color:var(--fleet-success, #3DD68C);">${tr("All Good")}</span>
-          </div>
+            <div class="dash-health-good">
+                <span class="dash-health-label">${tr('Loading…')}</span>
+            </div>
         </div>
         <button type="button" class="md-close-btn" id="fleetHandover">${tr('Shift Handover')} ›</button>
       </div>
@@ -193,6 +204,10 @@ export function mountFleetScreen() {
       </div>
 
       <div class="dash-grid" id="fleetGrid"></div>
+
+        <div class="ys-screen" data-fleet-loading hidden style="padding:0">
+            <p class="ys-status ys-saving-feedback" role="status" aria-live="polite"></p>
+        </div>
 
     </div>
   `;
@@ -265,14 +280,85 @@ screen.querySelector('#fleetComplianceCard')
     });
   });
 
-  const clientId = Number(store.activeClientId);
-  const refresh = () => loadFleetCounts().catch(err => console.error('[fleet] counts failed', err));
-  stopLifecycle = watchBoatVisibility(clientId, refresh, err => toast(err.message, { kind: 'error' }));
-  stopFleetDocuments = onSnapshot(
-    query(collection(db, 'documents'), where('clientId', '==', clientId)),
-    refresh,
-    error => console.error('[fleet] document updates failed', error)
-  );
+    const clientId = Number(store.activeClientId);
+    const userId = store.authUser?.uid;
+    const root = screen.querySelector('.dash-wrap');
+    const loadingHost = root.querySelector('[data-fleet-loading]');
+    const loadingMessage = loadingHost.querySelector('[role="status"]');
+    fleetLoadingHost = loadingHost;
+
+    let refreshGeneration = 0;
+    let refreshPending = false;
+    let hasLoaded = false;
+
+    const current = () => root.isConnected
+        && fleetLoadingHost === loadingHost
+        && Number(store.activeClientId) === clientId
+        && store.authUser?.uid === userId;
+
+    const setLoading = (loading) => {
+        if (!current()) {
+            return;
+        }
+        loadingMessage.textContent = loading ? tr('Loading…') : '';
+        loadingHost.hidden = !loading;
+        root.setAttribute('aria-busy', String(loading));
+    };
+
+    const showLoadError = (error) => {
+        if (!current()) {
+            return;
+        }
+        console.error('[fleet] loading failed', error);
+        if (!hasLoaded) {
+            const body = root.querySelector('#fleetHealthBody');
+            body.textContent = tr('Could not load fleet. Refresh and try again.');
+        }
+        toast(tr('Could not load fleet. Refresh and try again.'), { kind: 'error' });
+    };
+
+    const refresh = async () => {
+        if (!current()) {
+            return;
+        }
+        const refreshToken = ++refreshGeneration;
+        refreshPending = true;
+        setLoading(true);
+        try {
+            await loadFleetCounts();
+            if (current() && refreshToken === refreshGeneration) {
+                hasLoaded = true;
+            }
+        } catch (error) {
+            if (current() && refreshToken === refreshGeneration) {
+                showLoadError(error);
+            }
+        } finally {
+            if (current() && refreshToken === refreshGeneration) {
+                refreshPending = false;
+                setLoading(false);
+            }
+        }
+    };
+
+    const subscriptionError = (error) => {
+        showLoadError(error);
+        if (!refreshPending) {
+            setLoading(false);
+        }
+    };
+
+    setLoading(true);
+    try {
+        stopLifecycle = watchBoatVisibility(clientId, refresh, subscriptionError);
+        stopFleetDocuments = onSnapshot(
+            query(collection(db, 'documents'), where('clientId', '==', clientId)),
+            refresh,
+            subscriptionError
+        );
+    } catch (error) {
+        subscriptionError(error);
+    }
 }
 
 /* ============================================================
