@@ -333,7 +333,13 @@ async function bootstrapUser(firebaseUser) {
   store.marinaSwitching = false;
   applyMarina(null, null, Boolean(firebaseUser));
   renderYachtNavigation(null);
-  document.getElementById('screen').textContent = itUI('Loading…');
+    const screen = document.getElementById('screen');
+    const startupLoading = screen.querySelector('[data-app-startup]');
+    if (startupLoading) {
+        startupLoading.querySelector('[data-startup-label]').textContent = itUI('Loading…');
+    } else {
+        screen.textContent = itUI('Loading…');
+    }
   if (!firebaseUser) { authReady = true; return; }
   try {
     const profile = await loadUserProfile(firebaseUser);
