@@ -53,7 +53,7 @@ const words = {
   'Enter a valid due date.': ['Inserisci una scadenza valida.', 'Geçerli bir son tarih girin.', 'أدخل تاريخ استحقاق صالحاً.']
 };
 export function safetyLabel(key) {
-  if (['fr', 'el'].includes(getLanguage())) return t(key);
+  if (['fr', 'el', 'es'].includes(getLanguage())) return t(key);
   const index = {it: 0, tr: 1, ar: 2}[getLanguage()];
   return index == null ? key : words[key]?.[index] || key;
 }

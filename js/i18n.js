@@ -1,3 +1,4 @@
+import { es } from './i18n-es.js';
 import { arabicLabels } from './i18n-ar.js';
 import { memberOperationsTranslations } from './i18n-member-operations.js';
 import { windowHelpTranslations } from './i18n-window-help.js';
@@ -1769,6 +1770,67 @@ const turkishPatterns = [
   [/^(.*) coming (?:next|soon)$/, (_, label) => `${t(label)} yakında`]
 ];
 
+const spanishPatterns = [
+    [/^Overdue by (\d+) days?$/, 'Retraso de $1 d'],
+    [/^Due in (\d+) days?$/, 'Vence en $1 d'],
+    [/^(\d+) days? ago$/, 'Hace $1 d'],
+    [/^(\d+) hours? ago$/, 'Hace $1 h'],
+    [/^(\d+) minutes? ago$/, 'Hace $1 min'],
+    [/^Overdue for review \((.*)\)$/, 'Revisión vencida ($1)'],
+    [/^Today \((.*)\)$/, 'Hoy ($1)'],
+    [/^Tomorrow \((.*)\)$/, 'Mañana ($1)'],
+    [/^In (\d+) days \((.*)\)$/, 'En $1 d ($2)'],
+    [/^Quantity updated to (.*)$/, 'Cantidad actualizada a $1'],
+    [/^Customer added: (.*)$/, 'Cliente añadido: $1'],
+    [/^Crew added: (.*)$/, 'Tripulante añadido: $1'],
+    [/^Received (\d+) items?$/, 'Artículos recibidos: $1'],
+    [/^Imported (\d+) documents?$/, 'Documentos importados: $1'],
+    [/^Imported (\d+) safety items?$/, 'Elementos de seguridad importados: $1'],
+    [/^Imported (\d+) crew members?$/, 'Tripulantes importados: $1'],
+    [/^Imported (\d+) customers?$/, 'Clientes importados: $1'],
+    [/^Imported (\d+) boats?$/, 'Embarcaciones importadas: $1'],
+    [/^Assigned to (.*)$/, 'Asignado a $1'],
+    [/^Delete (\d+) customers?\?$/, '¿Eliminar los clientes seleccionados ($1)?'],
+    [/^Delete (\d+) users?\?$/, '¿Eliminar los usuarios seleccionados ($1)?'],
+    [/^Delete (\d+) boats?\?$/, '¿Eliminar las embarcaciones seleccionadas ($1)?'],
+    [/^Deleted (\d+) boats?$/, 'Embarcaciones eliminadas: $1'],
+    [/^Deleted (\d+) berths$/, 'Amarres eliminados: $1'],
+    [/^Deleted (.*)$/, 'Se ha eliminado $1'],
+    [/^Exported (\d+) berths$/, 'Amarres exportados: $1'],
+    [/^Berth (.*) set to (.*)$/, (_, berth, status) => `Amarre ${berth} · ${t(status.charAt(0).toUpperCase() + status.slice(1))}`],
+    [/^Berth (.*) updated$/, 'Amarre $1 actualizado'],
+    [/^Berth (.*) deleted$/, 'Amarre $1 eliminado'],
+    [/^Delete berth (.*)\? This cannot be undone\.$/, '¿Eliminar el amarre $1? Esta acción no se puede deshacer.'],
+    [/^Release (.*) from berth (.*)\?$/, '¿Liberar el amarre $2 ocupado por $1?'],
+    [/^Role updated(?: to|:) (.*)$/, (_, role) => `Nuevo rol: ${t(role)}`],
+    [/^Booking confirmed for (.*) at berth (.*)$/, 'Reserva confirmada para $1 en el amarre $2'],
+    [/^Decline the berth request for (.*)\?$/, '¿Rechazar la solicitud de amarre de $1?'],
+    [/^This will permanently remove (.*)\. This cannot be undone\.$/, 'Se eliminará $1 de forma permanente. Esta acción no se puede deshacer.'],
+    [/^Are you sure you want to delete "(.*)"\? This action cannot be undone\.$/, '¿Eliminar «$1»? Esta acción no se puede deshacer.'],
+    [/^Imported (\d+) (?:Â·|·) skipped (\d+) (?:Â·|·) failed (\d+)$/, 'Importados: $1 · Omitidos: $2 · Errores: $3'],
+    [/^(.*) • Individual marina$/, '$1 • Puerto independiente'],
+    [/^(.*) • (\d+) marinas?$/, '$1 • Puertos deportivos: $2'],
+    [/^(\d+)% portfolio occupancy$/, 'Ocupación del conjunto de puertos: $1 %'],
+    [/^Expires (.*)$/, 'Caduca el $1'],
+    [/^No activity matches "(.*)"$/, 'Ninguna actividad coincide con «$1»'],
+    [/^Maintenance completed: (.*)$/, 'Mantenimiento completado: $1'],
+    [/^Maintenance outstanding: (.*)$/, 'Mantenimiento pendiente: $1'],
+    [/^Document: (.*)$/, 'Documento: $1'],
+    [/^Safety: (.*)$/, 'Seguridad: $1'],
+    [/^Assigned to berth (.*)$/, 'Asignado al amarre $1'],
+    [/^Due (.*)$/, 'Vencimiento: $1'],
+    [/^(.*) checked in$/, 'Llegada registrada: $1'],
+    [/^(.*) checked out$/, 'Salida registrada: $1'],
+    [/^(.*) assigned to berth (.*)$/, '$1 asignado al amarre $2'],
+    [/^(.*) released from berth (.*)$/, '$1 ha dejado libre el amarre $2'],
+    [/^(.*) is now active$/, 'Ahora está activo: $1'],
+    [/^(.*) added to MarinaControl$/, 'Se ha añadido $1 a MarinaControl'],
+    [/^(.*) deleted$/, 'Se ha eliminado $1'],
+    [/^(.*) added$/, 'Se ha añadido $1'],
+    [/^(.*) updated$/, 'Se ha actualizado $1'],
+    [/^(.*) coming (?:next|soon)$/, (_, label) => `Próximamente: ${t(label)}`]
+];
+
 const frenchPatterns = [
   [/^Overdue by (\d+) days?$/, 'En retard de $1 j'],
   [/^Due in (\d+) days?$/, 'À échéance dans $1 j'],
@@ -1892,9 +1954,9 @@ const greekPatterns = [
 ];
 
 const locales = new Map([
-  ['en', 'en-GB'], ['ar', 'ar-QA-u-nu-latn'], ['it', 'it-IT'], ['tr', 'tr-TR'], ['fr', 'fr-FR'], ['el', 'el-GR']
+  ['en', 'en-GB'], ['ar', 'ar-QA-u-nu-latn'], ['it', 'it-IT'], ['tr', 'tr-TR'], ['fr', 'fr-FR'], ['el', 'el-GR'], ['es', 'es-ES']
 ]);
-const translations = { ar, it, tr, fr, el };
+const translations = { ar, it, tr, fr, el, es };
 // Fill gaps without replacing established translations.
 for (const additionsByLocale of [recentTranslations, memberOperationsTranslations, windowHelpTranslations]) {
   for (const [locale, additions] of Object.entries(additionsByLocale)) {
@@ -1984,6 +2046,12 @@ export function t(key, values = {}) {
     const rule = (language === 'el' ? greekPatterns : frenchPatterns).find(([pattern]) => pattern.test(key));
     if (rule) text = key.replace(...rule);
   }
+    if (language === 'es' && text === key) {
+        const rule = spanishPatterns.find(([pattern]) => pattern.test(key));
+        if (rule) {
+            text = key.replace(...rule);
+        }
+    }
   if (language === 'tr' && text === key) {
     const rule = turkishPatterns.find(([pattern]) => pattern.test(key));
     if (rule) text = key.replace(...rule);
@@ -1993,7 +2061,7 @@ export function t(key, values = {}) {
 const dockWalkFaultLabels = new Set(['Lighting', 'Shore Power', 'Water', 'Bollards', 'Pontoon']);
 
 export function dockWalkRecordLabel(value, review = false) {
-  if (!['ar', 'fr', 'el'].includes(language)) return value;
+  if (!['ar', 'fr', 'el', 'es'].includes(language)) return value;
   const raw = String(value ?? '');
   const match = review
     ? /^Berth (.+?) · (.+)$/.exec(raw)
@@ -2010,6 +2078,7 @@ export function languagePicker() {
   return `<label class="language-picker">${t('Language')}
     <select data-language-picker aria-label="${t('Interface language')}">
       <option value="en" ${language === 'en' ? 'selected' : ''}>English</option>
+      <option value="es" ${language === 'es' ? 'selected' : ''}>Español</option>
       <option value="fr" ${language === 'fr' ? 'selected' : ''}>Français</option>
       <option value="el" ${language === 'el' ? 'selected' : ''}>Ελληνικά</option>
       <option value="it" ${language === 'it' ? 'selected' : ''}>Italiano</option>
@@ -2020,7 +2089,7 @@ export function languagePicker() {
 export function initLanguage() {
   document.documentElement.lang = language;
   document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
-  if (['fr', 'el'].includes(language)) {
+  if (['fr', 'el', 'es'].includes(language)) {
     document.getElementById('btnTopMenu')?.setAttribute('aria-label', t('Menu'));
     document.getElementById('btnBell')?.setAttribute('aria-label', t('Notifications'));
   }

@@ -72,7 +72,7 @@ const labels = {
   'Review the booking vessel.': ['Verifica l’imbarcazione della prenotazione.', 'Rezervasyon teknesini inceleyin.', 'راجع قارب الحجز.']
 };
 export function serviceLabel(value) {
-  if (['fr', 'el'].includes(getLanguage())) return t(value);
+  if (['fr', 'el', 'es'].includes(getLanguage())) return t(value);
   const index = {it: 0, tr: 1, ar: 2}[getLanguage()];
   return index == null ? clientServiceLabel(value, getLanguage()) : labels[value]?.[index] || clientServiceLabel(value, getLanguage());
 }

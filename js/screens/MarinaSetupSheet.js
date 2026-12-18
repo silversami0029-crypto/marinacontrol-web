@@ -79,13 +79,55 @@ export function showMarinaSetup(anchor=null,onUpdated=()=>{}) {
   $('[data-refresh]').onclick=load;load();return close;
 }
 
-export function mountMarinaSetupPrompt(host){
-  if(!canUseMarinaSetup()||!host?.isConnected)return()=>{};
-  const context=setupContext(),card=document.createElement('section');card.hidden=true;card.style.cssText='margin:16px 0;padding:16px;border:1px solid var(--color-water-blue,#2196F3);border-radius:12px';
-  const heading=document.createElement('strong'),info=document.createElement('p'),button=document.createElement('button');button.type='button';button.textContent=t('Open Marina setup');button.style.cssText=buttonStyle;card.append(heading,info,button);host.querySelector('.mc-home-heading').after(card);
-  let closed=false,closeSheet=()=>{};
-  const update=data=>{if(closed||!host.isConnected||!setupContextCurrent(context))return;card.hidden=data.complete;heading.textContent=t('Finish setting up')+' '+(data.marina.name||store.activeMarina?.name||'');info.textContent=`${setupCompletedCount(data)} / 5 ${t('steps complete')}`;};
-  button.onclick=()=>{if(!closed&&setupContextCurrent(context))closeSheet=showMarinaSetup(host,update);};
-  setupRequest('getMarinaSetup',context).then(update).catch(()=>{card.hidden=true;});
-  return()=>{closed=true;closeSheet();card.remove();};
+export function mountMarinaSetupPrompt(host) {
+    if (!canUseMarinaSetup() || !host?.isConnected) {
+        return () => {};
+    }
+
+    const context = setupContext();
+    const card = document.createElement('section');
+    card.hidden = true;
+    card.style.cssText = 'margin:16px 0;padding:16px;border:1px solid var(--color-water-blue,#2196F3);border-radius:12px';
+
+    const heading = document.createElement('strong');
+    const info = document.createElement('p');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = t('Open Marina setup');
+    button.style.cssText = buttonStyle;
+    card.append(heading, info, button);
+    host.querySelector('.mc-home-heading').after(card);
+
+    let closed = false;
+    let closeSheet = () => {};
+
+    const update = (data) => {
+        if (closed || !host.isConnected || !setupContextCurrent(context)) {
+            return;
+        }
+
+        const completedCount = setupCompletedCount(data);
+        // Opening setup alone is not progress; wait for a confirmed checklist action.
+        card.hidden = data.complete || completedCount === 0;
+        heading.textContent = t('Finish setting up') + ' ' + (data.marina.name || store.activeMarina?.name || '');
+        info.textContent = `${completedCount} / ${setupSteps.length} ${t('steps complete')}`;
+    };
+
+    button.onclick = () => {
+        if (!closed && setupContextCurrent(context)) {
+            closeSheet = showMarinaSetup(host, update);
+        }
+    };
+
+    setupRequest('getMarinaSetup', context)
+        .then(update)
+        .catch(() => {
+            card.hidden = true;
+        });
+
+    return () => {
+        closed = true;
+        closeSheet();
+        card.remove();
+    };
 }

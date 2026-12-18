@@ -6,6 +6,13 @@ export const equipmentHelpCopy = {
     photo: 'Attach photos to a work update in My Work.',
     condition: 'Update Status when equipment is serviced, develops a fault or goes out of service.'
   },
+    es: {
+        required: 'El tipo y el fabricante son obligatorios.',
+        optional: 'El modelo, el número de serie, la ubicación y las notas son opcionales. Seleccione el estado actual.',
+        notes: 'Introduzca el número de serie en su propio campo. Use Notas para la fecha de instalación, la garantía y otros detalles.',
+        photo: 'Adjunte fotos al actualizar una tarea en Mi trabajo.',
+        condition: 'Actualice el estado tras el mantenimiento, si hay una avería o si el equipo queda fuera de servicio.'
+    },
   fr: {
     required: 'Le type et le fabricant sont obligatoires.',
     optional: 'Le modèle, le numéro de série, l’emplacement et les notes sont facultatifs. Choisissez l’état actuel dans Statut.',

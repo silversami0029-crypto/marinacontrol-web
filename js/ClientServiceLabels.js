@@ -1,3 +1,4 @@
+import { es } from './i18n-es.js';
 // Shared public labels: deliberately no store, authentication or analytics imports.
 import {fr} from './i18n-fr.js';
 import {el} from './i18n-el.js';
@@ -44,6 +45,9 @@ const words = {
   'Your earlier submission is ready to retry. Check your requests first.': ['Il precedente invio è pronto per un nuovo tentativo. Controlla prima le tue richieste.', 'Önceki gönderiminiz yeniden denemeye hazır. Önce taleplerinizi kontrol edin.', 'يمكن إعادة محاولة إرسال طلبك السابق. تحقق من طلباتك أولاً.']
 };
 export function clientServiceLabel(key, language = 'en') {
+    if (language === 'es') {
+        return Object.hasOwn(es, key) ? es[key] : key;
+    }
   if (language === 'fr') return Object.hasOwn(fr, key) ? fr[key] : key;
   if (language === 'el') return Object.hasOwn(el, key) ? el[key] : key;
   const index = {it: 0, tr: 1, ar: 2}[language];

@@ -1,10 +1,11 @@
+import { es } from '../i18n-es.js';
 import {fr} from '../i18n-fr.js';
 import {el} from '../i18n-el.js';
 
 let language = 'en';
-export function setArrivalLanguage(value) { language = ['en', 'it', 'tr', 'ar', 'fr', 'el'].includes(value) ? value : 'en'; }
+export function setArrivalLanguage(value) { language = ['en', 'it', 'tr', 'ar', 'fr', 'el', 'es'].includes(value) ? value : 'en'; }
 const getLanguage = () => language;
-const getLocale = () => ({ en: 'en-GB', it: 'it-IT', tr: 'tr-TR', ar: 'ar-QA-u-nu-latn', fr: 'fr-FR', el: 'el-GR' }[language]);
+const getLocale = () => ({ en: 'en-GB', it: 'it-IT', tr: 'tr-TR', ar: 'ar-QA-u-nu-latn', fr: 'fr-FR', el: 'el-GR', es: 'es-ES' }[language]);
 const words = {
   en: ['Arrival information', 'Marina', 'Vessel', 'Berth', 'Arrival', 'Departure', 'Marina phone', 'Marina email', 'VHF channel', 'Marina map URL', 'Arrival instructions', 'Facilities', 'Preview', 'Edit details', 'Download arrival sheet', 'Copy arrival text', 'Close', 'Not assigned', 'Not specified', 'Copied', 'Unable to copy. Select and copy the preview text.', 'Enter a valid HTTPS map URL.', 'Your marina or session changed. Reopen the booking.', 'Details apply to this sheet only.', 'Enter a valid email address.'],
   it: ['Informazioni di arrivo', 'Marina', 'Imbarcazione', 'Posto barca', 'Arrivo', 'Partenza', 'Telefono della marina', 'Email della marina', 'Canale VHF', 'URL della mappa della marina', 'Istruzioni di arrivo', 'Servizi', 'Anteprima', 'Modifica dettagli', 'Scarica la scheda di arrivo', 'Copia il testo di arrivo', 'Chiudi', 'Non assegnato', 'Non specificato', 'Copiato', 'Impossibile copiare. Seleziona e copia il testo dell’anteprima.', 'Inserisci un URL HTTPS valido per la mappa.', 'La marina o la sessione è cambiata. Riapri la prenotazione.', 'I dettagli si applicano solo a questa scheda.', 'Inserisci un indirizzo email valido.'],
@@ -22,6 +23,9 @@ words.tr.push('İptal');
 words.ar.push('إلغاء');
 const keys = words.en;
 export function arrivalLabel(key) {
+    if (language === 'es') {
+        return Object.hasOwn(es, key) ? es[key] : key;
+    }
   if (language === 'fr') return Object.hasOwn(fr, key) ? fr[key] : key;
   if (language === 'el') return Object.hasOwn(el, key) ? el[key] : key;
   const index = keys.indexOf(key);

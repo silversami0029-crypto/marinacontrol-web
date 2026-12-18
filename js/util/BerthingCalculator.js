@@ -85,6 +85,15 @@ export function selectRate(rates, berthId, arrival) {
 }
 
 export function stayDescription(terms, berth) {
+    if (getLanguage() === 'es') {
+        const num = value => new Intl.NumberFormat(getLocale(), {maximumFractionDigits: 12}).format(Number(value));
+        const count = nights(terms.arrival, terms.departure);
+        const perMetre = terms.mode === 'METRE_NIGHT';
+        return `Amarre — ${berth}\n${terms.arrival} – ${terms.departure} (sin incluir el día de salida)\n`
+            + `${count} ${count === 1 ? 'noche' : 'noches'} × `
+            + (perMetre ? `${num(terms.length)} m × ` : '')
+            + `${terms.currency} ${num(terms.rate)}${perMetre ? '/m/noche' : '/noche'} = ${terms.currency} ${num(terms.amount)}`;
+    }
   if (getLanguage() === 'el') {
     const num = value => new Intl.NumberFormat(getLocale(), {maximumFractionDigits: 12}).format(Number(value));
     const count = nights(terms.arrival, terms.departure);

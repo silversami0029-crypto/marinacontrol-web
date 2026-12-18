@@ -15,6 +15,7 @@ import {
 import { db } from '../firebase.js';
 
 const memberStatusLabels = {
+    es: ['Activo', 'Baja voluntaria', 'Contrato rescindido', 'Abandonado'],
   fr: ['Actif', 'Retiré', 'Résilié', 'Abandonné'],
   el: ['Ενεργό', 'Αποσύρθηκε', 'Τερματίστηκε', 'Εγκαταλείφθηκε'],
   it: ['Attivo', 'Ritirato', 'Terminato', 'Abbandonato'],
@@ -24,6 +25,7 @@ const memberStatusLabels = {
 
 const exportLabels = {
   en: ['Member status', 'All statuses', 'Export Excel'],
+    es: ['Estado del socio', 'Todos los estados', 'Exportar a Excel'],
   fr: ['Statut du membre', 'Tous les statuts', 'Exporter vers Excel'],
   el: ['Κατάσταση μέλους', 'Όλες οι καταστάσεις', 'Εξαγωγή σε Excel'],
   it: ['Stato del membro', 'Tutti gli stati', 'Esporta in Excel'],

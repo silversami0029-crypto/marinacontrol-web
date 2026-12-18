@@ -70,6 +70,7 @@ const HEADER_HTML = `
 `;
 
 const memberStatusLabels = {
+    es: ['Activo', 'Baja voluntaria', 'Contrato rescindido', 'Abandonado'],
   fr: ['Actif', 'Retiré', 'Résilié', 'Abandonné'],
   el: ['Ενεργό', 'Αποσύρθηκε', 'Τερματίστηκε', 'Εγκαταλείφθηκε'],
   it: ['Attivo', 'Ritirato', 'Terminato', 'Abbandonato'],
@@ -107,6 +108,7 @@ export async function mountClient360Screen() {
     const labels = {
         en: ['Member', 'Name, email or boat', 'Select member', 'No matches'],
         it: ['Socio', 'Nome, email o barca', 'Seleziona socio', 'Nessun risultato'],
+        es: ['Socio', 'Nombre, correo o embarcación', 'Seleccionar socio', 'Sin resultados'],
         fr: ['Membre', 'Nom, e-mail ou bateau', 'Choisir un membre', 'Aucun résultat'],
         tr: ['Üye', 'Ad, e-posta veya tekne', 'Üye seçin', 'Sonuç yok'],
         el: ['Μέλος', 'Όνομα, email ή σκάφος', 'Επιλέξτε μέλος', 'Χωρίς αποτελέσματα'],

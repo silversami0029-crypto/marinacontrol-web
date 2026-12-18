@@ -13,7 +13,7 @@ const words = {
   'Use the Out of service filter to find unavailable items. Fault and verification notes are retained in History; repair updates and evidence stay in Staff Work.': ['Usa il filtro Fuori servizio per trovare gli articoli non disponibili. Le note su guasti e verifiche restano nella Cronologia; aggiornamenti e prove della riparazione rimangono in Staff Work.', 'Kullanılamayan öğeleri bulmak için Hizmet dışı filtresini kullanın. Arıza ve doğrulama notları Geçmişte, onarım güncellemeleri ve kanıtları Personel İşlerinde saklanır.', 'استخدم مرشح خارج الخدمة للعثور على العناصر غير المتاحة. تُحفظ ملاحظات الأعطال والتحقق في السجل، وتبقى تحديثات الإصلاح وأدلته في أعمال الموظفين.']
 };
 export function safetyWorkflowText(key) {
-  if (['fr', 'el'].includes(getLanguage())) return t(key);
+  if (['fr', 'el', 'es'].includes(getLanguage())) return t(key);
   const index = {it: 0, tr: 1, ar: 2}[getLanguage()];
   return index == null ? key : words[key]?.[index] || key;
 }

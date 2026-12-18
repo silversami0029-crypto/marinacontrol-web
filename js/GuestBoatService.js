@@ -6,7 +6,7 @@ import {clientServiceLabel} from './ClientServiceLabels.js';
 
 const params = new URLSearchParams(location.hash.slice(1));
 const token = params.get('token') || '';
-const language = ['en', 'fr', 'it', 'tr', 'ar', 'el'].includes(params.get('lang')) ? params.get('lang') : 'en';
+const language = ['en', 'fr', 'it', 'tr', 'ar', 'el', 'es'].includes(params.get('lang')) ? params.get('lang') : 'en';
 document.documentElement.lang = language;
 document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
 const L = value => clientServiceLabel(value, language);

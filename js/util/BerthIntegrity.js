@@ -10,7 +10,7 @@ const messages = {
   tr: ['Marinanız veya oturumunuz değişti. Bağlama yerini yeniden açın.', 'Bağlama yeri referansı geçersiz.', 'Bu marinada bağlama yeri eksik veya belirsiz.', 'Bağlama yeri başka marinaya ait veya kimliği değişmiş.', 'Bu bağlama yeri silinemez: rezervasyon kayıtları ona bağlı. Geçmişi korumak için saklayın.', 'Rezervasyon kayıtları varken tüm bağlama yerleri sıfırlanamaz veya silinemez.', 'Bağlama yerini silmeden önce tekneyi çıkarın.', 'Tekne başka bir marinaya ait.'],
   ar: ['تغيرت المارينا أو الجلسة. أعد فتح المرسى.', 'مرجع المرسى غير صالح.', 'المرسى مفقود أو غير محدد بشكل فريد في هذه المارينا.', 'المرسى تابع لمارينا أخرى أو تغير معرفه.', 'لا يمكن حذف المرسى لارتباطه بسجلات حجوزات. احتفظ به للحفاظ على السجل.', 'لا يمكن إعادة ضبط أو حذف جميع المراسي مع وجود سجلات حجوزات.', 'أخلِ المرسى من القارب قبل حذفه.', 'القارب تابع لمارينا أخرى.']
 };
-export const berthError = index => new Error(['fr', 'el'].includes(getLanguage())
+export const berthError = index => new Error(['fr', 'el', 'es'].includes(getLanguage())
   ? t(messages.en[index])
   : (messages[getLanguage()] || messages.en)[index]);
 export function berthContext(clientId = store.activeClientId) {
