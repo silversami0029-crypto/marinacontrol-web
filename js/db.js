@@ -1,3 +1,4 @@
+import { measureStartup } from './StartupTiming.js';
 import { isVisibleMember, normalizeMemberStatus } from './util/MemberStatus.js';
 import { berthContext, requireBerthContext, resolveBerth, nextUnusedBerthId, updateScopedBerth,
   deleteScopedBerth, deleteAllScopedBerths, berthError } from './util/BerthIntegrity.js';
@@ -608,7 +609,7 @@ export async function getMyMarinas(firebaseUid, userId = 0) {
     uid
   );
 
-  const identitySnapshot = await getDoc(identityReference);
+  const identitySnapshot = await measureStartup('Portfolio identity read', () => getDoc(identityReference));
 
   if (!identitySnapshot.exists()) {
     console.error(
@@ -651,7 +652,7 @@ export async function getMyMarinas(firebaseUid, userId = 0) {
     );
 
     const membershipSnapshot =
-      await getDocs(membershipQuery);
+      await measureStartup('Portfolio membership query', () => getDocs(membershipQuery));
 
     const byClient = new Map();
     for (const membershipDocument of membershipSnapshot.docs) {
@@ -699,7 +700,7 @@ export async function getMyMarinas(firebaseUid, userId = 0) {
         where('id', '==', membership.clientId)
       );
 
-      const clientSnapshot = await getDocs(clientQuery);
+      const clientSnapshot = await measureStartup('Marina details query', () => getDocs(clientQuery));
 
       if (clientSnapshot.empty) {
         console.warn(

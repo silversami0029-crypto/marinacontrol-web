@@ -1,3 +1,4 @@
+import { measureStartup, startupMilestone } from './StartupTiming.js';
 import {sessionTimeout} from './util/SessionTimeout.js';
 import {sendEmailVerification} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { italianUI as itUI } from './i18n.js';
@@ -33,11 +34,11 @@ async function ensureSession(user,force=false){
  if(!sessionJob||sessionJob.uid!==user.uid){
   const job={uid:user.uid,promise:null};
   job.promise=sessionTimeout((async()=>{
-   const token=await user.getIdTokenResult(force);accountChanged(user);
+   const token=await measureStartup('Initial token', () => user.getIdTokenResult(force));accountChanged(user);
    if(token.claims.email_verified!==true){const e=Error('Verify your email before opening your marina. Use Send verification email below.');e.code='auth/email-not-verified';throw e;}
    // Bootstrap once per signed-in session, even when old claims already exist.
-   await bootstrapSession();accountChanged(user);
-   const fresh=await user.getIdTokenResult(true);accountChanged(user);return fresh;
+   await measureStartup('Server bootstrapSession', () => bootstrapSession());accountChanged(user);
+   const fresh=await measureStartup('Forced token refresh', () => user.getIdTokenResult(true));accountChanged(user);return fresh;
   })()).catch(error=>{if(sessionJob===job)sessionJob=null;throw error;});
   sessionJob=job;
  }
@@ -60,9 +61,10 @@ export async function logout(){sessionJob=null;sessionError=null;await signOut(a
 export async function resetPassword(email){await sessionTimeout(sendPasswordResetEmail(auth,email.trim()));}
 export function watchAuth(cb){
  return onAuthStateChanged(auth,async user=>{
+  startupMilestone('Auth state available');
   const generation=++observerGeneration;
   if(!user){sessionJob=null;sessionError=null;}
-  try{if(user)await ensureSession(user);if(generation===observerGeneration){sessionError=null;cb(user,null);}}
+  try{if(user)await measureStartup('Session verification total', () => ensureSession(user));if(generation===observerGeneration){sessionError=null;cb(user,null);}}
   catch(error){if(generation!==observerGeneration)return;sessionError=error;console.error('[auth] session setup failed',error.code||error.message);cb(null,error);}
  });
 }
@@ -81,7 +83,7 @@ export async function loadUserProfile(firebaseUser) {
     where('clientId', '==', clientId)
   );
 
-  const snap = await sessionTimeout(getDocs(q));
+  const snap = await measureStartup('Primary profile query', () => sessionTimeout(getDocs(q)));
 
   if (snap.empty) {
     const q2 = query(
@@ -90,7 +92,7 @@ export async function loadUserProfile(firebaseUser) {
       where('clientId', '==', clientId)
     );
 
-    const snap2 = await sessionTimeout(getDocs(q2));
+    const snap2 = await measureStartup('Fallback profile query', () => sessionTimeout(getDocs(q2)));
     if (snap2.empty) return null;
     return normalizeProfile(snap2.docs[0].data(), snap2.docs[0].id, firebaseUser);
   }

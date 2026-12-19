@@ -1,3 +1,4 @@
+import { measureStartup, startupMilestone, reportStartup } from './StartupTiming.js';
 import { applyAppearance, readAppearance } from './appearance.js';
 import {mountInspectionWorkScreen,unmountInspectionWorkScreen} from './screens/InspectionWorkScreen.js';
 import {sessionTimeout} from './util/SessionTimeout.js';
@@ -221,6 +222,13 @@ function navigate() {
   leaveToolScreen();
   unmountCurrentTool = screenCleanup[route] ?? null;
   routes[route]();
+    if (route === '/home') {
+        startupMilestone('Home DOM mounted');
+        requestAnimationFrame(() => {
+            startupMilestone('Home animation frame');
+            reportStartup();
+        });
+    }
 }
 
 // ---------- Marina session ----------
@@ -342,9 +350,9 @@ async function bootstrapUser(firebaseUser) {
     }
   if (!firebaseUser) { authReady = true; return; }
   try {
-    const profile = await loadUserProfile(firebaseUser);
+    const profile = await measureStartup('User profile total', () => loadUserProfile(firebaseUser));
     if (!profile) throw new Error('User profile unavailable');
-    const marinas = (await sessionTimeout(getMyMarinas(firebaseUser.uid, profile.userId)))
+    const marinas = (await measureStartup('Accessible marinas total', () => sessionTimeout(getMyMarinas(firebaseUser.uid, profile.userId))))
       .filter(m => Number(m.isActive) === 1);
     if (generation !== sessionGeneration) return;
     let remembered = 0;
@@ -391,6 +399,7 @@ async function finishSignIn(firebaseUser,error=null){
   await applicationSession.promise;
   if(!authReady)return;initDrawer();if(!location.hash)location.hash='#/login';navigate();
 }
+startupMilestone('Router module ready');
 watchAuth((firebaseUser,error)=>{finishSignIn(firebaseUser,error).catch(error=>{reportSessionError(error);console.error('Sign-in could not finish',error);});});
 window.addEventListener('marina:login-complete',()=>{finishSignIn(getCurrentAuthUser()).catch(reportSessionError);});
 
