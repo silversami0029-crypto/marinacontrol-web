@@ -14,12 +14,84 @@ export function mountEditableBerthMap(host,{clientId,t,onOpen,legacy,planSlots,p
  const active=()=>!dead&&host.isConnected&&Number(store.activeClientId)===clientId&&store.authUser?.uid===uid;
  const dialogs=createBerthMapDialogs(),functions=getFunctions(app,'us-central1');
  const call=async(name,data)=>{if(!active())throw Error('Marina changed. Reopen the map.');return (await httpsCallable(functions,name)({clientId,...data})).data;};
- let legacyController=legacy(host,{clientId,t,onOpen:b=>{if(active())onOpen(b);}});
- const notice=document.createElement('p');notice.className='pier-map-note bm-load-status';notice.setAttribute('role','status');notice.textContent=t('Loading saved layout…');host.append(notice);
- const summary=document.getElementById('berthSummary'),grid=document.getElementById('berthGrid'),summaryDisplay=summary?.style.display||'';
+    let legacyController = null;
+    let initialMapVisible = true;
+    const summary = document.getElementById('berthSummary');
+    const grid = document.getElementById('berthGrid');
+    const summaryDisplay = summary?.style.display || '';
+
+    host.innerHTML = `<div class="bm-controls"><button type="button" data-loading-toggle></button></div>
+        <section class="bm-panel" data-layout-loading>
+            <div class="login-spinner"><span class="spinner-ring" aria-hidden="true"></span></div>
+        </section>`;
+    const loadingPanel = host.querySelector('[data-layout-loading]');
+    const loadingSpinner = host.querySelector('.login-spinner');
+    const loadingToggle = host.querySelector('[data-loading-toggle]');
+    const notice = document.createElement('p');
+    notice.className = 'pier-map-note bm-load-status';
+    notice.setAttribute('role', 'status');
+    notice.setAttribute('aria-live', 'polite');
+    notice.textContent = t('Loading saved layout…');
+    const retryButton = document.createElement('button');
+    retryButton.type = 'button';
+    retryButton.textContent = t('Retry');
+    retryButton.hidden = true;
+    retryButton.onclick = () => {
+        if (active()) refresh();
+    };
+    loadingPanel.append(notice);
+    host.querySelector('.bm-controls').append(retryButton);
+
+    function syncLoadingView() {
+        loadingPanel.hidden = !initialMapVisible;
+        loadingToggle.textContent = t(initialMapVisible ? 'List' : 'Map');
+        if (grid) {
+            grid.hidden = initialMapVisible;
+            grid.style.display = initialMapVisible ? 'none' : '';
+        }
+        if (summary) summary.style.display = summaryDisplay;
+    }
+    loadingToggle.onclick = () => {
+        if (!active()) return;
+        initialMapVisible = !initialMapVisible;
+        syncLoadingView();
+    };
+    syncLoadingView();
+
+    function mapIsVisible() {
+        if (custom) return !host.querySelector('.bm-panel').hidden;
+        if (legacyController) return !host.querySelector('.pier-map-panel').hidden;
+        return initialMapVisible;
+    }
+
+    function buildLegacy() {
+        const visible = mapIsVisible();
+        legacyController?.destroy();
+        custom = false;
+        controller = null;
+        camera = {};
+        legacyController = legacy(host, {
+            clientId,
+            t,
+            onOpen: berth => {
+                if (active()) onOpen(berth);
+            }
+        });
+        const panel = host.querySelector('.pier-map-panel');
+        if (panel && panel.hidden === visible) {
+            host.querySelector('[data-toggle]').click();
+        }
+        legacyController.render(current);
+        host.append(notice);
+    }
  function render(berths){if(!active())return;current=berths.filter(b=>Number(b.clientId)===clientId);custom?draw():legacyController?.render(current);}
  function addMenu(){if(!active())return;host.querySelector('[data-layout-options]')?.remove();if(!state?.canEdit)return;const toolbar=host.querySelector('.pier-map-controls,.bm-controls');if(!toolbar)return;const button=document.createElement('button');button.type='button';button.setAttribute('data-layout-options','');button.setAttribute('aria-label',t('Berth map options'));button.className='bm-options';button.innerHTML=dots;toolbar.append(button);button.onclick=()=>{const menu=dialogs.open('Berth map',`<button class="sheet-item maintenance-menu-action" type="button" data-edit-map><span class="sheet-item-text"><span class="sheet-item-title">${itUI("Edit layout")}</span></span></button><button class="sheet-item maintenance-menu-action" type="button" data-refresh-map><span class="sheet-item-text"><span class="sheet-item-title">${itUI("Refresh layout")}</span></span></button>`);menu.querySelector('[data-edit-map]').onclick=()=>showBerthMapEditor({records:current,planSlots:planSlots(),planUrl,dialog:dialogs.open,call,onPublished:()=>window.dispatchEvent(new CustomEvent('marinacontrol-berth-layout',{detail:{clientId}}))});menu.querySelector('[data-refresh-map]').onclick=()=>{dialogs.close();refresh();};};}
- function buildCustom(){const visible=custom?!host.querySelector('.bm-panel').hidden:!host.querySelector('.pier-map-panel')?.hidden;legacyController?.destroy();legacyController=null;custom=true;camera={};
+    function buildCustom() {
+        const visible = mapIsVisible();
+        legacyController?.destroy();
+        legacyController = null;
+        custom = true;
+        camera = {};
  host.innerHTML=`<div class="bm-controls"><button type="button" data-toggle-map>${t(visible?itUI('List'):itUI('Map'))}</button><label data-dock-selector ${visible?'':'hidden'}>${t('Pier / dock')} <select aria-label="${t('Pier / dock')}"></select></label><span data-map-zoom ${visible?'':'hidden'}><button type="button" data-in>+</button><button type="button" data-out>−</button><button type="button" data-fit>${t('Reset view')}</button></span></div><section class="bm-panel" ${visible?'':'hidden'}><div class="pier-map-legend">${[['#22c55e','Available'],['#ef4444','Occupied'],['#f59e0b','Maintenance'],['#3b82f6','Booked'],['#737D89','No berth record']].map(([c,l])=>`<span style="--swatch:${c}">${t(l)}</span>`).join('')}</div><div class="be-canvas"></div><p class="bm-note" role="status"></p></section>`;
  host.querySelector('[data-toggle-map]').onclick=()=>{const panel=host.querySelector('.bm-panel');panel.hidden=!panel.hidden;host.querySelector('[data-dock-selector]').hidden=panel.hidden;host.querySelector('[data-map-zoom]').hidden=panel.hidden;host.querySelector('[data-toggle-map]').textContent=t(panel.hidden?'Map':'List');if(grid){grid.hidden=!panel.hidden;grid.style.display=panel.hidden?'':'none';}if(summary)summary.style.display=summaryDisplay;draw();};
  host.querySelector('select').onchange=e=>{dock=e.target.value;camera={};draw();};host.querySelector('[data-in]').onclick=()=>controller?.zoomIn();host.querySelector('[data-out]').onclick=()=>controller?.zoomOut();host.querySelector('[data-fit]').onclick=()=>controller?.reset();if(grid){grid.hidden=visible;grid.style.display=visible?'none':'';}if(summary)summary.style.display=summaryDisplay;addMenu();draw();}
@@ -31,7 +103,40 @@ export function mountEditableBerthMap(host,{clientId,t,onOpen,legacy,planSlots,p
  const placed=new Set(state.published.items.map(i=>i.id)),extra=allSlots.filter(s=>!placed.has(s.id)).length;
  host.querySelector('.bm-note').textContent=t('Drag to pan · use +/− or pinch to zoom. Live marker colours follow the selected date view; background colours may indicate berth sizes.')+(extra?` ${extra} ${t('new berths are shown in the extra area; position them in Edit layout.')}`:'');
  }
- async function refresh(){const n=++generation;try{const next=await call('getBerthMapLayout',{});if(!active()||n!==generation)return;state=next;if(state.published)buildCustom();else{notice.textContent=t('Existing plan · managers can upload a custom layout using ⋮.');addMenu();}}catch(e){if(!active()||n!==generation)return;const note=custom?host.querySelector('.bm-note'):notice;note.textContent=t('Saved layout could not refresh. Showing the last loaded plan. Reopen this screen to retry.');}}
+    async function refresh() {
+        const requestGeneration = ++generation;
+        const initialLoad = !custom && !legacyController;
+        if (initialLoad) {
+            loadingSpinner.hidden = false;
+            retryButton.hidden = true;
+            retryButton.disabled = true;
+            notice.textContent = t('Loading saved layout…');
+        }
+        try {
+            const next = await call('getBerthMapLayout', {});
+            if (!active() || requestGeneration !== generation) return;
+            state = next;
+            if (state.published) {
+                buildCustom();
+            } else {
+                if (!legacyController || custom) buildLegacy();
+                notice.textContent = t('Existing plan · managers can upload a custom layout using ⋮.');
+                addMenu();
+            }
+        } catch (error) {
+            if (!active() || requestGeneration !== generation) return;
+            if (initialLoad) {
+                loadingSpinner.hidden = true;
+                retryButton.hidden = false;
+                notice.textContent = t('Saved layout could not be loaded. Retry or use List.');
+            } else {
+                const note = custom ? host.querySelector('.bm-note') : notice;
+                note.textContent = t('Saved layout could not refresh. Showing the last loaded plan. Reopen this screen to retry.');
+            }
+        } finally {
+            if (active() && requestGeneration === generation) retryButton.disabled = false;
+        }
+    }
  const published=e=>{if(Number(e.detail?.clientId)===clientId&&active())refresh();};window.addEventListener('marinacontrol-berth-layout',published);
  const unsubscribe=store.subscribe?.(()=>{if(!active())destroy();});const observer=new MutationObserver(()=>{if(!host.isConnected)destroy();});observer.observe(document.getElementById('screen')||document.body,{childList:true,subtree:true});
  function destroy(){if(dead)return;dead=true;generation++;legacyController?.destroy();dialogs.close();if(grid){grid.hidden=false;grid.style.display='';}if(summary)summary.style.display=summaryDisplay;observer.disconnect();unsubscribe?.();window.removeEventListener('marinacontrol-berth-layout',published);}

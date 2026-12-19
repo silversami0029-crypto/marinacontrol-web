@@ -118,6 +118,7 @@ const SECTIONS = [
 ];
 
 let drawerOpen = false;
+let desktopDrawerActive = null;
 
 let userRowSubscribed = false;
 let menuSession = '';
@@ -383,18 +384,25 @@ function isDesktopDrawer() {
 }
 
 export function syncDrawerLayout() {
-  const route = (location.hash || '#/login').replace(/^#/, '').split('?')[0];
-  const hideDrawer = route === '/login' || store.activeMarina?.clientType === 'yacht_operator';
+    const route = (location.hash || '#/login').replace(/^#/, '').split('?')[0];
+    const hideDrawer = route === '/login' || store.activeMarina?.clientType === 'yacht_operator';
+    const desktopDrawer = isDesktopDrawer();
+    const leavingDesktop = desktopDrawerActive === true && !desktopDrawer;
+    desktopDrawerActive = desktopDrawer;
 
-  document.body.classList.toggle('drawer-page-hidden', hideDrawer);
+    document.body.classList.toggle('drawer-page-hidden', hideDrawer);
 
-  if (isDesktopDrawer()) {
-    drawerOpen = !hideDrawer;
-    document.getElementById('drawerBackdrop')?.classList.remove('is-open');
-    document.getElementById('appDrawer')?.classList.toggle('is-open', !hideDrawer);
-  } else if (hideDrawer) {
-    closeDrawer();
-  }
+    const menuButton = document.getElementById('btnTopMenu');
+    const desktopHome = desktopDrawer && Boolean(menuButton?.querySelector('.topbar-desktop-logo'));
+    menuButton?.setAttribute('aria-label', t(desktopHome ? 'Home' : 'Menu'));
+
+    if (desktopDrawer) {
+        drawerOpen = !hideDrawer;
+        document.getElementById('drawerBackdrop')?.classList.remove('is-open');
+        document.getElementById('appDrawer')?.classList.toggle('is-open', !hideDrawer);
+    } else if (hideDrawer || leavingDesktop) {
+        closeDrawer();
+    }
 }
 
 function escapeHtml(value) {

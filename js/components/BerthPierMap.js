@@ -171,15 +171,25 @@ function fitMap() {
   const observer = new ResizeObserver(onResize);
   observer.observe(host);
   window.addEventListener('resize', onResize);
-  host.querySelector('[data-toggle]').addEventListener('click', () => {
-    panel.hidden = !panel.hidden;
-    selector.hidden = panel.hidden;
-    host.querySelector('[data-zoom-controls]').hidden = panel.hidden;
-    if (summary) summary.style.display = originalSummaryDisplay;
-    if (grid) { grid.hidden = !panel.hidden; grid.style.display = panel.hidden ? '' : 'none'; }
-    host.querySelector('[data-toggle]').textContent = t(panel.hidden ? 'Map' : 'List');
-    fitMap();
-  });
+    function setMapVisible(visible) {
+        panel.hidden = !visible;
+        selector.hidden = !visible;
+        host.querySelector('[data-zoom-controls]').hidden = !visible;
+        if (summary) {
+            summary.style.display = originalSummaryDisplay;
+        }
+        if (grid) {
+            grid.hidden = visible;
+            grid.style.display = visible ? 'none' : '';
+        }
+        host.querySelector('[data-toggle]').textContent = t(visible ? 'List' : 'Map');
+        fitMap();
+    }
+
+    host.querySelector('[data-toggle]').addEventListener('click', () => {
+        setMapVisible(panel.hidden);
+    });
+    setMapVisible(true);
   select.addEventListener('change', () => { resetCamera(); render(current); });
   function render(berths) {
     current = berths;
