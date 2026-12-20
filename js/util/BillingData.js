@@ -1,3 +1,4 @@
+import { coordinatedReservationsEnabled, confirmReservation } from './BerthReservations.js';
 import { isSpanishVatMarina, reviewInvoiceVat } from './InvoiceVat.js';
 import { berthContext, requireBerthContext } from './BerthIntegrity.js';
 import { reserveBerthDates } from './BerthBookingAvailability.js';
@@ -207,6 +208,13 @@ export async function recordAssignedStay(clientId, berth, arrival, departure) {
     status: 'CHECKED_IN', source: 'WALK_IN', createdAt: now, lastModified: now,
     lastModifiedBy: String(store.userProfile?.userId || 0), syncedAt: 0, berthingTerms: null
   };
+  if (coordinatedReservationsEnabled()) {
+    const result = await confirmReservation({
+      action: 'WALK_IN', bookingUuid: uuid, berthId: Number(berth.id), boatId: Number(boat.id),
+      arrivalDate: start, departureDate: end, expectedAssignedDate: Number(berth.assignedDate)
+    });
+    return { ...result.booking, _docId: result.bookingUuid };
+  }
   await debug('CREATE_WALK_IN', clientId, () => runTransaction(db, async tx => {
     checkBillingClient(clientId);
     const ref = doc(db, 'berth_bookings', uuid);

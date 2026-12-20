@@ -21,10 +21,12 @@ export async function logHistory({
   detail = '',
   reason = '',
   reference = '',
-  by = ''
+  by = '',
+  context = null
 } = {}) {
   try {
-    const clientId = Number(store.activeClientId);
+    if (context && context.uid !== store.authUser?.uid) return;
+    const clientId = Number(context ? context.clientId : store.activeClientId);
     if (!clientId || !entityType || !action) return;
 
     await addDoc(collection(db, 'history'), {
@@ -38,7 +40,7 @@ export async function logHistory({
       detail,
       reason,
       reference,
-      by: by || String(store.userProfile?.userId || ''),
+      by: by || String(context ? context.actorId || '' : store.userProfile?.userId || ''),
       at: Date.now()
     });
   } catch (err) {

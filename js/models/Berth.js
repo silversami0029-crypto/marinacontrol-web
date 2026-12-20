@@ -19,6 +19,7 @@ export class Berth {
     this.shorePowerConnections = raw.shorePowerConnections != null ? Number(raw.shorePowerConnections) : null;
     this.status         = (raw.status || 'AVAILABLE').toUpperCase();
 
+    this.utilityAssignmentId = raw.utilityAssignmentId || null;
     this.boatId           = raw.boatId != null ? Number(raw.boatId) : null;
     this.assignedBoatName = raw.assignedBoatName || null;
     this.assignedDate     = raw.assignedDate     != null ? Number(raw.assignedDate)     : null;

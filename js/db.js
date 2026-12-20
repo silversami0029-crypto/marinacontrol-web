@@ -1,3 +1,4 @@
+import { coordinatedOccupancyEnabled, changeBerthOccupancy } from './util/BerthOccupancy.js';
 import { measureStartup } from './StartupTiming.js';
 import { isVisibleMember, normalizeMemberStatus } from './util/MemberStatus.js';
 import { berthContext, requireBerthContext, resolveBerth, nextUnusedBerthId, updateScopedBerth,
@@ -502,6 +503,10 @@ export function listenForBookingRequests(clientId, callback) {
    ============================================================ */
 
 export async function updateBerthStatus(clientId, berthId, newStatus, userId, expected = null) {
+    if (coordinatedOccupancyEnabled()) {
+        requireBerthContext(berthContext(clientId));
+        return changeBerthOccupancy('SET_STATUS', berthId, expected, { status: newStatus });
+    }
   const data = {
     status: newStatus,
     lastModified: Date.now(),
@@ -522,6 +527,14 @@ export async function updateBerthStatus(clientId, berthId, newStatus, userId, ex
 }
 
 export async function updateBerth(berthId, userId, fields) {
+    if (coordinatedOccupancyEnabled()) {
+        const context = berthContext();
+        const resolved = await resolveBerth(context, berthId);
+        if (String(fields.status || 'AVAILABLE').toUpperCase() !==
+                String(resolved.data.status || 'AVAILABLE').toUpperCase()) {
+            throw new Error('Use the berth status action to change occupancy status, then reopen Edit Berth.');
+        }
+    }
   await updateScopedBerth(berthContext(), berthId, {
     dockName:     fields.dockName,
     berthNumber:  fields.berthNumber,
@@ -552,6 +565,13 @@ export async function deleteBerth(berthId) {
    Mirrors BoatFragment.saveAssignmentWithDates()
    ============================================================ */
 export async function assignBoatToBerth(berthId, boat, userId, expected = null) {
+    if (coordinatedOccupancyEnabled()) {
+        const context = berthContext();
+        if (Number(boat.clientId) !== context.clientId) {
+            throw berthError(7);
+        }
+        return changeBerthOccupancy('ASSIGN', berthId, expected, { boatId: Number(boat.id) });
+    }
   const context = berthContext();
   if (Number(boat.clientId) !== context.clientId) throw berthError(7);
   await updateScopedBerth(context, berthId, {
@@ -568,6 +588,9 @@ export async function assignBoatToBerth(berthId, boat, userId, expected = null) 
 }
 
 export async function releaseBoatFromBerth(berthId, userId, expected = null) {
+    if (coordinatedOccupancyEnabled()) {
+        return changeBerthOccupancy('RELEASE', berthId, expected);
+    }
   await updateScopedBerth(berthContext(), berthId, {
     boatId:           null,
     assignedBoatName: null,
@@ -722,6 +745,8 @@ export async function getMyMarinas(firebaseUid, userId = 0) {
             .toUpperCase() || null,
         slug: client.slug || '',
         clientType: client.clientType,
+        occupancyProtocolVersion: client.occupancyProtocolVersion === 1 ? 1 : 0,
+        bookingProtocolVersion: client.bookingProtocolVersion === 1 ? 1 : 0,
         isActive: Number(client.isActive ?? 1),
         role: membership.role
       });

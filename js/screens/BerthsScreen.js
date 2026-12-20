@@ -826,7 +826,7 @@ function onSetStatus(newStatus) {
       toast(tr(`Berth ${berth.berthNumber} set to ${newStatus.toLowerCase()}`), { kind: 'success' });
     } catch (err) {
       console.error('[berth status]', err);
-      toast(tr('Failed to update status'), { kind: 'error' });
+      toast(tr(err?.message || 'Failed to update status'), { kind: 'error' });
     }
   };
 }
@@ -1438,7 +1438,7 @@ async function onAssignBoat(berth) {
           toast(tr(`${boat.name} assigned to berth ${berth.berthNumber}`), { kind: 'success' });
         } catch (err) {
           console.error('[assign boat]', err);
-          toast(tr('Failed to assign boat'), { kind: 'error' });
+          toast(tr(err?.message || 'Failed to assign boat'), { kind: 'error' });
         }
       }
     });
@@ -1465,7 +1465,7 @@ async function onReleaseBoat(berth) {
     toast(tr(`${boatName} released from berth ${berth.berthNumber}`), { kind: 'success' });
   } catch (err) {
     console.error('[release boat]', err);
-    toast(tr('Failed to release boat'), { kind: 'error' });
+    toast(tr(err?.message || 'Failed to release boat'), { kind: 'error' });
   }
 }
 

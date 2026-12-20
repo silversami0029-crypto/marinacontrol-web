@@ -1,3 +1,4 @@
+import { coordinatedReservationsEnabled, confirmReservation } from '../util/BerthReservations.js';
 import { berthContext, requireBerthContext } from '../util/BerthIntegrity.js';
 import { ensureBookingProgressStyles, startBookingProgress } from '../ui/BookingProgress.js';
 import { italianUI as itUI } from '../i18n.js';
@@ -11,7 +12,7 @@ import { store } from '../store.js';
 import { toast } from '../ui/toast.js';
 import { logHistory } from '../util/history.js';
 import { confirmSheet } from '../ui/confirm.js';
-import { hasOverlappingBooking, reserveBerthDates } from '../util/BerthBookingAvailability.js';
+import { loadBookingAvailability, reserveBerthDates } from '../util/BerthBookingAvailability.js';
 import { checkFit } from '../util/BerthFitChecker.js';
 import {
   collection, query, where, getDocs, doc, updateDoc, addDoc, serverTimestamp, getDoc, runTransaction
@@ -104,11 +105,14 @@ async function findBoatByName(clientId, vesselName) {
       .find(b => (b.name || '').trim().toLowerCase() === lower) || null;
   } catch (err) {
     console.error('[approve] boat lookup failed', err);
-    return null;
+    throw err;
   }
 }
 
 async function createBoatFromRequest(clientId, request) {
+  if (coordinatedReservationsEnabled()) {
+    throw new Error('The vessel is created atomically when the booking is confirmed.');
+  }
   try {
     const now = Date.now();
     const userId = String(store.userProfile?.userId || 0);
@@ -147,14 +151,18 @@ async function createBoatFromRequest(clientId, request) {
 
 async function findSuitableBerths(clientId, boat, arrival, departure, request) {
   const suitable = [];
-  const berthSnap = await getDocs(query(collection(db, 'berths'), where('clientId', '==', clientId)));
-
+  const context = berthContext(clientId);
+  const [berthSnap, availability] = await Promise.all([
+    getDocs(query(collection(db, 'berths'), where('clientId', '==', clientId))),
+    loadBookingAvailability(clientId, arrival, departure)
+  ]);
+  requireBerthContext(context);
   for (const d of berthSnap.docs) {
     const berth = { ...d.data(), _docId: d.id, id: Number(d.data().id || 0) };
     if (String(berth.status || '').toUpperCase() === 'MAINTENANCE') continue;
     const fit = checkFit(boat, berth, request);
     if (fit.failures.length > 0) continue;
-    if (await hasOverlappingBooking(clientId, berth.id, arrival, departure)) continue;
+    if (availability.hasBerth(berth.id) || (boat.id > 0 && availability.hasBoat(boat.id))) continue;
     suitable.push({ ...berth, warnings: fit.warnings });
   }
   return suitable;
@@ -272,7 +280,7 @@ function showBookingConfirmation(request, boat, berth) {
     sheet.querySelectorAll('button').forEach(button => { button.disabled = true; });
     const finishProgress = startBookingProgress(sheet.querySelector('[data-confirm]'), 'confirming');
     try {
-      if (!confirmedBoat || confirmedBoat._pendingCreate) {
+      if ((!confirmedBoat || confirmedBoat._pendingCreate) && !coordinatedReservationsEnabled()) {
         confirmedBoat = await createBoatFromRequest(Number(store.activeClientId), request);
         if (!confirmedBoat) {
           toast(tr('Could not create vessel'), { kind: 'error' });
@@ -302,6 +310,7 @@ async function createBooking(request, boat, berth) {
     const clientId = context.clientId;
     const now = Date.now();
     const userId = String(store.userProfile?.userId || 0);
+    context.actorId = userId;
     const bookingUuid = crypto.randomUUID ? crypto.randomUUID() : `bkg-${now}`;
 
     const bookingRef = doc(db, 'berth_bookings', bookingUuid);
@@ -337,6 +346,21 @@ async function createBooking(request, boat, berth) {
       syncedAt: 0
     };
     bookingData.berthingTerms = await reviewNewBookingPrice(bookingData, berth);
+    requireBerthContext(context);
+    if (coordinatedReservationsEnabled()) {
+      const result = await confirmReservation({
+        berthId: Number(berth.id), requestId: String(request._docId),
+        boatId: boat._pendingCreate ? null : Number(boat.id),
+        arrivalDate: Number(request.arrivalDate), departureDate: Number(request.departureDate),
+        expectedRequestModified: request.lastModified ?? null,
+        berthingTerms: bookingData.berthingTerms
+      });
+      if (result.booking.status !== 'CONFIRMED') {
+        throw new Error('This request completed earlier and its booking has since changed. Refresh it.');
+      }
+      toast(tr(`Booking confirmed for ${result.booking.vesselName} at berth ${berth.berthNumber || ''}`), { kind: 'success', duration: 4000 });
+      return true;
+    }
     await runTransaction(db, async transaction => {
       const [snapshot, berthSnapshot] = await Promise.all([
         transaction.get(requestRef), transaction.get(berthRef)
@@ -365,6 +389,7 @@ async function createBooking(request, boat, berth) {
     });
 
     await logHistory({
+      context,
       entityType: 'BOOKING_REQUEST',
       entityId: request.id,
       itemName: boat.name,

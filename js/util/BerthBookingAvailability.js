@@ -33,3 +33,34 @@ export async function reserveBerthDates(transaction, berthRef, booking) {
   requireBerthContext(context);
   transaction.update(berthRef, { bookingScheduleUpdatedAt: serverTimestamp() });
 }
+
+// One tenant-scoped read supplies the picker; server confirmation remains authoritative.
+export async function loadBookingAvailability(clientId, arrival, departure) {
+    const start = Number(arrival);
+    const end = Number(departure);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start <= 0 || end <= start) {
+        throw new Error('Booking dates are invalid.');
+    }
+    const context = berthContext(clientId);
+    const snapshot = await getDocsFromServer(query(
+        collection(db, 'berth_bookings'),
+        where('clientId', '==', Number(clientId))
+    ));
+    requireBerthContext(context);
+    const berths = new Set();
+    const boats = new Set();
+    for (const document of snapshot.docs) {
+        const booking = document.data();
+        if (['DECLINED', 'CANCELLED', 'CHECKED_OUT'].includes(String(booking.status || '').toUpperCase())) continue;
+        const bookingStart = Number(booking.arrivalDate);
+        const bookingEnd = Number(booking.departureDate);
+        if (!Number.isFinite(bookingStart) || !Number.isFinite(bookingEnd) || bookingStart <= 0 || bookingEnd <= bookingStart) {
+            throw new Error('An active booking has invalid dates. Review it before checking availability.');
+        }
+        if (bookingStart < end && bookingEnd > start) {
+            berths.add(Number(booking.berthId));
+            boats.add(Number(booking.boatId));
+        }
+    }
+    return { hasBerth: id => berths.has(Number(id)), hasBoat: id => boats.has(Number(id)) };
+}

@@ -1,3 +1,4 @@
+import { coordinatedOccupancyEnabled, changeBerthOccupancy } from '../util/BerthOccupancy.js';
 import { activeBerthBookings } from '../util/BerthSummary.js';
 import {showBookingServices, canManageBookingServices, bookingServicesTitle} from './BookingServices.js';
 import { berthContext, requireBerthContext, resolveBerth, validateBerthRecord } from '../util/BerthIntegrity.js';
@@ -179,6 +180,11 @@ export function showBookingDetailsSheet({
 }
 
 async function checkOutBooking(booking, berth) {
+    if (coordinatedOccupancyEnabled()) {
+        return changeBerthOccupancy('CHECK_OUT', berth._docId || berth.id, berth, {
+            bookingId: String(booking._docId)
+        });
+    }
   const context = berthContext();
   const clientId = context.clientId;
   const bookingRef = doc(db, 'berth_bookings', String(booking._docId));
@@ -245,6 +251,11 @@ async function checkOutBooking(booking, berth) {
 }
 
 async function checkInBooking(booking, berth) {
+    if (coordinatedOccupancyEnabled()) {
+        return changeBerthOccupancy('CHECK_IN', berth._docId || berth.id, berth, {
+            bookingId: String(booking._docId)
+        });
+    }
   const context = berthContext();
   const clientId = context.clientId;
   const bookingRef = doc(
