@@ -95,6 +95,7 @@ export function mountAccountScreen() {
           <select id="accountAppearance">
             <option value="dark" ${appearance === 'dark' ? 'selected' : ''}>${escapeHtml(t('Dark theme'))}</option>
             <option value="light" ${appearance === 'light' ? 'selected' : ''}>${escapeHtml(t('Light theme'))}</option>
+            <option value="ocean" ${appearance === 'ocean' ? 'selected' : ''}>${escapeHtml(t('Ocean theme'))}</option>
           </select>
         </label>
       </div>

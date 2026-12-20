@@ -1,4 +1,4 @@
-:root[data-appearance="light"] {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) {
   color-scheme: light;
   --color-bg: #F3F6FA;
   --color-surface: #FFFFFF;
@@ -48,180 +48,180 @@
   color: var(--color-text-secondary);
 }
 
-:root[data-appearance="light"] :is(.dash-tile, .dash-health):hover {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.dash-tile, .dash-health):hover {
   background: var(--appearance-hover);
 }
 
-:root[data-appearance="light"] .dash-health-label {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .dash-health-label {
   color: var(--color-success);
 }
 
-:root[data-appearance="light"] .marina-selector {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .marina-selector {
   background: var(--color-surface);
   color: var(--color-text-primary);
 }
 
 /* The shared help footer uses a fixed light label in Dark mode. */
-:root[data-appearance="light"] .help-actions .help-gotit {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .help-actions .help-gotit {
   background: var(--color-accent);
   border: 1px solid var(--color-accent);
   color: #FFFFFF;
   cursor: pointer;
 }
 
-:root[data-appearance="light"] .help-actions .help-gotit:hover {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .help-actions .help-gotit:hover {
   background: #00569F;
   border-color: #00569F;
 }
 
-:root[data-appearance="light"] .help-actions .help-gotit:focus-visible {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .help-actions .help-gotit:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
 }
 
 /* Arrival Information in the signed-in WebApp. */
-:root[data-appearance="light"] .arrival-admin-sheet .arrival-pack {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .arrival-admin-sheet .arrival-pack {
   background: var(--color-bg);
   color: var(--color-text-primary);
   border: 1px solid var(--color-divider);
 }
 
-:root[data-appearance="light"] .arrival-admin-sheet .arrival-pack .arrival-row {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .arrival-admin-sheet .arrival-pack .arrival-row {
   border-color: var(--color-divider);
 }
 
-:root[data-appearance="light"] .arrival-admin-sheet .arrival-pack dt {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .arrival-admin-sheet .arrival-pack dt {
   color: var(--color-text-secondary);
 }
 
-:root[data-appearance="light"] .arrival-admin-sheet .arrival-pack :is(h2, a) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .arrival-admin-sheet .arrival-pack :is(h2, a) {
   color: var(--color-accent);
 }
 
-:root[data-appearance="light"] .arrival-admin-sheet :is(.arrival-editor input, .arrival-editor textarea, [data-link]) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .arrival-admin-sheet :is(.arrival-editor input, .arrival-editor textarea, [data-link]) {
   color: var(--color-text-primary);
   background: var(--color-surface);
   border: 1px solid var(--color-text-muted);
   border-radius: 8px;
 }
 
-:root[data-appearance="light"] .arrival-admin-sheet .arrival-controls .csv-btn:hover:not(:disabled) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .arrival-admin-sheet .arrival-controls .csv-btn:hover:not(:disabled) {
   background: var(--appearance-hover);
   color: var(--color-text-primary);
 }
 
-:root[data-appearance="light"] .arrival-admin-sheet :is(.csv-btn, input, textarea):focus-visible {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .arrival-admin-sheet :is(.csv-btn, input, textarea):focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
 /* Booking request selection, including the desktop detail workspace. */
-:root[data-appearance="light"] .bkr-card:hover {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .bkr-card:hover {
   background: var(--appearance-hover);
 }
 
-:root[data-appearance="light"] .bkr-card:is(.is-selected, :active) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .bkr-card:is(.is-selected, :active) {
   background: var(--appearance-selected);
   border-color: var(--color-accent);
 }
 
-:root[data-appearance="light"] :is(.bkr-card, .booking-service-entry-actions button, .marina-selector):focus-visible {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.bkr-card, .booking-service-entry-actions button, .marina-selector):focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
-:root[data-appearance="light"] :is(.booking-service-entry-actions .view-berth-generate, .marina-selector):hover:not(:disabled) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.booking-service-entry-actions .view-berth-generate, .marina-selector):hover:not(:disabled) {
   background: var(--appearance-hover);
 }
 
 /* The bundled pier map and the saved custom berth map use separate controls. */
-:root[data-appearance="light"] :is(.pier-map-controls, .bm-controls) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.pier-map-controls, .bm-controls) {
   color: var(--color-text-primary);
 }
 
-:root[data-appearance="light"] :is(.pier-map-controls, .bm-controls) :is(button, select) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.pier-map-controls, .bm-controls) :is(button, select) {
   color: var(--color-text-primary);
   background: var(--color-surface);
   border-color: var(--color-text-muted);
 }
 
-:root[data-appearance="light"] :is(.pier-map-controls, .bm-controls) :is(button, select):hover:not(:disabled) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.pier-map-controls, .bm-controls) :is(button, select):hover:not(:disabled) {
   background: var(--appearance-hover);
 }
 
-:root[data-appearance="light"] :is(.pier-map-controls, .bm-controls) :is(button, select):focus-visible {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.pier-map-controls, .bm-controls) :is(button, select):focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
-:root[data-appearance="light"] :is(.pier-map-panel, .bm-panel, .be-editor .be-canvas) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.pier-map-panel, .bm-panel, .be-editor .be-canvas) {
   background: var(--color-surface);
   border: 1px solid var(--color-divider);
 }
 
-:root[data-appearance="light"] :is(.pier-map-legend, .bm-panel .pier-map-legend, .pier-map-note, .bm-note) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.pier-map-legend, .bm-panel .pier-map-legend, .pier-map-note, .bm-note) {
   color: var(--color-text-secondary);
 }
 
 /* Proposal and service request sheets. */
-:root[data-appearance="light"] .dp-sheet :is(.dp-summary, #dpReply, .dp-action),
-:root[data-appearance="light"] .booking-services-sheet :is(.bs-card, input:not([type=checkbox]), select, textarea) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .dp-sheet :is(.dp-summary, #dpReply, .dp-action),
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .booking-services-sheet :is(.bs-card, input:not([type=checkbox]), select, textarea) {
   background: var(--color-surface);
   color: var(--color-text-primary);
   border-color: var(--color-text-muted);
 }
 
-:root[data-appearance="light"] .dp-sheet .dp-summary strong {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .dp-sheet .dp-summary strong {
   color: var(--color-text-primary);
 }
 
-:root[data-appearance="light"] .dp-sheet .dp-hint,
-:root[data-appearance="light"] .dp-sheet #dpReply::placeholder,
-:root[data-appearance="light"] .booking-services-sheet .bs-meta {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .dp-sheet .dp-hint,
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .dp-sheet #dpReply::placeholder,
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .booking-services-sheet .bs-meta {
   color: var(--color-text-secondary);
 }
 
-:root[data-appearance="light"] .dp-sheet .dp-action[data-action="REJECT"],
-:root[data-appearance="light"] .booking-services-sheet .bs-message.is-error {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .dp-sheet .dp-action[data-action="REJECT"],
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .booking-services-sheet .bs-message.is-error {
   color: var(--color-danger);
 }
 
-:root[data-appearance="light"] .dp-sheet .dp-action[data-action="ACCEPT"] {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .dp-sheet .dp-action[data-action="ACCEPT"] {
   background: var(--color-accent);
   border-color: var(--color-accent);
   color: #FFFFFF;
 }
 
-:root[data-appearance="light"] .booking-services-sheet :is(.bs-stage, .bs-message) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .booking-services-sheet :is(.bs-stage, .bs-message) {
   color: var(--color-accent);
 }
 
-:root[data-appearance="light"] .booking-services-sheet :is(.bs-stage, .bs-filters .is-active) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .booking-services-sheet :is(.bs-stage, .bs-filters .is-active) {
   background: var(--appearance-selected);
 }
 
-:root[data-appearance="light"] .booking-services-sheet .bs-stage.is-done {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .booking-services-sheet .bs-stage.is-done {
   background: #E4F5ED;
   color: var(--color-success);
 }
 
-:root[data-appearance="light"] .dp-sheet .dp-action:not([data-action="ACCEPT"]):hover:not(:disabled),
-:root[data-appearance="light"] .booking-services-sheet .bs-button:not(.bs-primary):hover:not(:disabled) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .dp-sheet .dp-action:not([data-action="ACCEPT"]):hover:not(:disabled),
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .booking-services-sheet .bs-button:not(.bs-primary):hover:not(:disabled) {
   background: var(--appearance-hover);
 }
 
-:root[data-appearance="light"] .dp-sheet .dp-action[data-action="ACCEPT"]:hover:not(:disabled),
-:root[data-appearance="light"] .booking-services-sheet .bs-button.bs-primary:hover:not(:disabled) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .dp-sheet .dp-action[data-action="ACCEPT"]:hover:not(:disabled),
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .booking-services-sheet .bs-button.bs-primary:hover:not(:disabled) {
   background: #00569F;
 }
 
-:root[data-appearance="light"] :is(.dp-sheet, .booking-services-sheet) :is(button, input, select, textarea):focus-visible {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.dp-sheet, .booking-services-sheet) :is(button, input, select, textarea):focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
 /* Close actions include shared buttons and older sheet headers with inline colours. */
-:root[data-appearance="light"] :is(.sheet, .confirm-sheet, .bkr-inline-detail, .usafe-sheet) :is(
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.sheet, .confirm-sheet, .bkr-inline-detail, .usafe-sheet) :is(
     .sheet-close-button, .ml-header-close, [data-sheet-close], [data-close],
     [data-billing-close], [data-preview-close], [data-ew-close], [data-help-close],
     #iv-close, #ivPayClose, #boatSheetClose, #safetySheetClose, #documentSheetClose,
@@ -231,7 +231,7 @@
     color: var(--color-text-primary) !important;
   }
 
-:root[data-appearance="light"] :is(.sheet, .confirm-sheet, .bkr-inline-detail, .usafe-sheet) :is(
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.sheet, .confirm-sheet, .bkr-inline-detail, .usafe-sheet) :is(
     .sheet-close-button, .ml-header-close, [data-sheet-close], [data-close],
     [data-billing-close], [data-preview-close], [data-ew-close], [data-help-close],
     #iv-close, #ivPayClose, #boatSheetClose, #safetySheetClose, #documentSheetClose,
@@ -243,250 +243,250 @@
   }
 
 /* Shared three-dot menu rows and their launch buttons. */
-:root[data-appearance="light"] :is(.sheet-item, .berth-menu-row):not(:disabled, [aria-disabled="true"]):hover {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.sheet-item, .berth-menu-row):not(:disabled, [aria-disabled="true"]):hover {
   background: var(--appearance-hover);
 }
 
-:root[data-appearance="light"] :is(.sheet-item, .berth-menu-row):not(:disabled, [aria-disabled="true"]):active {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.sheet-item, .berth-menu-row):not(:disabled, [aria-disabled="true"]):active {
   background: var(--appearance-selected);
 }
 
-:root[data-appearance="light"] :is(.boat-kebab, .berth-card-kebab, .mt-kebab, .cm-kebab, .doc-kebab, .sf-kebab, .eq-kebab):hover {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.boat-kebab, .berth-card-kebab, .mt-kebab, .cm-kebab, .doc-kebab, .sf-kebab, .eq-kebab):hover {
   background: var(--appearance-hover);
   color: var(--color-text-primary);
 }
 
-:root[data-appearance="light"] :is(.sheet-item, .berth-menu-row, .boat-kebab, .berth-card-kebab, .mt-kebab, .cm-kebab, .doc-kebab, .sf-kebab, .eq-kebab, .bulk-btn, .bulk-cancel):focus-visible {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.sheet-item, .berth-menu-row, .boat-kebab, .berth-card-kebab, .mt-kebab, .cm-kebab, .doc-kebab, .sf-kebab, .eq-kebab, .bulk-btn, .bulk-cancel):focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
-:root[data-appearance="light"] .sheet-item--danger :is(.sheet-item-icon, .sheet-item-title, .sheet-item-subtitle, .sheet-chevron),
-:root[data-appearance="light"] .berth-menu-row--danger :is(.berth-menu-icon, .berth-menu-label) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .sheet-item--danger :is(.sheet-item-icon, .sheet-item-title, .sheet-item-subtitle, .sheet-chevron),
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .berth-menu-row--danger :is(.berth-menu-icon, .berth-menu-label) {
   color: var(--color-danger);
 }
 
 /* Bulk selection controls on Boats, Members and User Management. */
-:root[data-appearance="light"] .bulk-btn {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .bulk-btn {
   background: var(--color-surface);
   color: var(--color-accent);
   border-color: var(--color-accent);
 }
 
-:root[data-appearance="light"] :is(.bulk-btn:not(.is-armed), .bulk-cancel):hover:not(:disabled) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.bulk-btn:not(.is-armed), .bulk-cancel):hover:not(:disabled) {
   background: var(--appearance-hover);
 }
 
-:root[data-appearance="light"] .bulk-btn.is-armed {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .bulk-btn.is-armed {
   background: var(--color-accent);
   color: #FFFFFF;
 }
 
-:root[data-appearance="light"] .bulk-btn.is-armed:hover:not(:disabled) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .bulk-btn.is-armed:hover:not(:disabled) {
   background: #00569F;
 }
 
-:root[data-appearance="light"] .bulk-bar {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .bulk-bar {
   border: 1px solid var(--color-divider);
 }
 
 /* Add controls share the same Light palette. */
-:root[data-appearance="light"] :is(.fab, .cd-fab, .um-fab, .cm-fab, #mmAdd, #viewAddReading, [data-add-yard-maintenance],
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.fab, .cd-fab, .um-fab, .cm-fab, #mmAdd, #viewAddReading, [data-add-yard-maintenance],
   :is(.be-editor, .ye-editor) [data-add-label], .yc-sheet button[data-add]) {
   background: var(--color-surface);
   color: var(--color-accent);
   border: 1px solid var(--color-accent);
 }
 
-:root[data-appearance="light"] :is(.fab, .cd-fab, .um-fab, .cm-fab, #mmAdd, #viewAddReading, [data-add-yard-maintenance],
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.fab, .cd-fab, .um-fab, .cm-fab, #mmAdd, #viewAddReading, [data-add-yard-maintenance],
   :is(.be-editor, .ye-editor) [data-add-label], .yc-sheet button[data-add]):hover:not(:disabled) {
   background: var(--appearance-hover);
   color: var(--color-accent);
 }
 
-:root[data-appearance="light"] :is(.fab, .cd-fab, .um-fab, .cm-fab, #mmAdd, #viewAddReading, [data-add-yard-maintenance],
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.fab, .cd-fab, .um-fab, .cm-fab, #mmAdd, #viewAddReading, [data-add-yard-maintenance],
   :is(.be-editor, .ye-editor) [data-add-label], .yc-sheet button[data-add]):focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
 }
 
 /* Dock Walk review and other work sheets share the same field styles. */
-:root[data-appearance="light"] .sheet:is(.work-input-sheet, .staff-work-sheet) :is(textarea, select, input:not([type="checkbox"], [type="radio"])) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .sheet:is(.work-input-sheet, .staff-work-sheet) :is(textarea, select, input:not([type="checkbox"], [type="radio"])) {
   color-scheme: light;
   background: var(--color-surface) !important;
   color: var(--color-text-primary) !important;
 }
 
-:root[data-appearance="light"] .sheet:is(.work-input-sheet, .staff-work-sheet) :is(textarea, input)::placeholder {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .sheet:is(.work-input-sheet, .staff-work-sheet) :is(textarea, input)::placeholder {
   color: var(--color-text-secondary);
 }
 
-:root[data-appearance="light"] .sheet:is(.work-input-sheet, .staff-work-sheet) :is(textarea, select, input):focus:not([aria-invalid="true"]) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .sheet:is(.work-input-sheet, .staff-work-sheet) :is(textarea, select, input):focus:not([aria-invalid="true"]) {
   border-color: var(--color-accent) !important;
   outline-color: var(--color-accent);
 }
 
-:root[data-appearance="light"] .sheet:is(.work-input-sheet, .staff-work-sheet) :is(textarea, select, input):disabled {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .sheet:is(.work-input-sheet, .staff-work-sheet) :is(textarea, select, input):disabled {
   background: var(--color-bg) !important;
   color: var(--color-text-secondary) !important;
 }
 
 /* Inspection Report and Operations Trends use separate report layouts. */
-:root[data-appearance="light"] :is(.ir-filters input, .ir-filters select, .ot-filters select, .ot-dates input) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.ir-filters input, .ir-filters select, .ot-filters select, .ot-dates input) {
   color-scheme: light;
   background-color: var(--color-surface);
   color: var(--color-text-primary);
   border-color: var(--color-text-muted);
 }
 
-:root[data-appearance="light"] :is(.ir-kpi, .ot-result, .ot-help, .ot-calendar) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.ir-kpi, .ot-result, .ot-help, .ot-calendar) {
   background: var(--color-surface);
   color: var(--color-text-primary);
   border-color: var(--color-divider);
 }
 
-:root[data-appearance="light"] :is(.ir-filters label, .ir-meta, .ir-help, .ot-filters label, .ot-total, .ot-caption, .ot-table th, .ot-weekday) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.ir-filters label, .ir-meta, .ir-help, .ot-filters label, .ot-total, .ot-caption, .ot-table th, .ot-weekday) {
   color: var(--color-text-secondary);
 }
 
-:root[data-appearance="light"] :is(.ir-warning, .ir-partial) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.ir-warning, .ir-partial) {
   color: #854D0E;
 }
 
-:root[data-appearance="light"] :is(.ot-total strong, .ot-calendar-nav button, .ot-day) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.ot-total strong, .ot-calendar-nav button, .ot-day) {
   color: var(--color-text-primary);
 }
 
-:root[data-appearance="light"] .ot-calendar-nav button {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .ot-calendar-nav button {
   background: var(--color-surface);
   border-color: var(--color-text-muted);
 }
 
-:root[data-appearance="light"] :is(.ot-calendar-nav button, .ot-day):hover {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.ot-calendar-nav button, .ot-day):hover {
   background: var(--appearance-hover);
 }
 
-:root[data-appearance="light"] :is(.ot-day.is-selected, .ot-apply) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.ot-day.is-selected, .ot-apply) {
   background: var(--color-accent);
   color: #FFFFFF;
 }
 
-:root[data-appearance="light"] .ot-table :is(th, td) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .ot-table :is(th, td) {
   border-bottom-color: var(--color-divider);
 }
 
-:root[data-appearance="light"] .ot-chart svg line {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .ot-chart svg line {
   stroke: var(--color-divider);
 }
 
-:root[data-appearance="light"] .ot-chart-label {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .ot-chart-label {
   fill: var(--color-text-secondary);
 }
 
-:root[data-appearance="light"] .ot-chart-bar {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .ot-chart-bar {
   fill: var(--color-accent);
 }
 
 /* The original Boats FAB forces its foreground, label and SVG stroke. */
-:root[data-appearance="light"] .fab,
-:root[data-appearance="light"] .fab span {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .fab,
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .fab span {
   color: var(--color-accent) !important;
 }
 
-:root[data-appearance="light"] .fab svg {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .fab svg {
   stroke: currentColor !important;
 }
 
 /* Manage Marinas sets this button's base colours inline. */
-:root[data-appearance="light"] #mmAdd {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) #mmAdd {
   background: var(--color-surface) !important;
   color: var(--color-accent) !important;
   border-color: var(--color-accent) !important;
 }
 
-:root[data-appearance="light"] #mmAdd:hover:not(:disabled) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) #mmAdd:hover:not(:disabled) {
   background: var(--appearance-hover) !important;
 }
 
 /* Fleet compliance card and status tiles. */
-:root[data-appearance="light"] .fleet-compliance-card {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .fleet-compliance-card {
   background: var(--color-surface);
   color: var(--color-text-primary);
   border-color: var(--color-divider);
 }
 
-:root[data-appearance="light"] .fleet-compliance-card:hover {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .fleet-compliance-card:hover {
   background: var(--appearance-hover);
   border-color: var(--color-accent);
 }
 
-:root[data-appearance="light"] .fleet-compliance-card:focus-visible {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .fleet-compliance-card:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
-:root[data-appearance="light"] :is(.fleet-compliance-title, .fleet-compliance-actions) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.fleet-compliance-title, .fleet-compliance-actions) {
   color: var(--color-text-primary);
 }
 
-:root[data-appearance="light"] :is(.fleet-compliance-shield, .fleet-compliance-divider, .fleet-compliance-due) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.fleet-compliance-shield, .fleet-compliance-divider, .fleet-compliance-due) {
   color: var(--color-text-secondary);
 }
 
-:root[data-appearance="light"] .fleet-compliance-link {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .fleet-compliance-link {
   color: var(--color-accent);
 }
 
-:root[data-appearance="light"] :is(.fleet-compliance-warning, #fleetGrid .dash-tile.is-attention :is(.dash-tile-title, .dash-tile-count)) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.fleet-compliance-warning, #fleetGrid .dash-tile.is-attention :is(.dash-tile-title, .dash-tile-count)) {
   color: var(--fleet-attention);
 }
 
-:root[data-appearance="light"] #fleetGrid .dash-tile.is-critical :is(.dash-tile-title, .dash-tile-count) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) #fleetGrid .dash-tile.is-critical :is(.dash-tile-title, .dash-tile-count) {
   color: var(--fleet-critical);
 }
 
-:root[data-appearance="light"] #fleetGrid .dash-tile.is-attention:hover {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) #fleetGrid .dash-tile.is-attention:hover {
   background: #FFF1D9;
 }
 
-:root[data-appearance="light"] #fleetGrid .dash-tile.is-critical:hover {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) #fleetGrid .dash-tile.is-critical:hover {
   background: #FCE4E4;
 }
 
 /* Add Boat and checklist creation use the shared Add option rows. */
-:root[data-appearance="light"] .sheet .add-option:hover {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .sheet .add-option:hover {
   background: var(--appearance-hover);
 }
 
-:root[data-appearance="light"] .sheet .add-option:active {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .sheet .add-option:active {
   background: var(--appearance-selected);
 }
 
-:root[data-appearance="light"] .sheet .add-option:focus-visible {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .sheet .add-option:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
-:root[data-appearance="light"] .sheet .add-option-title {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .sheet .add-option-title {
   color: var(--color-text-primary);
 }
 
 /* Staff Work and My Tasks share the same task card renderer. */
-:root[data-appearance="light"] [data-work-list] button[data-work-id]:hover:not(:disabled) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) [data-work-list] button[data-work-id]:hover:not(:disabled) {
   --staff-work-surface: var(--appearance-hover);
 }
 
-:root[data-appearance="light"] [data-work-list] button[data-work-id]:active:not(:disabled) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) [data-work-list] button[data-work-id]:active:not(:disabled) {
   --staff-work-surface: var(--appearance-selected);
 }
 
-:root[data-appearance="light"] [data-work-list] button[data-work-id]:focus-visible {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) [data-work-list] button[data-work-id]:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
 /* Shared interactive surfaces audited outside the booking and Fleet flows. */
-:root[data-appearance="light"] :is(
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(
   .drawer-user, .confirm-btn--cancel, .pf-filter-btn, .pf-card, .c360-action,
   .c360-booking-messages, .sf-card, [data-work-list] button[data-work-id]
 ):hover:not(:disabled) {
@@ -494,11 +494,11 @@
   color: var(--color-text-primary);
 }
 
-:root[data-appearance="light"] .drawer-user:active {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .drawer-user:active {
   background: var(--appearance-selected);
 }
 
-:root[data-appearance="light"] :is(
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(
   .bkr-inline-detail #bkrMore, .chk-result-select, .chk-result-select option,
   .chk-result-select optgroup, .wrr, .wrr select, .wrr button,
   .safety-availability-sheet textarea, .usafe-sheet textarea, .usafe-sheet select,
@@ -510,27 +510,27 @@
   border-color: var(--color-text-muted);
 }
 
-:root[data-appearance="light"] :is(.wrr pre, .safety-availability-sheet .sa-badge) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) :is(.wrr pre, .safety-availability-sheet .sa-badge) {
   background: var(--color-bg);
   color: var(--color-text-primary);
 }
 
-:root[data-appearance="light"] .wrr button[data-action="LINK"] {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .wrr button[data-action="LINK"] {
   background: var(--color-accent);
   color: #FFFFFF;
   border-color: var(--color-accent);
 }
 
-:root[data-appearance="light"] .ot-screen .ot-insight-bar,
-:root[data-appearance="light"] .ys-map-viewport {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .ot-screen .ot-insight-bar,
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .ys-map-viewport {
   background: var(--appearance-chart-track);
 }
 
-:root[data-appearance="light"] #editCustomerScreen {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) #editCustomerScreen {
   color: var(--color-text-primary);
 }
 
-:root[data-appearance="light"] #editCustomerScreen :is(
+:root:is([data-appearance="light"], [data-appearance="ocean"]) #editCustomerScreen :is(
   .ec-header, .ec-title, .ec-field input:not([type="checkbox"]), .ec-field select, .ec-field textarea
 ) {
   background: var(--color-surface);
@@ -538,35 +538,118 @@
   border-color: var(--color-text-muted);
 }
 
-:root[data-appearance="light"] #editCustomerScreen :is(.ec-close, .ec-status, .ec-field label) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) #editCustomerScreen :is(.ec-close, .ec-status, .ec-field label) {
   color: var(--color-text-secondary);
 }
 
-:root[data-appearance="light"] #editCustomerScreen .ec-preferred {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) #editCustomerScreen .ec-preferred {
   color: var(--color-text-primary);
 }
 
-:root[data-appearance="light"] #editCustomerScreen .ec-error {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) #editCustomerScreen .ec-error {
   color: var(--color-danger);
 }
 
-:root[data-appearance="light"] #editCustomerScreen .ec-save {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) #editCustomerScreen .ec-save {
   color: #FFFFFF;
   background: var(--color-accent);
 }
 
-:root[data-appearance="light"] .sheet.dw-sheet :is(textarea, select, input):not([type="checkbox"], [type="radio"]) {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .sheet.dw-sheet :is(textarea, select, input):not([type="checkbox"], [type="radio"]) {
   background: var(--color-surface) !important;
   color: var(--color-text-primary) !important;
   color-scheme: light;
 }
 
-:root[data-appearance="light"] .work-input-hint {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .work-input-hint {
   color: var(--color-text-secondary);
 }
 
-:root[data-appearance="light"] .work-primary {
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .work-primary {
   background: var(--color-accent) !important;
   border-color: var(--color-accent) !important;
   color: #FFFFFF !important;
+}
+
+/* Ocean shares the light content styles and uses navy navigation. */
+:root[data-appearance="ocean"] {
+    --color-bg: #EFF4F8;
+    --color-surface: #FFFFFF;
+    --color-text-primary: #102A43;
+    --color-text-secondary: #52677D;
+    --color-text-muted: #52677D;
+    --color-divider: #D5E2EC;
+    --color-water-blue: #005B96;
+    --color-accent: #005B96;
+    --appearance-hover: #E3F0F7;
+    --appearance-selected: #D5ECF0;
+}
+
+:root[data-appearance="ocean"] :is(#appDrawer, #topbar) {
+    --color-text-primary: #FFFFFF;
+    --color-text-secondary: #D5E2EC;
+    --color-text-muted: #BDD0E2;
+    --color-divider: #294A68;
+    --color-surface: #183D60;
+    --color-bg: #102F50;
+    --appearance-hover: #204B6D;
+    color: var(--color-text-primary);
+    color-scheme: dark;
+}
+
+:root[data-appearance="ocean"] #appDrawer {
+    background: #0B2545;
+    scrollbar-color: #50728F #0B2545;
+}
+
+:root[data-appearance="ocean"] #topbar {
+    background: #102F50;
+}
+
+:root[data-appearance="ocean"] #topbar .marina-selector {
+    background: #183D60;
+    border-color: #7796AE;
+    color: #FFFFFF;
+}
+
+:root[data-appearance="ocean"] #appDrawer .drawer-user {
+    background: #102F50;
+    color: #FFFFFF;
+}
+
+:root[data-appearance="ocean"] #appDrawer :is(.drawer-user, .drawer-section-header, .drawer-item):hover,
+:root[data-appearance="ocean"] #topbar .marina-selector:hover:not(:disabled) {
+    background: #204B6D;
+}
+
+:root[data-appearance="ocean"] #appDrawer .drawer-item.is-active {
+    background: #007F86;
+    color: #FFFFFF;
+}
+
+:root[data-appearance="ocean"] #appDrawer .drawer-item.is-active :is(.drawer-item-label, .drawer-item-bullet, svg) {
+    color: #FFFFFF;
+}
+
+:root[data-appearance="ocean"] #appDrawer .drawer-item[data-item-id="home"].is-active svg {
+    stroke: currentColor;
+}
+
+:root[data-appearance="ocean"] :is(#appDrawer, #topbar) :focus-visible {
+    outline: 2px solid #A5ECFF;
+    outline-offset: 2px;
+}
+
+:root[data-appearance="ocean"] .mc-home :is(.mc-home-card, .mc-home-links a) {
+    border-color: var(--color-divider);
+    box-shadow: 0 3px 10px rgb(11 37 69 / 5%);
+}
+
+:root[data-appearance="ocean"] .mc-home :is(.mc-home-card, .mc-home-links a):hover,
+:root[data-appearance="ocean"] .mc-home .mc-home-card[aria-expanded="true"] {
+    border-color: var(--color-accent);
+}
+
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .boat-sheet-header > h2 {
+    color: var(--color-text-primary) !important;
 }

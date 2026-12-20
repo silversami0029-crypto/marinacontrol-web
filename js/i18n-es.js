@@ -2013,6 +2013,7 @@ export const es = {
     "Life Support Systems": "Sistemas de soporte vital",
     "Life rafts, EPIRB, fire extinguishers": "Rafts de vida, EPIRB, extintores de incendios",
     "Light theme": "Tema de luz",
+    "Ocean theme": "Tema océano",
     "Lighting": "Iluminación",
     "Link Staff sign-in account": "Cuenta de inicio de sesión de Link Staff",
     "Link Staff sign-in accounts to crew records, assign work and review completion.": "Vincular Cuentas de inicio de sesión del personal a los registros de la tripulación, asignar el trabajo y la finalización de la revisión.",

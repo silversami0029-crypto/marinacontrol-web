@@ -3,14 +3,15 @@ const storageKey = (uid, marinaId) => `marinacontrol.appearance.${uid}.${marinaI
 export function readAppearance(uid, marinaId) {
   if (!uid || !(Number(marinaId) > 0)) return 'dark';
   try {
-    return localStorage.getItem(storageKey(uid, marinaId)) === 'light' ? 'light' : 'dark';
+    const saved = localStorage.getItem(storageKey(uid, marinaId));
+    return ['light', 'ocean'].includes(saved) ? saved : 'dark';
   } catch {
     return 'dark';
   }
 }
 
 export function saveAppearance(uid, marinaId, appearance) {
-  if (!uid || !(Number(marinaId) > 0) || !['dark', 'light'].includes(appearance)) return false;
+  if (!uid || !(Number(marinaId) > 0) || !['dark', 'light', 'ocean'].includes(appearance)) return false;
   try {
     localStorage.setItem(storageKey(uid, marinaId), appearance);
     return true;
@@ -30,5 +31,5 @@ export function applyAppearance(uid, marinaId) {
     // The current page still uses the saved marina appearance.
   }
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content',
-    document.documentElement.dataset.appearance === 'light' ? '#F3F6FA' : '#151A20');
+    { dark: '#151A20', light: '#F3F6FA', ocean: '#102F50' }[appearance]);
 }

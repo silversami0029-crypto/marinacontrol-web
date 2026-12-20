@@ -180,7 +180,7 @@ export function showManageMarinasSheet() {
         ${Number(m.id) !== sourceClientId && Number(m.isActive) === 1 && !m.archived ? `<button type="button" data-switch="${Number(m.id)}" style="${buttonStyle}margin-top:8px;">${t("Switch to Marina")}</button>` : ''}
         ${m.role === 'admin' && Number(m.isActive) === 1 && !m.archived ? `
           <div style="display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-top:8px;">
-            ${demoButtonMarkup(m, managed, sheet.hasAttribute('data-demo-created'))}
+          
             <button type="button" data-invite="${Number(m.id)}" style="${buttonStyle}">${t("Show Invite Code")}</button>
             ${m.lifecycle !== 'DELETING' ? `<button type="button" data-header-logo="${Number(m.id)}" style="${buttonStyle}">${t('Header Logo')}</button>` : ''}
             ${m.lifecycle !== 'DELETING' ? `<button type="button" data-appearance-marina="${Number(m.id)}" style="${buttonStyle}" aria-controls="mmForm">${t('Appearance')}</button>` : ''}
@@ -428,6 +428,7 @@ export function showManageMarinasSheet() {
         <select data-appearance-choice>
           <option value="dark" ${selected === 'dark' ? 'selected' : ''}>${esc(t('Dark theme'))}</option>
           <option value="light" ${selected === 'light' ? 'selected' : ''}>${esc(t('Light theme'))}</option>
+          <option value="ocean" ${selected === 'ocean' ? 'selected' : ''}>${esc(t('Ocean theme'))}</option>
         </select>
       </label>
       <p class="ml-appearance-note">${esc(t('Saved for this marina in this browser.'))}</p>`;
