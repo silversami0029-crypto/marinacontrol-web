@@ -171,6 +171,25 @@ dialog.private-records::backdrop,
         grid-column: 1/-1;
     }
 }
+/* Keep each proposed value under its current value, even for a single change. */
+.private-records .private-account .private-facts {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr) minmax(0, 1fr);
+}
+.private-records .private-account .private-facts [data-contact-field="name"] {
+    grid-column: 1;
+}
+.private-records .private-account .private-facts [data-contact-field="email"] {
+    grid-column: 2;
+}
+.private-records .private-account .private-facts [data-contact-field="phone"] {
+    grid-column: 3;
+}
+@media (max-width: 660px) {
+    .private-records .private-account .private-facts {
+        display: flex;
+        flex-direction: column;
+    }
+}
 @media print {
     .private-records {
         display: none;

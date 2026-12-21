@@ -1,3 +1,4 @@
+import {ownerAccount} from './OwnerAccount.js';
 import {ownerInvoices} from './OwnerInvoices.js';
 import {recordLabels} from './OwnerRecordLabels.js';
 
@@ -107,6 +108,21 @@ function mount(root, language, request, staff, close, unavailable) {
         current: () => !disposed && root.isConnected && Boolean(session) && Date.now() < deadline
     });
 
+    const account = ownerAccount({
+        root,
+        language,
+        common: tr,
+        staff,
+        add,
+        heading,
+        control,
+        promptBox,
+        failure,
+        request: (action, args) => request(action, staff ? {...args, scopeKey} : {...args, session}),
+        current: () => !disposed && root.isConnected
+            && (staff ? Boolean(scopeKey) : Boolean(session) && Date.now() < deadline)
+    });
+
     function active(version) {
         return !disposed && root.isConnected && version === generation;
     }
@@ -114,6 +130,7 @@ function mount(root, language, request, staff, close, unavailable) {
     function reset() {
         generation++;
         invoices?.clear();
+        account.clear();
         clearTimeout(expiryTimer);
         clearTimeout(codeTimer);
         root.querySelectorAll('dialog').forEach(dialog => dialog.remove());
@@ -371,6 +388,7 @@ function mount(root, language, request, staff, close, unavailable) {
             if (active(version)) {
                 render(data, action !== 'PRIVATE_LIST');
                 invoices?.refresh();
+                account.refresh();
             }
         } catch (error) {
             if (active(version)) failure(error);
@@ -409,6 +427,7 @@ function mount(root, language, request, staff, close, unavailable) {
             if (!active(version)) return;
             if (staff && scopeKey && scopeKey !== data.scopeKey) return close();
             if (!canPoll()) return;
+            account.refresh();
             invoices?.refresh();
             if (snapshot !== JSON.stringify(data)) {
                 render(data);
