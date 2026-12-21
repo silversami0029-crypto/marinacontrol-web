@@ -13,6 +13,8 @@ import { showAboutSheet } from '../screens/AboutSheet.js';
 
 import {tripLabels} from '../TripLabels.js';
 import {getLanguage as tripLanguage} from '../i18n.js';
+import {showRenewals} from '../RenewalDesk.js';
+import {renewalLabels} from '../RenewalLabels.js';
 import {canManageBoatServices, showBoatServiceRequests} from '../screens/BoatServiceRequests.js';
 import {showDepartures} from '../screens/Departures.js';
 
@@ -40,7 +42,8 @@ const SECTIONS = [
       { id: 'dock-walk',       label: 'Dock Walk',       route: '#/dock-walk' },
       { id: 'shift-handover',  label: 'Shift Handover',  action: 'shift-handover' },
         { id: 'boat-services', tripKey: 'service', action: 'boat-services' },
-        { id: 'departures', tripKey: 'title', action: 'departures' }
+        { id: 'departures', tripKey: 'title', action: 'departures' },
+        { id: 'renewals', tripKey: 'renewals', action: 'renewals' }
     ]
   },
   {
@@ -180,6 +183,11 @@ export function initDrawer() {
 
       if (!isDesktopDrawer()) closeDrawer();
 
+        if (action === 'renewals') {
+            if (current() && canManageBoatServices()) showRenewals();
+            return;
+        }
+
         if (action === 'boat-services' || action === 'departures') {
             if (!current() || !canManageBoatServices()) return;
             if (action === 'departures') {
@@ -303,7 +311,9 @@ function renderSection(section) {
             ${item.action ? `data-action="${item.action}"` : ''}
             ${item.toast ? `data-toast="${escapeAttr(item.toast)}"` : ''}>
             <span class="drawer-item-bullet">•</span>
-            <span class="drawer-item-label">${escapeHtml(item.tripKey ? tripLabels(tripLanguage())(item.tripKey) : item.id === 'pedestal-simulator' ? pedestalLabel(item.label) : item.id === 'procedures' ? procedureLabel(item.label) : t(item.label))}</span>
+            <span class="drawer-item-label">${escapeHtml(item.id === 'renewals'
+                ? renewalLabels(tripLanguage())('title')
+                : item.tripKey ? tripLabels(tripLanguage())(item.tripKey) : item.id === 'pedestal-simulator' ? pedestalLabel(item.label) : item.id === 'procedures' ? procedureLabel(item.label) : t(item.label))}</span>
           </button>
         `).join('')}
       </div>
