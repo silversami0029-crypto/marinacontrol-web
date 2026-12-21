@@ -1,3 +1,4 @@
+import {privateOwnerPanel} from './OwnerRecords.js';
 import {ownerRenewals} from './RenewalView.js';
 import {ownerTrip} from './OwnerTrip.js?v=owner4';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
@@ -23,10 +24,12 @@ const status = document.getElementById('serviceStatus');
 const retry = document.getElementById('serviceRetry');
 const panel = createGuestServicePanel({element, token, call, getLanguage: () => language, boatService: true});
 
+const records = privateOwnerPanel(element, language, call, token, unavailable);
 const renewals = ownerRenewals(element, language, call, token, unavailable);
 const trip = ownerTrip(element, language, call, token, unavailable);
 
 function unavailable() {
+    records.hide();
     trip.hide();
     renewals.hide();
   panel.disable();
@@ -43,6 +46,7 @@ async function load() {
     const {data} = await call({action: 'LIST', token});
     document.getElementById('serviceBoat').textContent = data.boatName;
     status.textContent = '';
+    records.show();
     trip.load();
     renewals.load();
     await panel.enable({booking: {}, requests: data.requests});

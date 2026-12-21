@@ -33,7 +33,10 @@ export function verify(parent, label, text, action) {
 }
 
 export function details(parent, label, offer) {
-    append(parent, 'h3', label(offer.state));
+    const heading = append(parent, 'h3', label(offer.state));
+    if (offer.state === 'completed') {
+        heading.style.color = 'var(--color-success, #3DD68C)';
+    }
     append(parent, 'p', [offer.berth, label('end') + ' · ' + offer.end,
         offer.amount + ' ' + offer.currency].join(' — '));
 }
@@ -65,7 +68,9 @@ export function ownerRenewals(element, language, call, token, unavailable) {
             panel.hidden = false;
             append(panel, 'h2', label('title'));
             details(panel, label, offer);
-            append(panel, 'p', label('note'));
+            if (['seen', 'requested', 'discuss'].includes(offer.state)) {
+                append(panel, 'p', label('note'));
+            }
             if (offer.state === 'seen') {
                 for (const [key, reply] of Object.entries({renew: 'requested', talk: 'discuss', decline: 'declined'})) {
                     verify(panel, label, label(key), () => load(reply, offer.revision));

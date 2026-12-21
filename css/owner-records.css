@@ -1,0 +1,178 @@
+.private-records {
+    box-sizing: border-box;
+    margin: 18px auto;
+    width: min(100%, 748px);
+    background: var(--color-surface, #161b22);
+    color: var(--color-text-primary, #eef1f5);
+    padding: 24px;
+    border-radius: 16px;
+    overflow-wrap: anywhere;
+    font: inherit;
+}
+.private-records[hidden] {
+    display: none;
+}
+dialog.private-records,
+.private-records .private-dialog {
+    margin: auto;
+    width: min(94vw, 748px);
+    max-height: 90dvh;
+    overflow: auto;
+    border: 1px solid var(--color-divider, #435566);
+}
+.private-records .private-dialog {
+    background: var(--color-surface, #1c222a);
+    color: inherit;
+    max-width: min(420px, 80vw);
+    border-radius: 16px;
+    padding: 24px;
+}
+dialog.private-records::backdrop,
+.private-records dialog::backdrop {
+    background: #030b15ad;
+}
+.private-records :is(.private-heading, .private-actions, .private-line, .boats-loading) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+.private-records .private-line {
+    justify-content: space-between;
+}
+.private-records h2 {
+    font-size: 22px;
+    margin: 0;
+}
+.private-records h3 {
+    font-size: 18px;
+    margin: 0;
+}
+.private-records :is(h2, h3, button, label, dd) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.private-records :is(dt, .private-muted) {
+    color: var(--color-text-secondary, #b9c4cf);
+    font-size: 14px;
+}
+.private-records .private-facts {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 12px;
+    margin-block: 18px;
+}
+.private-records dd {
+    font-weight: 600;
+    margin: 2px 0;
+}
+.private-records article,
+.private-records dl + .private-card {
+    border-top: 1px solid var(--color-divider, #34414c);
+    padding-top: 16px;
+    margin-top: 16px;
+}
+.private-records summary {
+    padding-block: 10px;
+    font-size: 17px;
+    cursor: pointer;
+    font-weight: 600;
+}
+.private-records button:not(.info-btn) {
+    min-height: 44px;
+    margin-block: 6px;
+    padding: 9px 16px;
+    border: 1px solid #2196f3;
+    border-radius: 22px;
+    background: transparent;
+    color: var(--color-text-primary, #6fc2ff);
+    font: inherit;
+    cursor: pointer;
+}
+.private-records button.private-main,
+.private-records button:not(.info-btn):is(:hover, :focus-visible) {
+    background: #48b4ff;
+    color: #07192d;
+}
+.private-records button.info-btn {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    background: transparent;
+    color: var(--color-text-secondary, #b9c4cf);
+}
+.private-records label,
+.private-records input {
+    display: block;
+    margin-block: 10px;
+}
+.private-records input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px;
+    background: var(--color-bg, #1c252e);
+    border: 1px solid #536271;
+    border-radius: 10px;
+    color: inherit;
+    font: inherit;
+}
+.private-records .private-red {
+    color: var(--color-danger, #ff9090);
+}
+.private-records .private-status .private-red {
+    color: #ff9090;
+    font-weight: 700;
+    margin: 0 0 14px;
+}
+:root:is([data-appearance="light"], [data-appearance="ocean"]) dialog.private-records .private-status .private-red {
+    color: #b42332;
+}
+.private-records article > button + button {
+    margin-inline-start: 10px;
+}
+.private-records .private-green {
+    color: var(--color-success, #3dd68c);
+}
+.private-records .private-amber {
+    color: #ffd185;
+}
+:root:is([data-appearance="light"],[data-appearance="ocean"]) dialog.private-records .private-amber {
+    color: #885000;
+}
+.private-records .boats-loading {
+    justify-content: center;
+    padding-block: 16px;
+}
+.private-records .spinner-ring {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 3px solid #8493a556;
+    border-top-color: currentColor;
+    animation: owner-spin .8s linear infinite;
+}
+@keyframes owner-spin {
+    to { transform: rotate(360deg); }
+}
+@media (max-width: 540px) {
+    .private-records {
+        padding: 16px;
+    }
+    .private-records .private-facts {
+        grid-template-columns: 1fr 1fr;
+    }
+    .private-records .private-facts div:first-child {
+        grid-column: 1/-1;
+    }
+}
+@media print {
+    .private-records {
+        display: none;
+    }
+}

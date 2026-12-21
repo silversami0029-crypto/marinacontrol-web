@@ -1,3 +1,5 @@
+import {staffRecordDialog} from '../OwnerRecords.js';
+import {recordLabels} from '../OwnerRecordLabels.js';
 import {getFunctions, httpsCallable} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
 import {app} from '../firebase.js';
 import {store} from '../store.js';
@@ -54,6 +56,19 @@ export function showBoatServiceRequests(boat = null, reference = null) {
   sheet.innerHTML = `<div class="sheet-title">${L('Service Requests')}${boat ? ' · ' + esc(boat.name) : ''}</div>
     <div class="bs-actions">${button('refresh', 'Refresh requests')}${button('close', 'Close')}</div>
     <p class="bs-message" role="status" data-status></p><div data-body></div>`;
+    let records;
+    if (boat) {
+        const openRecords = document.createElement('button');
+        openRecords.type = 'button';
+        openRecords.className = 'bs-button';
+        openRecords.textContent = recordLabels(getLanguage())('records');
+        openRecords.addEventListener('click', () => {
+            if (!busy && current() && !records?.open) {
+                records = staffRecordDialog(getLanguage(), request);
+            }
+        });
+        sheet.querySelector('.bs-actions').append(openRecords);
+    }
   const previousFocus = document.activeElement;
   const body = sheet.querySelector('[data-body]');
   const status = sheet.querySelector('[data-status]');
@@ -61,6 +76,7 @@ export function showBoatServiceRequests(boat = null, reference = null) {
   const unsubscribe = store.subscribe(() => { if (!current()) close(); });
   function close() {
     if (closed) return;
+    records?.close();
     closed = true;
     unsubscribe();
     document.removeEventListener('keydown', keydown);
@@ -69,6 +85,7 @@ export function showBoatServiceRequests(boat = null, reference = null) {
     if (previousFocus?.isConnected) previousFocus.focus();
   }
   function keydown(event) {
+    if (records?.open) return;
     if (event.key === 'Escape') close();
     if (event.key !== 'Tab') return;
     const controls = [...sheet.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href]')];
