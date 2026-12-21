@@ -1,8 +1,14 @@
+import {ownerTrip} from './OwnerTrip.js?v=owner4';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import {getFunctions, httpsCallable} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
 import {firebaseConfig} from './firebase-config.js';
 import {createGuestServicePanel} from './GuestBookingServices.js';
 import {clientServiceLabel} from './ClientServiceLabels.js';
+
+// Opening another private link in this tab can change only the fragment.
+window.addEventListener('hashchange', () => {
+    window.location.reload();
+});
 
 const params = new URLSearchParams(location.hash.slice(1));
 const token = params.get('token') || '';
@@ -16,7 +22,10 @@ const status = document.getElementById('serviceStatus');
 const retry = document.getElementById('serviceRetry');
 const panel = createGuestServicePanel({element, token, call, getLanguage: () => language, boatService: true});
 
+const trip = ownerTrip(element, language, call, token, unavailable);
+
 function unavailable() {
+    trip.hide();
   panel.disable();
   document.getElementById('serviceBoat').textContent = '';
   status.textContent = L('Ask the marina for a new service request link.');
@@ -31,6 +40,7 @@ async function load() {
     const {data} = await call({action: 'LIST', token});
     document.getElementById('serviceBoat').textContent = data.boatName;
     status.textContent = '';
+    trip.load();
     await panel.enable({booking: {}, requests: data.requests});
   } catch (error) {
     if (error.code === 'functions/not-found') return unavailable();

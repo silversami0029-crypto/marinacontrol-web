@@ -1,0 +1,67 @@
+#mc-trips {
+    box-sizing: border-box;
+    width: min(94vw, 540px);
+    max-height: 84dvh;
+    overflow: auto;
+    border: 1px solid var(--color-divider, #435566);
+    border-radius: 18px;
+    background: var(--color-surface, #1c222a);
+    color: var(--color-text-primary, white);
+    padding: 20px;
+    overflow-wrap: anywhere;
+}
+#mc-trips::backdrop {
+    background: rgb(0 10 20 / 55%);
+}
+#mc-trips header, #mc-trips .trip-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+#mc-trips h2, #mc-trips h3, #mc-trips p {
+    margin: 0 0 8px;
+    color: inherit;
+}
+#mc-trips h2 {
+    font-size: 1.2rem;
+}
+#mc-trips article {
+    padding: 16px 0;
+    border-top: 1px solid var(--color-divider, #435566);
+}
+#mc-trips strong {
+    display: block;
+    margin-bottom: 12px;
+    color: var(--color-accent, #65c7ff);
+}
+#mc-trips .trip-late {
+    color: var(--color-danger, #ff9090);
+}
+#mc-trips button {
+    border: 1px solid var(--color-accent, #65c7ff);
+    border-radius: 10px;
+    padding: 10px 14px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    min-height: 44px;
+}
+#mc-trips button:hover {
+    background: var(--appearance-hover, #34465a);
+}
+:root[data-appearance="ocean"] #mc-trips header {
+    background: #102f50;
+    color: #fff;
+    margin: -20px -20px 18px;
+    padding: 16px 20px;
+}
+:root[data-appearance="ocean"] #mc-trips header button {
+    border-color: currentColor;
+    color: #fff;
+}
+:root[data-appearance="ocean"] #mc-trips header button:hover {
+    background: #005b96;
+}

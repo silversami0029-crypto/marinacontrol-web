@@ -11,6 +11,11 @@ import { toast } from '../ui/toast.js';
 import { showAboutSheet } from '../screens/AboutSheet.js';
 
 
+import {tripLabels} from '../TripLabels.js';
+import {getLanguage as tripLanguage} from '../i18n.js';
+import {canManageBoatServices, showBoatServiceRequests} from '../screens/BoatServiceRequests.js';
+import {showDepartures} from '../screens/Departures.js';
+
 const ICONS = {
   quick: `<svg class="drawer-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
   operations: `<svg class="drawer-section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
@@ -33,7 +38,9 @@ const SECTIONS = [
       { id: 'add-task',        label: 'Add Task',        action: 'add-task' },
       { id: 'log-inspection',  label: 'Log Inspection',  route: '#/safety?scope=fleet&action=inspect' },
       { id: 'dock-walk',       label: 'Dock Walk',       route: '#/dock-walk' },
-      { id: 'shift-handover',  label: 'Shift Handover',  action: 'shift-handover' }
+      { id: 'shift-handover',  label: 'Shift Handover',  action: 'shift-handover' },
+        { id: 'boat-services', tripKey: 'service', action: 'boat-services' },
+        { id: 'departures', tripKey: 'title', action: 'departures' }
     ]
   },
   {
@@ -173,6 +180,16 @@ export function initDrawer() {
 
       if (!isDesktopDrawer()) closeDrawer();
 
+        if (action === 'boat-services' || action === 'departures') {
+            if (!current() || !canManageBoatServices()) return;
+            if (action === 'departures') {
+                showDepartures();
+            } else {
+                showBoatServiceRequests();
+            }
+            return;
+        }
+
       if (action === 'create-invoice' || action === 'add-task' || action === 'shift-handover') {
         try {
           if (action === 'create-invoice') {
@@ -277,7 +294,7 @@ function renderSection(section) {
         ${ICONS.chevron}
       </button>
       <div class="drawer-section-items">
-        ${section.items.filter(item => (!['staff-work','dock-walk-review','inspection-review','inspection-report'].includes(item.id) || ['admin','manager'].includes(store.activeRole)) && (!['user-mgmt', 'accounting-integrations'].includes(item.id) || store.activeRole === 'admin')).map(item => `
+        ${section.items.filter(item => (!item.tripKey || canManageBoatServices()) && (!['staff-work','dock-walk-review','inspection-review','inspection-report'].includes(item.id) || ['admin','manager'].includes(store.activeRole)) && (!['user-mgmt', 'accounting-integrations'].includes(item.id) || store.activeRole === 'admin')).map(item => `
           <button
             class="drawer-item"
             type="button"
@@ -286,7 +303,7 @@ function renderSection(section) {
             ${item.action ? `data-action="${item.action}"` : ''}
             ${item.toast ? `data-toast="${escapeAttr(item.toast)}"` : ''}>
             <span class="drawer-item-bullet">•</span>
-            <span class="drawer-item-label">${escapeHtml(item.id === 'pedestal-simulator' ? pedestalLabel(item.label) : item.id === 'procedures' ? procedureLabel(item.label) : t(item.label))}</span>
+            <span class="drawer-item-label">${escapeHtml(item.tripKey ? tripLabels(tripLanguage())(item.tripKey) : item.id === 'pedestal-simulator' ? pedestalLabel(item.label) : item.id === 'procedures' ? procedureLabel(item.label) : t(item.label))}</span>
           </button>
         `).join('')}
       </div>

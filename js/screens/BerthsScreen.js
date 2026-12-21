@@ -12,6 +12,10 @@ import { t, getLocale, languagePicker } from '../i18n.js';
 // js/screens/BerthsScreen.js
 // Berths grid ” mirrors fragment_berths.xml
 
+import {tripLabels} from '../TripLabels.js';
+import {getLanguage as tripLanguage} from '../i18n.js';
+import {canManageBoatServices} from '../screens/BoatServiceRequests.js';
+import {showDepartures} from '../screens/Departures.js';
 import { renderBerthCard } from '../components/BerthCard.js';
 import { store } from '../store.js';
 import { toast } from '../ui/toast.js';
@@ -94,6 +98,11 @@ export function mountBerthsScreen() {
           </svg>
         </button>
         <div class="berth-header-spacer"></div>
+        ${canManageBoatServices() ? `<button class="berth-icon-btn" id="berthTrips" aria-label="${tripLabels(tripLanguage())('title')}" title="${tripLabels(tripLanguage())('title')}">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 7h18m-5-5 5 5-5 5M21 17H3m5-5-5 5 5 5"/>
+            </svg>
+        </button>` : ''}
         <button class="berth-icon-btn" id="berthSearchToggle" aria-label="${t("Search")}">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
                stroke="currentColor" stroke-width="1.8"
@@ -136,6 +145,7 @@ export function mountBerthsScreen() {
     </div>
   `;
 
+    document.getElementById('berthTrips')?.addEventListener('click', showDepartures);
   if (isDockMaster()) document.getElementById('berthMenuBtn').hidden = true;
   document.getElementById('berthHelp').addEventListener('click', () => isDockMaster() ? toast(t('View berth occupancy and vessel details. Use Dock Walk to record inspection checks and faults.')) : showBerthHelp());
   document.getElementById('berthMenuBtn').addEventListener('click', openToolbarMenu);

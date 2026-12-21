@@ -1,0 +1,6 @@
+.guest-services h3.trip-overdue {
+    color: #ff9090;
+    font-weight: 700;
+    border-inline-start: 3px solid currentColor;
+    padding-inline-start: 10px;
+}
