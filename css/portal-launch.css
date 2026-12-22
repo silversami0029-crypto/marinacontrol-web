@@ -1,0 +1,31 @@
+:host #launch {
+    position: relative;
+    inset: auto;
+    width: 44px;
+    height: 44px;
+    border: 1px solid #85d4ff;
+    color: #85d4ff;
+    box-shadow: none;
+}
+
+:host #launch svg {
+    width: 26px;
+    height: 26px;
+}
+
+:host #launch:focus-visible {
+    outline: 3px solid #ffbf24;
+    outline-offset: 2px;
+}
+
+:host dialog {
+    text-align: start;
+}
+
+:host main {
+    min-height: 0;
+}
+
+:host footer button {
+    white-space: normal;
+}

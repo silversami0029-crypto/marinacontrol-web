@@ -1,0 +1,128 @@
+.guest-header {
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.guest-header > span {
+    margin-inline-end: auto;
+}
+
+#mc-access {
+    flex: 0 0 44px;
+}
+
+html[data-portal-access~="scale"] :is(#arrivalContent, body > .guest-services, .guest-status) {
+    zoom: var(--pa-zoom);
+}
+
+html[data-portal-access~="font"] :is(#arrivalContent, .guest-services, .guest-status, #mc-return) :is(
+    p, div, label, span, button:not(.info-btn), input, select, textarea, li, dt, dd,
+    summary, strong, a, small, output, h3, h4, td, th
+) {
+    font-size: calc(15px * var(--pa-factor)) !important;
+}
+
+html[data-portal-access~="font"] :is(#arrivalContent, .guest-services, #mc-return) :is(h1, h2) {
+    font-size: calc(19px * var(--pa-factor)) !important;
+}
+
+html[data-portal-access]:is([data-portal-access~="font"], [data-portal-access~="scale"], [data-portal-access~="spacing"], [data-portal-access~="line"]) {
+    & :is(#arrivalContent, .guest-services, .guest-status, #mc-return) * {
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+    }
+
+    & :is(#arrivalContent, .guest-services, .guest-status, #mc-return) :is(input, textarea, select, button, dialog) {
+        max-inline-size: 100%;
+        box-sizing: border-box;
+        height: auto;
+        white-space: normal;
+    }
+
+    & :is(#arrivalContent, .guest-services) :is(.private-facts, .guest-service-fields) {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    & #arrivalContent .private-facts > div {
+        grid-column: 1 !important;
+    }
+
+    & .arrival-pack .arrival-row {
+        flex-wrap: wrap;
+    }
+}
+
+html[data-portal-access~="line"] :is(#arrivalContent, .guest-services, .guest-status, #mc-return) * {
+    line-height: var(--pa-line) !important;
+}
+
+html[data-portal-access~="spacing"] :is(#arrivalContent, .guest-services, .guest-status, #mc-return) * {
+    letter-spacing: var(--pa-spacing) !important;
+}
+
+html[data-portal-access~="readable"] :is(#arrivalContent, .guest-services, .guest-status, #mc-return) * {
+    font-family: Arial, sans-serif !important;
+}
+
+html[data-portal-access~="mode"] :is(#arrivalContent, .guest-services) p {
+    max-inline-size: 68ch;
+}
+
+html[data-portal-access~="align"] :is(p, li, dd, dt, h1, h2, h3, summary, label) {
+    text-align: var(--pa-align) !important;
+}
+
+html[data-portal-access~="headings"] :is(h1, h2, h3, h4, summary) {
+    outline: 2px solid #db9300;
+    text-decoration: underline;
+}
+
+html[data-portal-access~="links"] a[href] {
+    text-decoration: underline 2px;
+    outline: 2px dashed currentColor;
+}
+
+html[data-portal-access~="motion"] * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+}
+
+html[data-portal-access~="images"] :is(img:not(button img, a img), picture, video[aria-hidden="true"]) {
+    visibility: hidden;
+}
+
+html:is([data-portal-access~="keyboard"], [data-portal-access~="reader"]) :focus-visible {
+    outline: 3px solid #ffbf24 !important;
+    outline-offset: -3px;
+    box-shadow: 0 0 0 2px #102f50;
+}
+
+html[data-portal-access~="contrast"] :is(body, body *:not(#mc-access, #mc-access-filter, svg, svg *)) {
+    color: var(--pa-foreground) !important;
+    background-color: var(--pa-background) !important;
+    border-color: var(--pa-foreground) !important;
+}
+
+html[data-portal-access~="contrast"] :is(button, a, summary) {
+    text-decoration: underline !important;
+}
+
+html[data-portal-access~="text"] body :is(p, label, dd, dt, li, span, strong, td, small) {
+    color: var(--pa-text) !important;
+    background-color: var(--pa-paper) !important;
+}
+
+html[data-portal-access~="heading"] body :is(h1, h2, h3, h4, summary, .record-toggle) {
+    color: var(--pa-title) !important;
+    background-color: var(--pa-band) !important;
+}
+
+html[data-portal-access~="font"] #arrivalContent #serviceBoat {
+    font-size: calc(22px * var(--pa-factor)) !important;
+}
+
+html[data-portal-access~="font"] #arrivalContent .arrival-pack h1 {
+    font-size: calc(26px * var(--pa-factor)) !important;
+}

@@ -23,7 +23,7 @@ let activeKey = key;
 const targets = ['en', 'fr', 'es', 'it', 'tr', 'el', 'ar'];
 const widths = [390, 1366];
 const cases = targets.flatMap(lang => widths.flatMap(width =>
-    ['staff', 'owner'].map(page => ({lang, width, page}))
+    ['staff', 'owner', 'arrival'].map(page => ({lang, width, page}))
 ));
 const browsers = [process.env.MC_BROWSER];
 for (const directory of [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA]) {
@@ -47,7 +47,7 @@ function finish(error) {
     clearTimeout(launchTimer);
     if (error) console.error(error);
     process.exitCode = error || failures ? 1 : 0;
-    console.log(process.exitCode ? 'UI CHECK FAILED. Release stopped.' : 'UI CHECK PASSED. ' + count + ' button checks.');
+    console.log(process.exitCode ? 'UI CHECK FAILED. Release stopped.' : 'UI CHECK PASSED. ' + count + ' button and accessibility checks.');
     server.close();
     server.closeAllConnections();
     if (child) {
@@ -67,13 +67,17 @@ function finish(error) {
 }
 
 function frame(item) {
-    const html = read(item.page === 'staff' ? 'index.html' : 'boat-service.html');
+    const files = {staff:'index.html', owner:'boat-service.html', arrival:'arrival.html'};
+    const html = read(files[item.page]);
+    if (item.page !== 'staff' && !html.includes('src="js/PortalAccess.js"')) {
+        throw Error('Portal accessibility module missing from ' + files[item.page]);
+    }
     const links = html.match(/<link[^>]+rel="stylesheet"[^>]+>/g) || [];
     if (!links.some(tag => tag.includes('css/buttons.css'))) throw Error('Shared buttons stylesheet missing');
     if (item.page === 'staff') links.push('<link data-booking-services-style rel="stylesheet" href="css/booking-services.css">');
     return `<!doctype html><html lang="${item.lang}" dir="${item.lang === 'ar' ? 'rtl' : 'ltr'}">
         <head>${links.join('')}<style>* { transition:none!important; animation:none!important }</style></head>
-        <body><div id="modalRoot"></div><main id="arrivalContent"><h1 id="serviceBoat">Shark</h1><div id="anchor"></div></main>
+        <body><header class="guest-header"><span>MarinaControl</span></header><div id="modalRoot"></div><main id="arrivalContent"><h1 id="serviceBoat">Shark</h1><div id="anchor"></div></main>
         <script>localStorage.setItem('marinacontrol.language','${item.lang}');window.caseData=${JSON.stringify(item)};
         import('./run.js').catch(error=>parent.postMessage({errors:[String(error)],count:0},location.origin));</script></body></html>`;
 }
@@ -117,8 +121,8 @@ const server = http.createServer(async (request, response) => {
             if (started) return send('text/plain', 'Test already in progress.');
             started = true;
             clearTimeout(launchTimer);
-            console.log('Local test page opened. Checking 28 screen and language combinations...');
-            timer = setTimeout(() => finish('Checks timed out after ' + received.size + ' of 28 cases.'), 90000);
+            console.log('Local test page opened. Checking 42 screen and language combinations...');
+            timer = setTimeout(() => finish('Checks timed out after ' + received.size + ' of 42 cases.'), 90000);
             return send('text/html', shell());
         }
         if (name === 'frame') return send('text/html', frame(cases[index]));

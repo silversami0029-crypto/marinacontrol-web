@@ -719,5 +719,12 @@
         "local button style padding": 1,
         "local button style border-radius": 1,
         "local button style background": 1
+    },
+    "js/PortalAccess.js": {
+        "button without mc-button": 9,
+        "unclassified dynamic button": 1
+    },
+    "css/portal-access.css": {
+        "local button style height": 1
     }
 }

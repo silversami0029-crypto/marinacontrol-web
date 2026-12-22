@@ -94,7 +94,7 @@ if (page === 'owner') {
         check(panel, 'Owner');
         trip.hide();
     }
-} else {
+} else if (page === 'staff') {
     const services = await import('./js/screens/BoatServiceRequests.js');
     const {showDepartures} = await import('./js/screens/Departures.js');
     const {showRenewals} = await import('./js/RenewalDesk.js');
@@ -121,5 +121,45 @@ if (page === 'owner') {
         panel.querySelector('.mc-work-header > button').click();
         await delay();
     }
+}
+if (page !== 'staff') {
+    const {accessLabel} = await import('./js/accessibilityLabels.js');
+    await import('./js/PortalAccess.js');
+    const panel = find('#mc-access').shadowRoot;
+    const launch = panel.querySelector('#launch');
+    for (let attempt = 0; launch.hidden && attempt < 100; attempt++) await delay();
+
+    function verify(ok, message) {
+        count++;
+        if (!ok) issues.add(message);
+    }
+
+    verify(!launch.hidden, 'Missing accessibility control');
+    verify(launch.getAttribute('aria-label') === accessLabel('title', lang), 'Wrong accessibility language');
+    launch.click();
+    const dialog = panel.querySelector('dialog');
+    verify(dialog.open && panel.activeElement.id === 'close', 'Panel focus');
+    verify(panel.querySelector('main').scrollWidth <= panel.querySelector('main').clientWidth + 1, 'Panel overflow');
+    const toggle = key => panel.querySelector('[data-toggle="' + key + '"]').click();
+    const heading = find('#serviceBoat');
+    if (page === "arrival") {
+        const article = document.createElement("article");
+        article.className = "arrival-pack";
+        heading.before(article);
+        article.append(heading);
+        heading.removeAttribute("id");
+    }
+    const size = () => parseFloat(getComputedStyle(heading).fontSize);
+    const original = size();
+    toggle('keyboard');
+    verify(!find('#mc-access-skip').hidden, 'Keyboard skip link');
+    toggle('comfort');
+    verify(size() > original, 'Text enlargement');
+    toggle('vision');
+    verify(getComputedStyle(document.body).backgroundColor === 'rgb(0, 0, 0)', 'High contrast');
+    panel.querySelector('#reset').click();
+    verify(size() === original && find('#mc-access-skip').hidden, 'Reset settings');
+    panel.querySelector('#done').click();
+    verify(!dialog.open, 'Done did not close panel');
 }
 parent.postMessage({count,errors:[...issues]},location.origin);

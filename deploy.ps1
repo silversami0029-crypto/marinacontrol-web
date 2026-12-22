@@ -26,6 +26,8 @@ Write-Host ""
 # Validate required source items
 $required = @(
     "$source\index.html",
+    "$source\boat-service.html",
+    "$source\arrival.html",
     "$source\assets",
     "$source\css",
     "$source\js",
@@ -44,6 +46,7 @@ New-Item -ItemType Directory -Force -Path $dest | Out-Null
 
 Write-Host "Copying index.html..." -ForegroundColor Yellow
 Copy-Item "$source\index.html" "$dest\index.html" -Force
+Copy-Item "$source\boat-service.html" "$dest\boat-service.html" -Force
 Copy-Item "$source\arrival.html" "$dest\arrival.html" -Force
 
 # Exclude source-only copies from the website's Hosting directory.
