@@ -1,0 +1,265 @@
+import {serviceText} from './ServiceNavigation.js';
+import {choiceLabel} from './CatalogueChoices.js';
+import {labels} from './screens/OwnerCatalogueLabels.js';
+
+export function serviceQuotes(options) {
+    const {root, language, staff, add, heading, control, promptBox, common, failure, request, current} = options;
+    const index = ['en', 'fr', 'es', 'it', 'tr', 'el', 'ar'].indexOf(language);
+    function tr(key) {
+        if (!staff && key === 'title') return serviceText(language, 'request');
+        if (!staff && key === 'orders') return serviceText(language, 'mine');
+        return labels[key] ? labels[key][index] || labels[key][0] : common(key);
+    }
+    const section = add(root, 'section', '', 'private-card');
+    section.dataset.quotes = '';
+    section.hidden = true;
+    const notice = add(section, 'p', '', 'private-red');
+    notice.role = 'status';
+    const content = add(section, 'div');
+    let generation = 0;
+    let saving = false;
+    let previous = '';
+
+    function clear() {
+        options.cleaning?.restore();
+        generation++;
+        saving = false;
+        previous = '';
+        section.hidden = true;
+        content.inert = false;
+        content.replaceChildren();
+        notice.replaceChildren();
+    }
+
+    function money(service, minor) {
+        return new Intl.NumberFormat(language, {
+            style: 'currency',
+            currency: service.currency,
+            currencyDisplay: 'code'
+        }).format(minor / 10 ** service.digits);
+    }
+
+    function price(service) {
+        if (service.mode === 'quote') return tr('quote');
+        const vat = service.basis ? ' · ' + tr(service.basis) + ' ' + service.rateBasisPoints / 100 + '%' : '';
+        const gross = service.basis === 'exclusive' ? ' · ' + tr('total') + ' ' + money(service, service.total) : '';
+        return tr(service.mode) + ' · ' + money(service, service.amountMinor) + vat + gross;
+    }
+
+    function showError(error) {
+        if (['functions/permission-denied', 'functions/not-found'].includes(error.code)) {
+            failure(error);
+            return;
+        }
+        section.hidden = false;
+        notice.textContent = tr(error.code === 'functions/already-exists' ? 'already' : 'again');
+        notice.scrollIntoView({block: 'nearest'});
+    }
+
+    async function save(action, args) {
+        if (!current() || saving) return;
+        const version = ++generation;
+        saving = true;
+        content.inert = true;
+        notice.textContent = '';
+        try {
+            await request(action, args);
+            if (version !== generation || !current()) return;
+            if (action === 'PRIVATE_ORDER') {
+                const card = content.querySelector('[data-operation="' + args.operation + '"]');
+                card?.querySelector('form')?.reset();
+                if (card) {
+                    card.open = false;
+                    card.dataset.operation = crypto.randomUUID();
+                }
+            }
+        } catch (error) {
+            if (version === generation && current()) showError(error);
+            return;
+        } finally {
+            if (version === generation) {
+                saving = false;
+                content.inert = false;
+            }
+        }
+        if (staff) await options.reload();
+        else await refresh();
+    }
+
+    function confirm(key, description, action, args) {
+        const destructive = key === 'reject' || key === 'refuse';
+        promptBox(root, common, tr(key), description + ' — ' + tr('help'), () => save(action, args), destructive);
+    }
+
+    function field(form, key, type, required = false) {
+        const label = add(form, 'label', tr(key) + (required ? ' *' : ''));
+        const input = add(label, 'input');
+        input.name = key;
+        input.type = type;
+        input.required = required;
+        if (type === 'text') input.maxLength = 500;
+        if (type === 'date') input.min = new Date().toISOString().slice(0, 10);
+        return input;
+    }
+
+    function editor(parent, key, submit) {
+        const details = add(parent, 'details');
+        add(details, 'summary', tr(key));
+        const form = add(details, 'form');
+        form.onsubmit = event => {
+            event.preventDefault();
+            event.stopPropagation();
+            submit(Object.fromEntries(new FormData(form)));
+        };
+        return form;
+    }
+
+    function serviceCard(parent, service) {
+        const card = add(parent, 'details');
+        card.dataset.operation = crypto.randomUUID();
+        const summary = add(card, 'summary');
+        add(summary, 'strong', service.name);
+        add(summary, 'span', ' · ' + price(service));
+        add(card, 'p', [choiceLabel('category', service.category, language), service.description].filter(Boolean).join(' · '));
+        add(card, 'p', [choiceLabel('availability', service.availability, language), service.duration].filter(Boolean).join(' · '));
+        const form = add(card, 'form');
+        field(form, 'preferred', 'date', true);
+        field(form, 'instructions', 'text');
+        add(form, 'button', tr('request')).type = 'submit';
+        form.onsubmit = event => {
+            event.preventDefault();
+            event.stopPropagation();
+            const fields = Object.fromEntries(new FormData(form));
+            const description = [service.name, price(service), fields.preferred, fields.instructions].join(' · ');
+            confirm('request', description, 'PRIVATE_ORDER', {
+                ...fields, serviceId: service.id, revision: service.revision, operation: card.dataset.operation
+            });
+        };
+        return card;
+    }
+
+    function requestCard(parent, row) {
+        const {service, quote, id, revision} = row;
+        const card = add(parent, 'div');
+        card.dataset.status = row.status;
+        if (staff) {
+            card.classList.add('bs-card');
+            const title = add(card, 'div', '', 'bs-header');
+            add(title, 'h3', row.boatName + ' · ' + service.name);
+            add(title, 'span', tr(row.status), 'bs-stage');
+            const berth = row.berth ? common('berth') + ' ' + row.berth : '';
+            add(card, 'p', [row.owner, berth].filter(Boolean).join(' · '));
+        } else {
+            add(card, 'h3', service.name + ' · ' + tr(row.status));
+        }
+        add(card, 'p', price(service));
+        add(card, 'p', tr('preferred') + ' · ' + row.preferred);
+        if (row.instructions) add(card, 'p', row.instructions);
+        if (row.reason) add(card, 'p', row.reason);
+        if (quote) {
+            const description = [service.name, quote.proposed, money(service, quote.total), quote.terms].filter(Boolean);
+            add(card, 'strong', tr('total') + ' · ' + money(service, quote.total));
+            add(card, 'p', tr('proposed') + ' · ' + quote.proposed);
+            if (quote.terms) add(card, 'p', quote.terms);
+            if (!staff && row.status === 'quoted') {
+                const actions = add(card, 'div', '', 'private-actions');
+                for (const key of ['accept', 'reject']) {
+                    control(actions, tr(key), () => {
+                        confirm(key, description.join(' · '), 'PRIVATE_ANSWER', {
+                            id, revision, total: quote.total, accept: key === 'accept'
+                        });
+                    }, key === 'accept' ? 'mc-button mc-button--primary' : 'mc-button mc-button--destructive');
+                }
+            }
+        }
+        if (staff && row.status === 'pending') {
+            const offer = editor(card, 'send', fields => {
+                const description = [row.boatName, service.name, fields.proposed, service.currency, fields.amount, fields.terms];
+                confirm('send', description.filter(Boolean).join(' · '), 'PRIVATE_OFFER', {id, revision, boatId: row.boatId, scopeKey: row.scopeKey, ...fields});
+            });
+            field(offer, 'proposed', 'date', true).value = row.preferred;
+            const amount = field(offer, 'total', 'number', true);
+            amount.name = 'amount';
+            amount.step = String(10 ** -service.digits);
+            amount.min = amount.step;
+            amount.parentElement.prepend(service.currency + ' · ');
+            if (service.total !== null) {
+                amount.min = (service.total / 10 ** service.digits).toFixed(service.digits);
+                amount.value = amount.min;
+                amount.readOnly = service.mode === 'fixed';
+            }
+            field(offer, 'terms', 'text');
+            add(offer, 'button', tr('send'), 'mc-button mc-button--primary').type = 'submit';
+            const refuse = editor(card, 'refuse', ({reason}) => {
+                confirm('refuse', row.boatName + ' · ' + service.name + ' · ' + reason, 'PRIVATE_REFUSE', {id, revision, reason, boatId: row.boatId, scopeKey: row.scopeKey});
+            });
+            field(refuse, 'reason', 'text', true);
+            add(refuse, 'button', tr('refuse'), 'mc-button mc-button--destructive').type = 'submit';
+        }
+        return card;
+    }
+
+    function render(data) {
+        const snapshot = JSON.stringify(data);
+        if (snapshot === previous) return;
+        const focused = content.contains(document.activeElement) ? document.activeElement : null;
+        const scroll = root.scrollTop;
+        const old = new Map(Array.from(content.querySelectorAll('[data-quote-key]'), node => [node.dataset.quoteKey, node]));
+        const drafts = new Map();
+        for (const [key, card] of old) {
+            if (card.open && card.dataset.operation) {
+                drafts.set(key.split(':')[1], new FormData(card.querySelector('form')));
+            }
+        }
+        const next = document.createDocumentFragment();
+        function group(key, rows, build) {
+            if (!staff) {
+                heading(root, next, tr, key, 'help');
+            }
+            if (!staff && !options.cleaning && !rows.length) add(next, 'p', tr(key === 'orders' ? 'none' : 'empty'));
+            for (const row of rows) {
+                const context = staff ? JSON.stringify([row.boatName, row.owner, row.berth, row.scopeKey]) : '';
+                const stamp = key + ':' + row.id + ':' + row.revision + context;
+                const card = old.get(stamp) || build(next, row);
+                if (!old.has(stamp) && key === 'title' && drafts.has(row.id)) {
+                    card.open = true;
+                    const fields = card.querySelector('form').elements;
+                    for (const [name, value] of drafts.get(row.id)) {
+                        fields.namedItem(name).value = value;
+                    }
+                    add(card.querySelector('form'), 'p', tr('changed'), 'private-red');
+                }
+                card.dataset.quoteKey = stamp;
+                card.style.overflowWrap = 'anywhere';
+                card.style.paddingBlock = staff || key === 'orders' ? '12px' : '0';
+                card.style.borderBottom = '1px solid var(--color-border, #536271)';
+                next.append(card);
+            }
+        }
+        if (!staff) group('title', data.services, serviceCard);
+        options.cleaning?.placeForm(next);
+        group('orders', data.requests, requestCard);
+        options.cleaning?.placeHistory(next, data.requests.length);
+        if (!staff && data.requests.length) add(next, 'p', tr('help'), 'guest-service-muted');
+        content.replaceChildren(next);
+        section.hidden = false;
+        previous = snapshot;
+        if (focused?.isConnected) focused.focus({preventScroll: true});
+        root.scrollTop = scroll;
+    }
+
+    async function refresh() {
+        if (!current() || saving) return;
+        const version = ++generation;
+        try {
+            const data = await request('PRIVATE_SERVICES', {});
+            if (version !== generation || !current()) return;
+            notice.textContent = '';
+            render(data);
+        } catch (error) {
+            if (version === generation && current()) showError(error);
+        }
+    }
+
+    return {refresh, clear, render, title: tr('title')};
+}

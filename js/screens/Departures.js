@@ -17,14 +17,15 @@ export function showDepartures() {
     const label = tripLabels(language);
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     dialog.id = 'mc-trips';
+    dialog.className = 'mc-work-panel';
     dialog.setAttribute('aria-labelledby', 'mc-trips-title');
-    dialog.innerHTML = `<header>
+    dialog.innerHTML = `<header class="mc-work-header">
         <h2 id="mc-trips-title">${label('title')}</h2>
-        <button data-close>${label('close')}</button>
+        <button class="mc-button mc-button--secondary" data-close>${label('close')}</button>
     </header>
-    <div class="trip-controls">
+    <div class="trip-controls mc-work-tools">
+        <button class="mc-button mc-button--secondary" data-refresh>${label('refresh')}</button>
         <span>${label('zone')} · ${esc(zone)}</span>
-        <button data-refresh>${label('refresh')}</button>
     </div>
     <div role="status"></div>`;
     const body = dialog.querySelector('[role=status]');
@@ -67,7 +68,7 @@ export function showDepartures() {
                 <p>${label('berth')} · ${esc(row.berthNumber)}</p>
                 <p>${label('left')} · ${displayTime(row.departed, language)}</p>
                 <p>${label('expected')} · ${displayTime(row.expected, language)}</p>
-                <button>${label('back')}</button>
+                <button class="mc-button mc-button--primary">${label('back')}</button>
             </article>`).join('') : label('none');
         displayed = Array.from(body.querySelectorAll('strong'), (status, index) => ({
             status,

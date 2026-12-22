@@ -1,7 +1,8 @@
+import {tripLabels} from './TripLabels.js';
 import {clientServiceLabel, clientServiceTypes, clientRequestStatus} from './ClientServiceLabels.js';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]));
 const digest = async value => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)))].map(n => n.toString(16).padStart(2, '0')).join('');
-export function createGuestServicePanel({element, token, call, getLanguage, boatService = false}) {
+export function createGuestServicePanel({element, token, call, getLanguage, boatService = false, cleaning = null}) {
   let available = false, busy = false, formOpen = false, rows = [], message = '', isError = false;
   let booking = {}, pending = null, storageKey, tokenHash, requestVersion = 0;
   const types = boatService ? {CLEANING: 'Cleaning'} : clientServiceTypes;
@@ -33,7 +34,7 @@ export function createGuestServicePanel({element, token, call, getLanguage, boat
     element.hidden = !available;
     if (!available) return;
     const form = formOpen ? `<form><div class="guest-service-fields"><label>${escape(L('Service'))}<select name="serviceType">${Object.entries(types).map(([key, label]) => `<option value="${key}"${draft.serviceType === key ? ' selected' : ''}>${escape(L(label))}</option>`).join('')}</select></label><label>${escape(L('Preferred date'))}<input name="dueDate" type="date" min="${date(booking.arrivalDate)}" max="${date(booking.departureDate)}" value="${escape(draft.dueDate)}" required></label></div>${draft.serviceType === 'OTHER' ? `<label>${escape(L('Title'))}<input name="title" maxlength="120" value="${escape(draft.title)}" required></label>` : ''}<label>${escape(L('Instructions'))}<textarea name="instructions" maxlength="2000" required>${escape(draft.instructions)}</textarea></label><div class="guest-service-actions"><button type="button" data-guest-cancel>${escape(L('Cancel'))}</button><button type="submit" class="guest-service-primary">${escape(L(busy ? 'Sending…' : 'Send request'))}</button></div></form>` : `<button type="button" class="guest-service-primary" data-guest-add>${escape(L('Request a service'))}</button>`;
-    element.innerHTML = `<h2>${escape(L('Request a service'))}</h2><p class="guest-service-muted">${escape(L('Requests are subject to availability. The marina will confirm any charge before arranging the service.'))}</p>${form}<p role="status" class="guest-service-status${isError ? ' is-error' : ''}">${escape(L(message))}</p><div class="guest-service-heading"><h3>${escape(L('Your requests'))}</h3><button type="button" data-guest-refresh>${escape(L('Refresh requests'))}</button></div><div data-guest-list>${rows.length ? rows.map(row => `<article class="guest-service-card"><div class="guest-service-heading"><strong>${escape(row.serviceType === 'OTHER' ? row.title : L(clientServiceTypes[row.serviceType] || row.title))}</strong><span>${escape(L(clientRequestStatus(row.status)))}</span></div><div class="guest-service-muted">${escape(L('Preferred date'))}: ${escape(row.dueDate)}</div><p>${escape(row.instructions)}</p>${row.keysReceivedAt ? '<p>' + escape(L('Reception confirmed receipt of your keys.')) + '</p>' : ''}${row.reply ? `<p><strong>${escape(L('Reply to client'))}:</strong> ${escape(row.reply)}</p>` : ''}</article>`).join('') : `<p class="guest-service-muted">${escape(L('No requests yet.'))}</p>`}</div>`;
+    element.innerHTML = `<h2>${escape(L('Request a service'))}</h2><p class="guest-service-muted">${escape(L('Requests are subject to availability. The marina will confirm any charge before arranging the service.'))}</p>${form}<p role="status" class="guest-service-status${isError ? ' is-error' : ''}">${escape(L(message))}</p><div class="guest-service-heading"><h3>${escape(L('Your requests'))}</h3><button type="button" data-guest-refresh>${escape(tripLabels(getLanguage())('refresh'))}</button></div><div data-guest-list>${rows.length ? rows.map(row => `<article class="guest-service-card"><div class="guest-service-heading"><strong>${escape(row.serviceType === 'OTHER' ? row.title : L(clientServiceTypes[row.serviceType] || row.title))}</strong><span>${escape(L(clientRequestStatus(row.status)))}</span></div><div class="guest-service-muted">${escape(L('Preferred date'))}: ${escape(row.dueDate)}</div><p>${escape(row.instructions)}</p>${row.keysReceivedAt ? '<p>' + escape(L('Reception confirmed receipt of your keys.')) + '</p>' : ''}${row.reply ? `<p><strong>${escape(L('Reply to client'))}:</strong> ${escape(row.reply)}</p>` : ''}</article>`).join('') : `<p class="guest-service-muted">${escape(L('No requests yet.'))}</p>`}</div>`;
     element.querySelectorAll('button,input,select,textarea').forEach(control => { control.disabled = busy; });
     element.querySelector('[data-guest-add]')?.addEventListener('click', () => { formOpen = true; message = ''; render(); });
     element.querySelector('[data-guest-cancel]')?.addEventListener('click', () => { formOpen = false; render(); });
@@ -44,6 +45,7 @@ export function createGuestServicePanel({element, token, call, getLanguage, boat
       formElement.elements.serviceType.onchange = () => { draft.serviceType = formElement.elements.serviceType.value; render(); };
       formElement.onsubmit = submit;
     }
+    cleaning?.update(rows.length);
   }
   async function request(action, payload = {}) {
     const result = (await call({action, token, ...payload})).data;
@@ -112,6 +114,25 @@ export function createGuestServicePanel({element, token, call, getLanguage, boat
     finally { busy = false; render(); }
   }
   return {
+    async pollCleaning() {
+        if (!cleaning || !available || busy || pending) return;
+        const before = rows;
+        try {
+            const latest = await request('LIST');
+            if (!available || busy || pending || before !== rows) return;
+            if (JSON.stringify(rows) === JSON.stringify(latest.requests)) return;
+            const form = element.querySelector('form');
+            const active = document.activeElement;
+            rows = latest.requests;
+            render();
+            if (form && formOpen) {
+                element.querySelector('form')?.replaceWith(form);
+                if (form.contains(active)) active.focus({preventScroll: true});
+            }
+        } catch (err) {
+            if (available && err.code === 'functions/not-found') error(err, '');
+        }
+    },
     async enable(value) {
       const version = ++requestVersion;
       await ready;

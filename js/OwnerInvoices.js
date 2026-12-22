@@ -69,7 +69,7 @@ export function ownerInvoices(options) {
             const total = sum.value === null
                 ? currency + ' · ' + tr('unavailable')
                 : money(sum.value / sum.factor, currency);
-            add(list, 'p', tr('remaining') + ' · ' + total);
+            add(list, 'p', tr('remaining') + ' · ' + total).dataset.invoiceTotal = '';
         }
 
         for (const row of data.invoices) {

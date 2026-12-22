@@ -1,0 +1,723 @@
+{
+    "index.html": {
+        "button without mc-button": 7
+    },
+    "arrival.html": {
+        "button without mc-button": 1
+    },
+    "boat-service.html": {
+        "button without mc-button": 1
+    },
+    "js/GuestBookingServices.js": {
+        "button without mc-button": 4
+    },
+    "js/OwnerTrip.js": {
+        "button without mc-button": 3
+    },
+    "js/ReturnConfirmation.js": {
+        "button without mc-button": 2
+    },
+    "js/accessibility.js": {
+        "button without mc-button": 9,
+        "unclassified dynamic button": 1
+    },
+    "js/components/AddBoatSheet.js": {
+        "button without mc-button": 5,
+        "inline button styles": 1
+    },
+    "js/components/AssignBoatSheet.js": {
+        "button without mc-button": 3
+    },
+    "js/components/AssignCustomerSheet.js": {
+        "button without mc-button": 4,
+        "inline button styles": 1
+    },
+    "js/components/BerthCard.js": {
+        "button without mc-button": 1
+    },
+    "js/components/BerthCustomMap.js": {
+        "button without mc-button": 7,
+        "unclassified dynamic button": 2
+    },
+    "js/components/BerthHelpDialog.js": {
+        "button without mc-button": 1
+    },
+    "js/components/BerthMapDialog.js": {
+        "unclassified dynamic button": 1
+    },
+    "js/components/BerthMenuSheet.js": {
+        "button without mc-button": 1,
+        "inline button styles": 1
+    },
+    "js/components/BerthPierMap.js": {
+        "button without mc-button": 4
+    },
+    "js/components/BerthToolbarMenu.js": {
+        "unclassified dynamic button": 1
+    },
+    "js/components/BoatMenuSheet.js": {
+        "button without mc-button": 1,
+        "inline button styles": 1
+    },
+    "js/components/BoatRow.js": {
+        "button without mc-button": 1
+    },
+    "js/components/Drawer.js": {
+        "button without mc-button": 6,
+        "inline button styles": 4
+    },
+    "js/components/HelpDialog.js": {
+        "button without mc-button": 1
+    },
+    "js/components/InvoiceHelpDialog.js": {
+        "button without mc-button": 1
+    },
+    "js/components/TopBar.js": {
+        "unclassified dynamic button": 1
+    },
+    "js/components/UtilitiesSheet.js": {
+        "button without mc-button": 2
+    },
+    "js/components/YardStorageMap.js": {
+        "unclassified dynamic button": 1
+    },
+    "js/screens/AboutSheet.js": {
+        "button without mc-button": 4,
+        "inline button styles": 1
+    },
+    "js/screens/AccountDeletionSheet.js": {
+        "button without mc-button": 2,
+        "inline button styles": 1
+    },
+    "js/screens/AccountScreen.js": {
+        "button without mc-button": 5
+    },
+    "js/screens/AccountingIntegrationsScreen.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/AddCrewSheet.js": {
+        "button without mc-button": 2,
+        "inline button styles": 1
+    },
+    "js/screens/AddCustomerSheet.js": {
+        "button without mc-button": 2,
+        "inline button styles": 1
+    },
+    "js/screens/AddDocumentSheet.js": {
+        "button without mc-button": 2,
+        "inline button styles": 1
+    },
+    "js/screens/AddEquipmentSheet.js": {
+        "button without mc-button": 2,
+        "inline button styles": 1
+    },
+    "js/screens/AddInventorySheet.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/AddInvoiceSheet.js": {
+        "button without mc-button": 2,
+        "inline button styles": 1
+    },
+    "js/screens/AddMaintenanceSheet.js": {
+        "button without mc-button": 2,
+        "inline button styles": 1
+    },
+    "js/screens/AddSafetySheet.js": {
+        "button without mc-button": 2,
+        "inline button styles": 1
+    },
+    "js/screens/AddTaskSheet.js": {
+        "button without mc-button": 2,
+        "inline button styles": 1
+    },
+    "js/screens/AdjustQuantitySheet.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/ArrivalInformation.js": {
+        "button without mc-button": 7
+    },
+    "js/screens/AssignDocumentOwnerSheet.js": {
+        "button without mc-button": 4
+    },
+    "js/screens/BerthMapEditor.js": {
+        "button without mc-button": 34
+    },
+    "js/screens/BerthingBillingSheet.js": {
+        "button without mc-button": 8,
+        "inline button styles": 2,
+        "unclassified dynamic button": 3
+    },
+    "js/screens/BerthsScreen.js": {
+        "button without mc-button": 29,
+        "inline button styles": 9
+    },
+    "js/screens/BoatDashboardScreen.js": {
+        "button without mc-button": 8
+    },
+    "js/screens/BoatsScreen.js": {
+        "button without mc-button": 6,
+        "inline button styles": 1
+    },
+    "js/screens/BookingDetailsSheet.js": {
+        "button without mc-button": 7,
+        "inline button styles": 1
+    },
+    "js/screens/BookingRequestActions.js": {
+        "button without mc-button": 16,
+        "inline button styles": 6
+    },
+    "js/screens/BookingRequestDetailSheet.js": {
+        "button without mc-button": 6,
+        "inline button styles": 3
+    },
+    "js/screens/BookingRequestsHelp.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/BookingRequestsScreen.js": {
+        "button without mc-button": 8,
+        "inline button styles": 1
+    },
+    "js/screens/BookingServices.js": {
+        "button without mc-button": 6
+    },
+    "js/screens/ChecklistCreateSheet.js": {
+        "button without mc-button": 3
+    },
+    "js/screens/ChecklistDetailSheet.js": {
+        "button without mc-button": 4,
+        "inline button styles": 1
+    },
+    "js/screens/ChecklistHelp.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/ChecklistScreen.js": {
+        "button without mc-button": 6
+    },
+    "js/screens/Client360Help.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/Client360Screen.js": {
+        "button without mc-button": 7,
+        "inline button styles": 1
+    },
+    "js/screens/ClientCommunicationHistory.js": {
+        "button without mc-button": 6
+    },
+    "js/screens/CrewHelp.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/CrewManagementScreen.js": {
+        "button without mc-button": 6,
+        "inline button styles": 1
+    },
+    "js/screens/CustomerDirectoryScreen.js": {
+        "button without mc-button": 6
+    },
+    "js/screens/DashboardScreen.js": {
+        "button without mc-button": 5
+    },
+    "js/screens/DeferMaintenanceSheet.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/DockWalkReviewScreen.js": {
+        "button without mc-button": 8,
+        "inline button styles": 1
+    },
+    "js/screens/DockWalkScreen.js": {
+        "button without mc-button": 16,
+        "inline button styles": 2,
+        "unclassified dynamic button": 2
+    },
+    "js/screens/DocumentDetailSheet.js": {
+        "button without mc-button": 3,
+        "inline button styles": 1
+    },
+    "js/screens/DocumentHelp.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/DocumentMenuSheet.js": {
+        "button without mc-button": 6,
+        "inline button styles": 4
+    },
+    "js/screens/DocumentScreen.js": {
+        "button without mc-button": 4,
+        "inline button styles": 1
+    },
+    "js/screens/DocumentWorkSheet.js": {
+        "button without mc-button": 3,
+        "inline button styles": 1
+    },
+    "js/screens/EditCustomerScreen.js": {
+        "button without mc-button": 3
+    },
+    "js/screens/EditProfileSheet.js": {
+        "button without mc-button": 2,
+        "inline button styles": 1
+    },
+    "js/screens/EquipmentDetailSheet.js": {
+        "button without mc-button": 2
+    },
+    "js/screens/EquipmentHelp.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/EquipmentHistorySheet.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/EquipmentMenuSheet.js": {
+        "button without mc-button": 6,
+        "inline button styles": 2
+    },
+    "js/screens/EquipmentScreen.js": {
+        "button without mc-button": 3
+    },
+    "js/screens/EquipmentWorkSheet.js": {
+        "button without mc-button": 3,
+        "inline button styles": 1
+    },
+    "js/screens/FleetScreen.js": {
+        "button without mc-button": 5
+    },
+    "js/screens/HomeBanner.js": {
+        "unclassified dynamic button": 1
+    },
+    "js/screens/HomeScreen.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/ImportCrewSheet.js": {
+        "button without mc-button": 3
+    },
+    "js/screens/ImportCustomersSheet.js": {
+        "button without mc-button": 3
+    },
+    "js/screens/ImportDocumentsSheet.js": {
+        "button without mc-button": 3
+    },
+    "js/screens/ImportSafetySheet.js": {
+        "button without mc-button": 3
+    },
+    "js/screens/ImportUsersSheet.js": {
+        "button without mc-button": 3
+    },
+    "js/screens/InspectionHelp.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/InspectionReportView.js": {
+        "button without mc-button": 5
+    },
+    "js/screens/InspectionWorkScreen.js": {
+        "button without mc-button": 4,
+        "inline button styles": 1
+    },
+    "js/screens/InventoryDetailSheet.js": {
+        "button without mc-button": 2
+    },
+    "js/screens/InventoryHelp.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/InventoryHistorySheet.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/InventoryMenuSheet.js": {
+        "button without mc-button": 7,
+        "inline button styles": 2
+    },
+    "js/screens/InventoryScreen.js": {
+        "button without mc-button": 3
+    },
+    "js/screens/InventoryWorkSheet.js": {
+        "button without mc-button": 3,
+        "inline button styles": 1
+    },
+    "js/screens/InvoiceDetailSheet.js": {
+        "button without mc-button": 4,
+        "inline button styles": 1
+    },
+    "js/screens/InvoicePaymentFoundationSheet.js": {
+        "button without mc-button": 4,
+        "inline button styles": 1
+    },
+    "js/screens/InvoicePaymentSheet.js": {
+        "button without mc-button": 5,
+        "inline button styles": 2
+    },
+    "js/screens/InvoiceScreen.js": {
+        "button without mc-button": 9
+    },
+    "js/screens/LoginScreen.js": {
+        "button without mc-button": 9
+    },
+    "js/screens/MaintenanceDetailSheet.js": {
+        "button without mc-button": 2,
+        "inline button styles": 1
+    },
+    "js/screens/MaintenanceHelp.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/MaintenanceInsightsView.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/MaintenanceLaunchReviewSheet.js": {
+        "button without mc-button": 2
+    },
+    "js/screens/MaintenanceMenuSheet.js": {
+        "button without mc-button": 3,
+        "inline button styles": 1,
+        "unclassified dynamic button": 2
+    },
+    "js/screens/MaintenanceScreen.js": {
+        "button without mc-button": 3
+    },
+    "js/screens/ManageMarinasSheet.js": {
+        "button without mc-button": 22,
+        "inline button styles": 6
+    },
+    "js/screens/MarinaLifecycleSheet.js": {
+        "button without mc-button": 2
+    },
+    "js/screens/MarinaSetupSheet.js": {
+        "button without mc-button": 2,
+        "unclassified dynamic button": 3
+    },
+    "js/screens/MemberEmailGroups.js": {
+        "button without mc-button": 5
+    },
+    "js/screens/MyYachtScreen.js": {
+        "button without mc-button": 1,
+        "unclassified dynamic button": 2
+    },
+    "js/screens/NotificationsScreen.js": {
+        "button without mc-button": 12
+    },
+    "js/screens/OperationsTrendsScreen.js": {
+        "button without mc-button": 9
+    },
+    "js/screens/PedestalFoundationScreen.js": {
+        "button without mc-button": 14
+    },
+    "js/screens/PedestalInvoicePreviewSheet.js": {
+        "button without mc-button": 2,
+        "inline button styles": 1
+    },
+    "js/screens/PermissionsHelp.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/PermissionsScreen.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/ProceduresScreen.js": {
+        "button without mc-button": 12
+    },
+    "js/screens/ReceiveStockSheet.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/ReportsHelp.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/ReportsScreen.js": {
+        "button without mc-button": 6,
+        "unclassified dynamic button": 1
+    },
+    "js/screens/ReviewMaintenanceSheet.js": {
+        "button without mc-button": 2
+    },
+    "js/screens/SafetyAvailabilitySheet.js": {
+        "button without mc-button": 3
+    },
+    "js/screens/SafetyDateSheet.js": {
+        "button without mc-button": 3,
+        "inline button styles": 2
+    },
+    "js/screens/SafetyDetailSheet.js": {
+        "button without mc-button": 3,
+        "inline button styles": 1
+    },
+    "js/screens/SafetyHelp.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/SafetyMenuSheet.js": {
+        "button without mc-button": 1,
+        "inline button styles": 1
+    },
+    "js/screens/SafetyScreen.js": {
+        "button without mc-button": 10,
+        "inline button styles": 1
+    },
+    "js/screens/ShiftAssignSheet.js": {
+        "button without mc-button": 4
+    },
+    "js/screens/ShiftHandoverSheet.js": {
+        "button without mc-button": 3,
+        "unclassified dynamic button": 1
+    },
+    "js/screens/ShiftHelp.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/ShiftScheduleScreen.js": {
+        "button without mc-button": 5
+    },
+    "js/screens/StaffWorkHelp.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/StaffWorkScreen.js": {
+        "button without mc-button": 4,
+        "inline button styles": 1
+    },
+    "js/screens/TaskDetailSheet.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/TaskHelp.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/TaskHistorySheet.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/TaskMenuSheet.js": {
+        "button without mc-button": 4,
+        "unclassified dynamic button": 1
+    },
+    "js/screens/TaskScreen.js": {
+        "button without mc-button": 7
+    },
+    "js/screens/USafeScreen.js": {
+        "button without mc-button": 6,
+        "unclassified dynamic button": 1
+    },
+    "js/screens/UserManagementHelp.js": {
+        "button without mc-button": 1
+    },
+    "js/screens/UserManagementScreen.js": {
+        "button without mc-button": 11,
+        "inline button styles": 3
+    },
+    "js/screens/VatDraftSheet.js": {
+        "button without mc-button": 4,
+        "inline button styles": 3
+    },
+    "js/screens/WhatsAppReplyReview.js": {
+        "button without mc-button": 2
+    },
+    "js/screens/YachtPhoto.js": {
+        "button without mc-button": 2
+    },
+    "js/screens/YardDayPlanner.js": {
+        "button without mc-button": 12
+    },
+    "js/screens/YardEstimates.js": {
+        "button without mc-button": 13
+    },
+    "js/screens/YardJobCosts.js": {
+        "button without mc-button": 12
+    },
+    "js/screens/YardMapEditor.js": {
+        "button without mc-button": 18
+    },
+    "js/screens/YardPackageInvoice.js": {
+        "button without mc-button": 2
+    },
+    "js/screens/YardPackageMenu.js": {
+        "button without mc-button": 3
+    },
+    "js/screens/YardStorageScreen.js": {
+        "button without mc-button": 29,
+        "inline button styles": 2,
+        "unclassified dynamic button": 3
+    },
+    "js/screens/YardStorageStays.js": {
+        "button without mc-button": 10
+    },
+    "js/screens/YardWorkPackages.js": {
+        "button without mc-button": 10,
+        "inline button styles": 2
+    },
+    "js/ui/BookingDatePicker.js": {
+        "unclassified dynamic button": 5
+    },
+    "js/ui/SafetyDatePicker.js": {
+        "unclassified dynamic button": 5
+    },
+    "js/ui/confirm.js": {
+        "button without mc-button": 1
+    },
+    "js/util/ArrangePier.js": {
+        "button without mc-button": 2
+    },
+    "js/util/BerthMapHelp.js": {
+        "button without mc-button": 2,
+        "inline button styles": 1,
+        "unclassified dynamic button": 1
+    },
+    "js/util/BerthSizeTools.js": {
+        "button without mc-button": 4
+    },
+    "js/util/BoatLifecycle.js": {
+        "unclassified dynamic button": 2
+    },
+    "css/accessibility-panel.css": {
+        "local button style background": 5,
+        "local button style color": 2,
+        "local button style font-weight": 1,
+        "local button style border-radius": 5,
+        "local button style width": 4,
+        "local button style padding": 3,
+        "local button style height": 3,
+        "local button style font-size": 2
+    },
+    "css/appearance.css": {
+        "local button style background": 15,
+        "local button style color": 10,
+        "local button style background-color": 1
+    },
+    "css/arrival.css": {
+        "local button style padding": 1,
+        "local button style border-radius": 1,
+        "local button style background": 1,
+        "local button style color": 1
+    },
+    "css/berth-map-editor.css": {
+        "local button style width": 1,
+        "local button style padding": 2,
+        "local button style background": 1,
+        "local button style color": 1,
+        "local button style border-radius": 1
+    },
+    "css/berth-size-tools.css": {
+        "local button style font-size": 2,
+        "local button style padding": 2,
+        "local button style width": 1
+    },
+    "css/booking-progress.css": {
+        "local button style padding": 1,
+        "local button style font-size": 1,
+        "local button style font-weight": 1
+    },
+    "css/booking-services.css": {
+        "local button style width": 1,
+        "local button style padding": 1,
+        "local button style border-radius": 1,
+        "local button style background": 2,
+        "local button style color": 2,
+        "local button style font-size": 1,
+        "local button style font-weight": 1
+    },
+    "css/components.css": {
+        "local button style padding": 1,
+        "local button style border-radius": 1,
+        "local button style background": 1,
+        "local button style color": 1
+    },
+    "css/departures.css": {
+        "local button style border-radius": 1,
+        "local button style padding": 1,
+        "local button style background": 3,
+        "local button style color": 2
+    },
+    "css/guest-services.css": {
+        "local button style width": 1,
+        "local button style padding": 1,
+        "local button style border-radius": 1,
+        "local button style background": 2,
+        "local button style color": 2,
+        "local button style font-size": 1,
+        "local button style font-weight": 1
+    },
+    "css/marina-lifecycle.css": {
+        "local button style padding": 1,
+        "local button style background": 1,
+        "local button style width": 1,
+        "local button style height": 1
+    },
+    "css/operations-trends.css": {
+        "local button style width": 1,
+        "local button style height": 1,
+        "local button style background": 1,
+        "local button style color": 1,
+        "local button style border-radius": 1,
+        "local button style font-size": 1
+    },
+    "css/pedestal-foundation.css": {
+        "local button style padding": 2,
+        "local button style border-radius": 1,
+        "local button style background": 1,
+        "local button style color": 1,
+        "local button style font-size": 1
+    },
+    "css/pier-arrange-compact.css": {
+        "local button style font-size": 3,
+        "local button style padding": 3,
+        "local button style width": 1,
+        "local button style height": 1,
+        "local button style border-radius": 1
+    },
+    "css/pier-selection.css": {
+        "local button style font-size": 2,
+        "local button style padding": 2
+    },
+    "css/procedures.css": {
+        "local button style background": 2,
+        "local button style width": 1,
+        "local button style height": 1
+    },
+    "css/return-confirmation.css": {
+        "local button style font-weight": 1,
+        "local button style padding": 1,
+        "local button style border-radius": 1,
+        "local button style color": 2,
+        "local button style background": 2
+    },
+    "css/screens.css": {
+        "local button style font-size": 20,
+        "local button style color": 29,
+        "local button style font-weight": 19,
+        "local button style height": 12,
+        "local button style border-radius": 23,
+        "local button style background": 46,
+        "local button style width": 8,
+        "local button style padding": 15
+    },
+    "css/theme.css": {
+        "local button style background": 1,
+        "local button style padding": 1
+    },
+    "css/usafe.css": {
+        "local button style font-size": 4,
+        "local button style background": 7,
+        "local button style color": 4,
+        "local button style border-radius": 2,
+        "local button style padding": 2,
+        "local button style width": 2,
+        "local button style height": 1
+    },
+    "css/work-panels.css": {
+        "local button style color": 2
+    },
+    "css/yard-job-costs.css": {
+        "local button style width": 1,
+        "local button style height": 1,
+        "local button style background": 3,
+        "local button style color": 2,
+        "local button style padding": 1,
+        "local button style border-radius": 1,
+        "local button style font-weight": 1
+    },
+    "css/yard-map-editor.css": {
+        "local button style width": 1,
+        "local button style padding": 1
+    },
+    "css/yard-quick-create.css": {
+        "local button style background": 1,
+        "local button style font-weight": 1
+    },
+    "css/yard-storage.css": {
+        "local button style padding": 1,
+        "local button style border-radius": 1,
+        "local button style color": 1,
+        "local button style background": 1
+    },
+    "css/yard-work-packages.css": {
+        "local button style font-size": 1,
+        "local button style color": 2,
+        "local button style padding": 1,
+        "local button style border-radius": 1,
+        "local button style background": 1
+    }
+}

@@ -1,0 +1,199 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const http = require('node:http');
+const os = require('node:os');
+const {spawn} = require('node:child_process');
+const {randomUUID} = require('node:crypto');
+
+const root = path.dirname(__dirname);
+const read = name => fs.readFileSync(path.join(root, name), 'utf8');
+const key = randomUUID();
+try {
+    require('./standards.cjs').check();
+} catch (error) {
+    console.error('UI CHECK FAILED. Release stopped.\n' + error.message);
+    process.exit(1);
+}
+const profiles = [];
+let started = false;
+let launchTimer;
+let activeKey = key;
+const targets = ['en', 'fr', 'es', 'it', 'tr', 'el', 'ar'];
+const widths = [390, 1366];
+const cases = targets.flatMap(lang => widths.flatMap(width =>
+    ['staff', 'owner'].map(page => ({lang, width, page}))
+));
+const browsers = [process.env.MC_BROWSER];
+for (const directory of [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA]) {
+    if (!directory) continue;
+    browsers.push(path.join(directory, 'Microsoft/Edge/Application/msedge.exe'));
+    browsers.push(path.join(directory, 'Google/Chrome/Application/chrome.exe'));
+}
+browsers.push('/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
+const candidates = [...new Set(browsers.filter(file => file && fs.existsSync(file)))];
+let finished = false;
+let child;
+let timer;
+let count = 0;
+let failures = 0;
+const received = new Set();
+
+function finish(error) {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timer);
+    clearTimeout(launchTimer);
+    if (error) console.error(error);
+    process.exitCode = error || failures ? 1 : 0;
+    console.log(process.exitCode ? 'UI CHECK FAILED. Release stopped.' : 'UI CHECK PASSED. ' + count + ' button checks.');
+    server.close();
+    server.closeAllConnections();
+    if (child) {
+        child.stderr.destroy();
+        child.unref();
+        if (child.exitCode === null) child.kill();
+    }
+    setTimeout(() => {
+        for (const profile of profiles) {
+            try {
+                fs.rmSync(profile, {recursive: true, force: true, maxRetries: 5, retryDelay: 250});
+            } catch {
+                console.warn('Temporary test profile still in use:', profile);
+            }
+        }
+    }, 1000);
+}
+
+function frame(item) {
+    const html = read(item.page === 'staff' ? 'index.html' : 'boat-service.html');
+    const links = html.match(/<link[^>]+rel="stylesheet"[^>]+>/g) || [];
+    if (!links.some(tag => tag.includes('css/buttons.css'))) throw Error('Shared buttons stylesheet missing');
+    if (item.page === 'staff') links.push('<link data-booking-services-style rel="stylesheet" href="css/booking-services.css">');
+    return `<!doctype html><html lang="${item.lang}" dir="${item.lang === 'ar' ? 'rtl' : 'ltr'}">
+        <head>${links.join('')}<style>* { transition:none!important; animation:none!important }</style></head>
+        <body><div id="modalRoot"></div><main id="arrivalContent"><h1 id="serviceBoat">Shark</h1><div id="anchor"></div></main>
+        <script>localStorage.setItem('marinacontrol.language','${item.lang}');window.caseData=${JSON.stringify(item)};
+        import('./run.js').catch(error=>parent.postMessage({errors:[String(error)],count:0},location.origin));</script></body></html>`;
+}
+
+function shell() {
+    return `<!doctype html><body><script>
+        const cases = ${JSON.stringify(cases)};
+        const frame = document.createElement('iframe');
+        frame.height = 900;
+        document.body.append('MarinaControl local layout check. Please keep this tab open until the check finishes.');
+        document.body.append(frame);
+        let index = 0;
+        function next() {
+            frame.width = cases[index].width;
+            frame.src = 'frame?id=' + index;
+        }
+        window.onmessage = async event => {
+            if (event.source !== frame.contentWindow || event.origin !== location.origin) return;
+            await fetch('result?id=' + index, {method:'POST',body:JSON.stringify(event.data)});
+            if (++index < cases.length) {
+                next();
+            } else {
+                document.body.textContent = 'Checks complete. See PowerShell for the result. You may close this tab.';
+                window.close();
+            }
+        };
+        next();
+    </script></body>`;
+}
+
+const server = http.createServer(async (request, response) => {
+    try {
+        const url = new URL(request.url, 'http://127.0.0.1');
+        const prefix = '/' + activeKey + '/';
+        if (!url.pathname.startsWith(prefix)) return response.writeHead(404).end();
+        const name = url.pathname.slice(prefix.length);
+        const index = Number(url.searchParams.get('id'));
+        response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:");
+        const send = (type, data) => response.writeHead(200, {'Content-Type':type + '; charset=utf-8'}).end(data);
+        if (!name) {
+            if (started) return send('text/plain', 'Test already in progress.');
+            started = true;
+            clearTimeout(launchTimer);
+            console.log('Local test page opened. Checking 28 screen and language combinations...');
+            timer = setTimeout(() => finish('Checks timed out after ' + received.size + ' of 28 cases.'), 90000);
+            return send('text/html', shell());
+        }
+        if (name === 'frame') return send('text/html', frame(cases[index]));
+        if (name === 'result') {
+            let body = '';
+            for await (const chunk of request) body += chunk;
+            const result = JSON.parse(body);
+            const item = cases[index];
+            if (!item || received.has(index)) throw Error('Unexpected result');
+            received.add(index);
+            if (!result.count || result.errors.length) {
+                failures++;
+                console.error(item.lang, item.width, item.page, result.errors.join(' | ') || 'No buttons checked');
+            }
+            count += result.count;
+            send('text/plain','ok');
+            if (received.size === cases.length) setTimeout(() => finish(), 200);
+            return;
+        }
+        if (name === 'run.js') return send('text/javascript', read('.ui/run.js'));
+        if (name === 'js/store.js') return send('text/javascript', "export const store={activeRole:'admin',activeClientId:5,activeMarina:{},authUser:{uid:'demo'},subscribe:()=>()=>{}}");
+        if (name === 'js/firebase.js') return send('text/javascript', 'export const app={};');
+        if (name === 'mock.js') return send('text/javascript', 'export const getFunctions=()=>({}),httpsCallable=()=>args=>window.mock(args);');
+        if (/^css\/[a-zA-Z0-9.-]+\.css$/.test(name)) return send('text/css',read(name));
+        if (/^js\/(screens\/)?[a-zA-Z0-9.-]+\.js$/.test(name)) {
+            const code = read(name).replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-functions\.js/g, prefix + 'mock.js');
+            return send('text/javascript', code);
+        }
+        response.writeHead(404).end();
+    } catch (error) {
+        response.writeHead(500).end();
+        finish(error.message);
+    }
+});
+
+server.on('error', error => finish(error.message));
+function launch() {
+    if (finished || started) return;
+    if (child?.exitCode === null) child.kill();
+    activeKey = randomUUID();
+    const address = 'http://127.0.0.1:' + server.address().port + '/' + activeKey + '/';
+    const executable = candidates.shift();
+    if (!executable) {
+        console.log('Automatic browser launch unavailable. Open this local test link on this PC within two minutes:');
+        console.log(address);
+        launchTimer = setTimeout(() => finish('No browser reached the local test page.'), 120000);
+        return;
+    }
+
+    const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-check-'));
+    profiles.push(profile);
+    const args = [
+        '--headless=new', '--no-first-run', '--no-default-browser-check',
+        '--disable-background-networking', '--disable-extensions', '--disable-gpu',
+        '--user-data-dir=' + profile, address
+    ];
+    console.log('Starting', path.basename(executable));
+    const attempt = spawn(executable, args, {stdio:['ignore', 'ignore', 'pipe'], windowsHide:true});
+    child = attempt;
+    let diagnostic = '';
+    attempt.stderr.on('data', data => {
+        diagnostic = (diagnostic + data.toString()).slice(-1200);
+    });
+    attempt.on('error', error => {
+        diagnostic = error.message;
+    });
+    // A launcher can hand off to another process. Wait for the actual HTTP request.
+    launchTimer = setTimeout(() => {
+        if (started || finished) return;
+        console.warn('No response from', path.basename(executable), 'exit code', attempt.exitCode);
+        if (diagnostic) console.warn(diagnostic.trim().slice(-400));
+        attempt.stderr.destroy();
+        attempt.unref();
+        launch();
+    }, 12000);
+}
+
+server.listen(0, '127.0.0.1', launch);

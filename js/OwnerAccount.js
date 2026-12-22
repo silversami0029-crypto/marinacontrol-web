@@ -48,7 +48,7 @@ export function ownerAccount(options) {
         if (action !== 'PRIVATE_DECLINE_CONTACT') text.push(tr(staff ? 'verify' : 'review'));
         promptBox(root, tr, tr(label), text.join(' — '), () => {
             save(action, {revision: data.revision, stamp: data.stamp, changes});
-        });
+        }, action === 'PRIVATE_DECLINE_CONTACT');
     }
 
     function correctionForm(data) {
@@ -100,10 +100,10 @@ export function ownerAccount(options) {
                 const actions = add(content, 'div', '', 'private-actions');
                 control(actions, tr('approve'), () => {
                     confirm('PRIVATE_ACCEPT_CONTACT', 'approve', data, data.changes);
-                });
+                }, 'mc-button mc-button--primary');
                 control(actions, tr('decline'), () => {
                     confirm('PRIVATE_DECLINE_CONTACT', 'decline', data, data.changes);
-                });
+                }, 'mc-button mc-button--destructive');
             }
             return;
         }

@@ -1,7 +1,7 @@
 const labels = {
     title: ["Boat Departures & Returns", "Départs et retours des bateaux", "Salidas y regresos de barcos", "Partenze e rientri delle barche", "Tekne ayrılış ve dönüşleri", "Αναχωρήσεις και επιστροφές σκαφών", "مغادرة القوارب وعودتها"],
-    depart: ["Report departure now", "Signaler le départ maintenant", "Registrar salida ahora", "Registra partenza ora", "Şimdi ayrılış bildir", "Δήλωση αναχώρησης τώρα", "تسجيل المغادرة الآن"],
-    update: ["Update expected return", "Modifier le retour prévu", "Modificar regreso previsto", "Modifica rientro previsto", "Beklenen dönüşü güncelle", "Αλλαγή αναμενόμενης επιστροφής", "تعديل موعد العودة"],
+    depart: ["Report departure", "Signaler le départ maintenant", "Registrar salida ahora", "Registra partenza ora", "Şimdi ayrılış bildir", "Δήλωση αναχώρησης τώρα", "تسجيل المغادرة الآن"],
+    update: ["Update return time", "Modifier le retour prévu", "Modificar regreso previsto", "Modifica rientro previsto", "Beklenen dönüşü güncelle", "Αλλαγή αναμενόμενης επιστροφής", "تعديل موعد العودة"],
     back: ["Confirm return", "Confirmer le retour", "Confirmar regreso", "Conferma rientro", "Dönüşü onayla", "Επιβεβαίωση επιστροφής", "تأكيد العودة"],
     confirm: ["Has the boat returned?", "Le bateau est-il rentré ?", "¿Ha regresado la embarcación?", "La barca è rientrata?", "Tekne döndü mü?", "Επέστρεψε το σκάφος;", "هل عاد القارب؟"],
     left: ["Departed", "Départ", "Salida", "Partenza", "Ayrılış", "Αναχώρηση", "وقت المغادرة"],

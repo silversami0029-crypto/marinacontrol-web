@@ -11,8 +11,12 @@ const cancelLabels = {
 };
 
 export function confirmReturn(boatName, language, parent = null) {
-    if (document.getElementById('mc-return')) return Promise.resolve(false);
     const label = tripLabels(language);
+    return confirmMarinaAction(boatName, language, label('back'), label('confirm'), parent);
+}
+
+export function confirmMarinaAction(boatName, language, title, question, parent = null, destructive = false) {
+    if (document.getElementById('mc-return')) return Promise.resolve(false);
     const dialog = document.createElement('dialog');
     dialog.id = 'mc-return';
     dialog.dir = language === 'ar' ? 'rtl' : 'ltr';
@@ -29,13 +33,18 @@ export function confirmReturn(boatName, language, parent = null) {
             </svg>
             <span>MarinaControl</span>
         </div>
-        <h2 id="mc-return-title">${label('back')}</h2>
+        <h2 id="mc-return-title"></h2>
         <p id="mc-return-vessel" dir="auto"></p>
-        <p id="mc-return-question">${label('confirm')}</p>
+        <p id="mc-return-question"></p>
         <div class="return-options">
             <button type="button" autofocus data-cancel>${cancelLabels[language] || cancelLabels.en}</button>
-            <button type="button" data-accept>${label('back')}</button>
+            <button type="button" data-accept></button>
         </div>`;
+    dialog.querySelector('#mc-return-title').textContent = title;
+    dialog.querySelector('#mc-return-question').textContent = question;
+    const accept = dialog.querySelector('[data-accept]');
+    accept.textContent = title;
+    accept.classList.add('mc-button', destructive ? 'mc-button--destructive' : 'mc-button--primary');
     dialog.querySelector('#mc-return-vessel').textContent = boatName;
     document.body.append(dialog);
 

@@ -3,7 +3,7 @@ import {app} from './firebase.js';
 import {store} from './store.js';
 import {getLanguage, t} from './i18n.js';
 import {canManageBoatServices, showBoatServiceRequests} from './screens/BoatServiceRequests.js';
-import {append, button, details, verify} from './RenewalView.js';
+import {append, button, details, verify, renewalDate, watchRenewals} from './RenewalView.js';
 import {renewalLabels} from './RenewalLabels.js';
 
 function field(form, label, type, name) {
@@ -25,7 +25,9 @@ function proposal(card, label, publish) {
     const currency = field(form, label('currency'), 'text', 'currency');
     currency.maxLength = 3;
     currency.pattern = '[A-Za-z]{3}';
-    append(form, 'button', label('publish')).type = 'submit';
+    const publishButton = append(form, 'button', label('publish'));
+    publishButton.type = 'submit';
+    publishButton.className = 'mc-button mc-button--primary';
     form.addEventListener('submit', event => {
         event.preventDefault();
         const terms = Object.fromEntries(new FormData(form));
@@ -37,7 +39,10 @@ function proposal(card, label, publish) {
 function showRenewalHelp(desk, label) {
     const dialog = append(desk, 'dialog');
     dialog.className = 'help-dialog is-open';
-    dialog.style.margin = '0';
+    dialog.style.inset = '0';
+    dialog.style.margin = 'auto';
+    dialog.style.transform = 'none';
+    dialog.style.transition = 'none';
     dialog.style.padding = '0';
     dialog.style.border = '0';
     dialog.style.backgroundColor = 'var(--color-bg, #1c222a)';
@@ -89,16 +94,25 @@ export function showRenewals() {
     const label = renewalLabels(getLanguage());
     const call = httpsCallable(getFunctions(app, 'us-central1'), 'boatServiceStaff');
     const desk = append(document.body, 'dialog');
-    desk.className = 'mc-renew';
+    desk.className = 'mc-renew mc-work-panel';
     desk.id = 'mc-renewals';
     desk.setAttribute('aria-label', label('title'));
     const current = () => desk.open && uid === store.authUser?.uid
         && clientId === Number(store.activeClientId) && canManageBoatServices();
     const header = append(desk, 'header');
+    header.className = 'mc-work-header';
     const heading = append(header, 'div');
     heading.className = 'boats-header';
     heading.style.padding = '0';
-    append(heading, 'h2', label('title'));
+    heading.style.minWidth = '0';
+    heading.style.maxWidth = '100%';
+    heading.style.flex = '1 1 140px';
+    header.style.flexWrap = 'wrap';
+    const title = append(heading, 'h2', label('title'));
+    title.style.minWidth = '0';
+    title.style.flex = '0 1 auto';
+    title.style.overflowWrap = 'anywhere';
+    title.style.whiteSpace = 'normal';
     const help = button(heading, '', () => showRenewalHelp(desk, label));
     help.className = 'info-btn';
     help.setAttribute('aria-label', t('Help'));
@@ -111,20 +125,64 @@ export function showRenewals() {
         <line x1="12" y1="11" x2="12" y2="16"/>
         <circle cx="12" cy="7.5" r="0.8" fill="currentColor"/>
     </svg>`;
-    button(header, label('close'), () => desk.close());
-    append(desk, 'p', label('manual'));
-    const filter = append(desk, 'select');
+    const close = button(header, label('close'), () => desk.close());
+    close.style.marginInlineStart = 'auto';
+    close.style.flexShrink = '0';
+    close.autofocus = true;
+    const tools = append(desk, 'div');
+    tools.className = 'mc-work-tools';
+    const refresh = button(tools, label('refresh'), () => run());
+    const filter = append(tools, 'select');
     filter.setAttribute('aria-label', label('expiry'));
     for (const key of ['all', 'expired', 30, 60, 90]) {
         const caption = typeof key === 'number' ? key + ' ' + label('days') : label(key);
         append(filter, 'option', caption).value = key;
     }
-    const refresh = button(desk, label('refresh'), () => run());
+    append(desk, 'p', label('manual'));
     const status = append(desk, 'div');
     status.role = 'status';
     const list = append(desk, 'div');
     let busy = false;
     let snapshot;
+    let generation = 0;
+    let syncing = false;
+
+    function canSync() {
+        return current() && !busy && !document.hidden && !status.textContent
+            && !desk.querySelector('dialog[open], details[open]')
+            && !list.querySelector('input:focus');
+    }
+
+    async function sync() {
+        if (syncing || !canSync()) return;
+        const version = generation;
+        syncing = true;
+        try {
+            const {data} = await call({clientId, action: 'RENEW_LIST'});
+            if (version !== generation || !canSync()) return;
+            if (data?.clientId !== clientId || !Array.isArray(data.rows) || !Array.isArray(data.offers)) return;
+            if (JSON.stringify(snapshot) === JSON.stringify(data)) return;
+
+            const position = desk.scrollTop;
+            const focused = document.activeElement;
+            const card = focused?.closest('article');
+            const key = card?.dataset.renewal;
+            const caption = focused?.textContent;
+            snapshot = data;
+            render();
+            if (key) {
+                const replacement = Array.from(list.children).find(item => item.dataset.renewal === key);
+                const target = Array.from(replacement?.querySelectorAll('button, summary') ?? [])
+                    .find(control => control.textContent === caption);
+                (target ?? refresh).focus({preventScroll: true});
+            }
+            desk.scrollTop = position;
+        } catch {
+            // Keep the last list during a transient failure. Manual refresh reports errors.
+        } finally {
+            syncing = false;
+        }
+    }
 
     function render() {
         if (!snapshot || !current()) return;
@@ -146,13 +204,14 @@ export function showRenewals() {
             if (filter.value === 'expired' && !expired) continue;
             if (filter.value !== 'all' && filter.value !== 'expired' && (expired || row.expiry >= cutoff)) continue;
             const card = append(list, 'article');
+            card.dataset.renewal = JSON.stringify([row.boatId, row.contractId, row.expiry]);
             append(card, 'h3', [row.boat, row.name].filter(Boolean).join(' · '));
-            const date = new Date(row.expiry).toLocaleDateString(getLanguage());
+            const date = renewalDate(row.expiry, getLanguage());
             append(card, 'div', label('expiry') + ' · ' + date + (expired ? ' · ' + label('expired') : ''));
             const prior = offers.find(item => item.boatId === row.boatId);
             const payload = {boatId: row.boatId, revision: prior?.revision ?? null};
             if (prior && prior.contractId === row.contractId && prior.expiry === row.expiry) {
-                details(card, label, prior);
+                details(card, label, prior, getLanguage());
                 const decide = choice => run({action: 'RENEW_DECIDE', ...payload, choice});
                 if (prior.state === 'requested' && !row.historic) {
                     verify(card, label, label('approve'), () => decide('approved'));
@@ -161,7 +220,7 @@ export function showRenewals() {
                     verify(card, label, label('finish'), () => decide('completed'));
                 }
                 if (!['declined', 'closed', 'completed'].includes(prior.state)) {
-                    verify(card, label, label('withdraw'), () => decide('closed'));
+                    verify(card, label, label('withdraw'), () => decide('closed'), true);
                     button(card, label('link'), () => {
                         if (!current()) return;
                         desk.close();
@@ -200,6 +259,7 @@ export function showRenewals() {
     async function run(change) {
         if (busy || !current()) return;
 
+        generation++;
         busy = true;
         refresh.disabled = true;
         filter.disabled = true;
@@ -248,10 +308,12 @@ export function showRenewals() {
 
     filter.addEventListener('change', render);
     desk.showModal();
+    const stopWatching = watchRenewals(sync);
     const monitor = setInterval(() => {
         if (!current()) desk.close();
     }, 1000);
     desk.addEventListener('close', () => {
+        stopWatching();
         clearInterval(monitor);
         desk.remove();
     });

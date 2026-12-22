@@ -1,4 +1,8 @@
-import {staffRecordDialog} from '../OwnerRecords.js';
+import {tripLabels} from '../TripLabels.js';
+import {serviceText} from '../ServiceNavigation.js';
+import {attachCatalogue} from './OwnerCatalogue.js';
+import {confirmMarinaAction} from '../ReturnConfirmation.js?v=service1';
+import {mountStaffQuotes, staffRecordDialog} from '../OwnerRecords.js';
 import {recordLabels} from '../OwnerRecordLabels.js';
 import {getFunctions, httpsCallable} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
 import {app} from '../firebase.js';
@@ -9,7 +13,36 @@ import {clientRequestStatus} from '../ClientServiceLabels.js';
 
 const call = httpsCallable(getFunctions(app, 'us-central1'), 'boatServiceStaff');
 const L = value => esc(t(value));
-const button = (action, label) => `<button type="button" class="bs-button" data-action="${action}">${L(label)}</button>`;
+function button(action, label) {
+    const variants = {
+        revoke: 'destructive',
+        keys: 'primary'
+    };
+    const variant = variants[action] || 'secondary';
+    return `<button type="button" class="bs-button mc-button mc-button--${variant}" data-action="${action}">${L(label)}</button>`;
+}
+
+const confirmationLabels = {
+    mismatch: [
+        'Boat or owner could not be matched. Check with reception before proceeding.',
+        'Bateau ou propriétaire non vérifié. Consultez la réception avant de continuer.',
+        'No se pudo verificar el barco o el propietario. Consulte con recepción antes de continuar.',
+        'Impossibile verificare la barca o il proprietario. Rivolgersi alla reception prima di procedere.',
+        'Tekne veya sahibi doğrulanamadı. Devam etmeden önce resepsiyona danışın.',
+        'Δεν επαληθεύτηκε το σκάφος ή ο ιδιοκτήτης. Επικοινωνήστε με την υποδοχή πριν συνεχίσετε.',
+        'تعذر التحقق من القارب أو المالك. راجع الاستقبال قبل المتابعة.'
+    ],
+    keys: ['Keys received', 'Confirmer la réception des clés', 'Confirmar recepción de llaves', 'Conferma ricezione chiavi', 'Anahtar teslimini onayla', 'Επιβεβαίωση παραλαβής κλειδιών', 'تأكيد استلام المفاتيح'],
+    question: ['Does reception have the boat keys?', 'La réception a-t-elle les clés du bateau ?', '¿Tiene recepción las llaves del barco?', 'La reception ha le chiavi della barca?', 'Teknenin anahtarları resepsiyonda mı?', 'Έχει η υποδοχή τα κλειδιά του σκάφους;', 'هل مفاتيح القارب لدى الاستقبال؟'],
+    revoke: ['Revoke link', 'Révoquer le lien', 'Revocar enlace', 'Revoca link', 'Bağlantıyı iptal et', 'Ανάκληση συνδέσμου', 'إلغاء الرابط'],
+    revokeQuestion: ['Disable this private link for the owner?', 'Désactiver ce lien privé du propriétaire ?', '¿Desactivar este enlace privado del propietario?', 'Disattivare questo link privato del proprietario?', 'Tekne sahibinin özel bağlantısı iptal edilsin mi?', 'Να απενεργοποιηθεί ο ιδιωτικός σύνδεσμος του ιδιοκτήτη;', 'هل تريد تعطيل الرابط الخاص بالمالك؟']
+};
+
+function confirmationLabel(key) {
+    const index = ['en', 'fr', 'es', 'it', 'tr', 'el', 'ar'].indexOf(getLanguage());
+    return confirmationLabels[key][index] || confirmationLabels[key][0];
+}
+
 const knownMessages = new Set([
   'Switch to an active marina and reopen Service Requests.',
   'Ask a marina manager or administrator to manage service requests.',
@@ -32,7 +65,15 @@ export function canManageBoatServices() {
   return !store.marinaSwitching && store.activeMarina?.clientType !== 'yacht_operator'
     && ['admin', 'manager'].includes(store.activeRole);
 }
+export function showServiceCatalogue() {
+    openServices(null, null, true);
+}
+
 export function showBoatServiceRequests(boat = null, reference = null) {
+    openServices(boat, reference, false);
+}
+
+function openServices(boat, reference, catalogue) {
   const uid = store.authUser?.uid;
   const clientId = Number(store.activeClientId);
   const boatId = Number(boat?.id);
@@ -50,17 +91,21 @@ export function showBoatServiceRequests(boat = null, reference = null) {
   backdrop.className = 'sheet-backdrop is-open';
   const sheet = document.createElement('div');
   sheet.className = 'sheet is-open booking-services-sheet';
+  sheet.classList.add('marina-services', 'mc-work-panel');
   sheet.setAttribute('role', 'dialog');
   sheet.setAttribute('aria-modal', 'true');
   sheet.setAttribute('aria-label', t('Service Requests'));
-  sheet.innerHTML = `<div class="sheet-title">${L('Service Requests')}${boat ? ' · ' + esc(boat.name) : ''}</div>
-    <div class="bs-actions">${button('refresh', 'Refresh requests')}${button('close', 'Close')}</div>
+  sheet.innerHTML = `<header class="mc-work-header">
+        <h2 class="sheet-title">${L('Service Requests')}${boat ? ' · ' + esc(boat.name) : ''}</h2>
+        ${button('close', 'Close')}
+    </header>
+    <div class="bs-actions mc-work-tools">${button('refresh', tripLabels(getLanguage())('refresh'))}</div>
     <p class="bs-message" role="status" data-status></p><div data-body></div>`;
     let records;
     if (boat) {
         const openRecords = document.createElement('button');
         openRecords.type = 'button';
-        openRecords.className = 'bs-button';
+        openRecords.className = 'bs-button mc-button mc-button--secondary';
         openRecords.textContent = recordLabels(getLanguage())('records');
         openRecords.addEventListener('click', () => {
             if (!busy && current() && !records?.open) {
@@ -69,14 +114,34 @@ export function showBoatServiceRequests(boat = null, reference = null) {
         });
         sheet.querySelector('.bs-actions').append(openRecords);
     }
+  const language = getLanguage();
+  let detachCatalogue;
+  let inbox;
+  if (catalogue) {
+      sheet.querySelector('.sheet-title').textContent = serviceText(language, 'catalogue');
+      sheet.setAttribute('aria-label', serviceText(language, 'catalogue'));
+      sheet.querySelector('.mc-work-tools').remove();
+  } else if (!reference) {
+      if (!boat) sheet.querySelector('.sheet-title').textContent += ' · ' + serviceText(language, 'all');
+      const host = document.createElement('div');
+      host.className = 'private-records service-desk';
+      sheet.querySelector('[data-body]').before(host);
+      inbox = mountStaffQuotes(host, language, request, () => !closed && current(), () => run(null));
+  }
   const previousFocus = document.activeElement;
   const body = sheet.querySelector('[data-body]');
   const status = sheet.querySelector('[data-status]');
+  let resetLog = false;
+  let sameExpiry = false;
   let state, url = '', closed = false, busy = false, pendingLog;
   const unsubscribe = store.subscribe(() => { if (!current()) close(); });
   function close() {
     if (closed) return;
+    sheet.dispatchEvent(new Event('close'));
     records?.close();
+    detachCatalogue?.();
+    inbox?.clear();
+    clearInterval(assignmentTimer);
     closed = true;
     unsubscribe();
     document.removeEventListener('keydown', keydown);
@@ -85,7 +150,7 @@ export function showBoatServiceRequests(boat = null, reference = null) {
     if (previousFocus?.isConnected) previousFocus.focus();
   }
   function keydown(event) {
-    if (records?.open) return;
+    if (records?.open || sheet.querySelector('dialog[open]') || document.getElementById('mc-return')) return;
     if (event.key === 'Escape') close();
     if (event.key !== 'Tab') return;
     const controls = [...sheet.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href]')];
@@ -105,57 +170,129 @@ export function showBoatServiceRequests(boat = null, reference = null) {
   }
   function render() {
     if (closed) return;
+    const position = sheet.scrollTop;
+    const focused = document.activeElement;
+    const saved = new Map();
+    for (const item of body.querySelectorAll('[data-reference], details:has([data-log])')) {
+        saved.set(item.dataset.reference || 'log', item);
+    }
+    const checked = body.querySelector('[data-replace]')?.checked;
+    inbox?.render({requests: state.requests || []});
     const active = state.linkExpiresAt > Date.now();
     body.innerHTML = `
       ${boat ? `<div class="bs-card"><h3>${L('Private service request link')}</h3>
         <p>${active ? L('Link active until') + ' ' + esc(new Date(state.linkExpiresAt).toLocaleString()) : L('No active service request link')}</p>
         <p>${L('Share the link only with the boat owner. It expires after 30 days.')}</p>
         ${active ? `<label><input type="checkbox" data-replace> ${L('I understand that replacing the link disables the previous link.')}</label>` : ''}
-        <div class="bs-actions">${button('create', active ? 'Replace link' : 'Create link')}${active ? button('revoke', 'Revoke link') : ''}</div>
+        <div class="bs-actions">${button('create', active ? 'Replace link' : 'Create link')}${active ? button('revoke', confirmationLabel('revoke')) : ''}</div>
         ${url ? `<label>${L('Private link')} <input data-link readonly value="${esc(url)}"></label>${button('copy', 'Copy link')}` : ''}
       </div>
       <details class="bs-card" ${pendingLog ? 'open' : ''}><summary>${L('Log a request for the owner')}</summary>
         <form data-log>
           <label>${L('Preferred date')} <input name="dueDate" type="date" required value="${esc(pendingLog?.dueDate || '')}"></label>
           <label>${L('Cleaning instructions')} <textarea name="instructions" required maxlength="2000">${esc(pendingLog?.instructions || '')}</textarea></label>
-          <button class="bs-button" type="submit">${L('Save request')}</button>
+          <button class="bs-button mc-button mc-button--primary" type="submit">${L('Save request')}</button>
         </form>
       </details>` : ''}
       ${state.limited ? `<p>${L('More requests are available. Review the visible requests, then refresh the queue.')}</p>` : ''}
       ${state.rows.length ? state.rows.map(row => `<article class="bs-card" data-reference="${esc(row.reference)}">
         <div class="bs-header"><h3>${L('Cleaning')} · ${esc(row.boatName)}</h3><span class="bs-stage">${L(clientRequestStatus(row.status))}</span></div>
+        <p>${esc([row.owner, row.berth ? recordLabels(language)('berth') + ' ' + row.berth : ''].filter(Boolean).join(' · '))}</p>
         <p>${L('Preferred date')} ${esc(row.dueDate)}</p><p class="bs-note">${esc(row.instructions)}</p>
         ${row.keysReceivedAt ? `<p>${L('Keys received')} · ${esc(new Date(row.keysReceivedAt).toLocaleString())}</p>` : ''}
         ${row.reply ? `<p class="bs-note">${esc(row.reply)}</p>` : ''}
         ${row.taskDocId ? `<a class="csv-btn" href="#/staff-work" data-action="work">${L('Open Staff Work to assign')}</a>` : ''}
-        ${!row.keysReceivedAt && ['PENDING_REVIEW', 'BOOKED'].includes(row.status) ? button('keys', 'Confirm keys received') : ''}
-        ${row.status === 'PENDING_REVIEW' ? `<details><summary>${L('Book clean')}</summary>
+        <p data-mismatch role="alert" style="color:var(--assignment-warning, #ff8989);font-weight:700" hidden>${esc(confirmationLabel('mismatch'))}</p>
+        <fieldset data-protected style="margin:0;padding:0;border:0;min-width:0">
+        ${!row.keysReceivedAt && ['PENDING_REVIEW', 'BOOKED'].includes(row.status) ? button('keys', confirmationLabel('keys')) : ''}
+        ${row.status === 'PENDING_REVIEW' ? `<button type="button" class="bs-button mc-button mc-button--primary" data-blocked-book hidden>${L('Book clean')}</button><details data-book-panel><summary>${L('Book clean')}</summary>
             <form data-book>
               <label>${L('Scheduled date')} <input name="scheduledDate" type="date" value="${esc(row.dueDate)}" required></label>
               <label><input name="charge" type="checkbox" required> ${L('Any charge agreed with the owner')}</label>
-              <button class="bs-button" type="submit">${L('Book clean')}</button>
+              <button class="bs-button mc-button mc-button--primary" type="submit">${L('Book clean')}</button>
             </form>
           </details>
-          <details><summary>${L('Decline request')}</summary>
+          ` : ''}
+        </fieldset>
+        ${row.status === 'PENDING_REVIEW' ? `<details><summary>${L('Decline request')}</summary>
             <form data-decline>
               <label>${L('Reply to client')} <textarea name="reply" maxlength="500" required></textarea></label>
-              <button class="bs-button" type="submit">${L('Decline request')}</button>
+              <button class="bs-button mc-button mc-button--destructive" type="submit">${L('Decline request')}</button>
             </form>
           </details>` : ''}
-      </article>`).join('') : `<p>${L(boat ? 'No requests yet.' : 'No requests pending review.')}</p>`}`;
+      </article>`).join('') : state.requests?.length ? '' : `<p>${L('No requests yet.')}</p>`}`;
+    for (const row of state.rows) {
+        const card = Array.from(body.querySelectorAll('[data-reference]'))
+            .find(item => item.dataset.reference === row.reference);
+        const old = saved.get(row.reference);
+        const stamp = JSON.stringify(row);
+        if (card && old?.serviceStamp === stamp) card.replaceWith(old);
+        else if (card) card.serviceStamp = stamp;
+        displayAssignment(row);
+    }
+    if (saved.has('log') && !resetLog) {
+        body.querySelector('[data-log]')?.closest('details')?.replaceWith(saved.get('log'));
+    }
+    resetLog = false;
+    if (checked && body.querySelector('[data-replace]') && sameExpiry) {
+        body.querySelector('[data-replace]').checked = true;
+    }
+    if (focused?.isConnected && !focused.disabled) focused.focus({preventScroll: true});
+    sheet.scrollTop = position;
   }
-  async function load() {
-    const next = await request(reference ? 'REQUEST' : boat ? 'BOAT' : 'QUEUE', reference ? {reference} : {});
-    if (state && next.linkExpiresAt !== state.linkExpiresAt) url = '';
-    state = next;
-    render();
+  function displayAssignment(row) {
+      const card = Array.from(body.querySelectorAll('article[data-reference]'))
+          .find(element => element.dataset.reference === row.reference);
+      if (!card) return;
+      const blocked = Boolean(row.assignmentChanged);
+      const warning = card.querySelector('[data-mismatch]');
+      const controls = card.querySelector('[data-protected]');
+      warning.hidden = !blocked;
+      controls.disabled = blocked;
+      const booking = controls.querySelector('[data-book-panel]');
+      if (booking) {
+          booking.hidden = blocked;
+          controls.querySelector('[data-blocked-book]').hidden = !blocked;
+      }
+      controls.style.opacity = blocked ? '0.6' : '';
+      if (blocked) {
+          const background = getComputedStyle(sheet).backgroundColor.match(/\d+/g);
+          warning.style.color = background && Number(background[0]) > 155 ? '#ad1515' : '#ff8989';
+      }
+  }
+
+  async function refreshAssignments() {
+      if (!state || busy || closed || !current() || document.hidden || checking || records?.open) return;
+      if (sheet.querySelector('dialog[open]') || document.getElementById('mc-return')) return;
+      checking = true;
+      try {
+          await load(true);
+      } catch {
+          if (!closed) status.textContent = t('Could not load or update service requests. Refresh and try again.');
+      } finally {
+          checking = false;
+      }
+  }
+
+  async function load(background = false) {
+      const version = assignmentVersion;
+      const next = await request(reference ? 'REQUEST' : 'SERVICE_DESK', reference ? {reference} : {});
+      if (closed || version !== assignmentVersion) return;
+      if (background && JSON.stringify(next) === JSON.stringify(state)) return;
+      sameExpiry = state && next.linkExpiresAt === state.linkExpiresAt;
+      if (!sameExpiry) url = '';
+      state = next;
+      render();
   }
   function lock(value) {
     busy = value;
-    sheet.querySelectorAll('button:not([data-action="close"]), input, textarea').forEach(control => { control.disabled = value; });
+    sheet.querySelectorAll('button:not([data-action="close"]), input, textarea').forEach(control => {
+        if (!control.closest('[data-catalogue], .service-desk')) control.disabled = value;
+    });
   }
   async function run(action, values = {}, success = '') {
     if (busy || closed) return;
+    assignmentVersion += 1;
     lock(true);
     status.textContent = '';
     let committed = false;
@@ -163,6 +300,7 @@ export function showBoatServiceRequests(boat = null, reference = null) {
       const result = action ? await request(action, values) : null;
       committed = Boolean(action);
       if (action === 'CREATE_LINK') {
+          sameExpiry = false;
         const link = new URL('boat-service.html', document.baseURI);
         link.hash = new URLSearchParams({token: result.token, lang: getLanguage()}).toString();
         url = link.href;
@@ -170,16 +308,22 @@ export function showBoatServiceRequests(boat = null, reference = null) {
         render();
       }
       if (action === 'REVOKE_LINK') url = '';
-      if (action === 'LOG') pendingLog = null;
-      if (boat || reference || action !== 'BOOK') await load();
-      else {
-        const row = state.rows.find(item => item.reference === values.reference);
-        if (row) Object.assign(row, {status: 'BOOKED', revision: row.revision + 1, taskDocId: result.taskDocId, reply: 'Your clean is booked for ' + values.scheduledDate + '.'});
-        render();
+      if (action === 'LOG') {
+          pendingLog = null;
+          resetLog = true;
       }
+      await load();
       status.textContent = t(success);
     } catch (error) {
       if (!closed) {
+        if (error.message === 'The boat or its assigned customer changed. Review the request with reception.') {
+            const row = state?.rows.find(item => item.reference === values.reference);
+            if (row) {
+                row.assignmentChanged = true;
+                displayAssignment(row);
+                return;
+            }
+        }
         const code = error.code;
         const uncertain = ['functions/unavailable', 'functions/deadline-exceeded', 'functions/internal', 'functions/unknown'].includes(code);
         const message = knownMessages.has(error.message) ? error.message
@@ -205,9 +349,18 @@ export function showBoatServiceRequests(boat = null, reference = null) {
     if (busy || !current()) return;
     if (action === 'refresh') return run(null);
     if (action === 'keys') {
-      if (!window.confirm(t('Confirm that reception physically has the keys.'))) return;
-      const {reference, revision} = selectedRow(target);
-      return run('KEYS', {reference, revision}, 'Keys received.');
+        const row = selectedRow(target);
+        if (!row || row.assignmentChanged) return;
+        const confirmed = await confirmMarinaAction(
+            row.boatName || boat?.name || '',
+            getLanguage(),
+            confirmationLabel('keys'),
+            confirmationLabel('question'),
+            sheet
+        );
+        if (row.assignmentChanged || !confirmed || closed || busy || !current() || !target.isConnected) return;
+        const {reference, revision} = row;
+        return run('KEYS', {reference, revision}, 'Keys received.');
     }
     if (action === 'create') {
       const confirm = body.querySelector('[data-replace]');
@@ -217,8 +370,19 @@ export function showBoatServiceRequests(boat = null, reference = null) {
       }
       return run('CREATE_LINK', {expectedExpiry: state.linkExpiresAt}, 'Private link created.');
     }
-    if (action === 'revoke' && window.confirm(t('Revoke this private service request link?')))
-      return run('REVOKE_LINK', {expectedExpiry: state.linkExpiresAt}, 'Link revoked.');
+    if (action === 'revoke') {
+        const expectedExpiry = state.linkExpiresAt;
+        const confirmed = await confirmMarinaAction(
+            boat?.name || '',
+            getLanguage(),
+            confirmationLabel('revoke'),
+            confirmationLabel('revokeQuestion'),
+            sheet,
+            true
+        );
+        if (!confirmed || closed || busy || !current() || !target.isConnected) return;
+        return run('REVOKE_LINK', {expectedExpiry}, 'Link revoked.');
+    }
     if (action === 'copy') {
       try {
         await navigator.clipboard.writeText(url);
@@ -240,15 +404,21 @@ export function showBoatServiceRequests(boat = null, reference = null) {
       pendingLog = {dueDate, instructions, operationId};
       return run('LOG', pendingLog, 'Request saved for reception.');
     }
-    const {reference, revision} = selectedRow(form);
+    const row = selectedRow(form);
+    if (!row || (row.assignmentChanged && form.hasAttribute('data-book'))) return;
+    const {reference, revision} = row;
     if (form.hasAttribute('data-book'))
       return run('BOOK', {reference, revision, scheduledDate: values.get('scheduledDate'), chargeConfirmed: values.has('charge')}, 'Clean booked. Open Staff Work to assign it.');
     if (form.hasAttribute('data-decline'))
       return run('DECLINE', {reference, revision, reply: values.get('reply').trim()}, 'Request declined.');
   });
+  let checking = false;
+  let assignmentVersion = 0;
+  const assignmentTimer = catalogue ? null : setInterval(refreshAssignments, 60000);
   backdrop.onclick = close;
   document.addEventListener('keydown', keydown);
   document.getElementById('modalRoot').append(backdrop, sheet);
   sheet.querySelector('[data-action="close"]').focus();
-  run(null);
+  if (catalogue) detachCatalogue = attachCatalogue(sheet, request, language);
+  else run(null);
 }

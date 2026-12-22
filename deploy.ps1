@@ -6,6 +6,12 @@
 $ErrorActionPreference = "Stop"
 
 $source = $PSScriptRoot
+
+# Run before staging or publishing any files.
+& node (Join-Path $source ".ui/check.cjs")
+if ($LASTEXITCODE -ne 0) {
+    throw "MarinaControl UI checks failed. Deployment stopped."
+}
 $siteRoot = "C:\Users\lbess\Documents\MarinaControlWebsite\MarinaControlWebsite"
 $dest = Join-Path $siteRoot "public\webapp"
 $projectId = "firstapp-1bcf1005"

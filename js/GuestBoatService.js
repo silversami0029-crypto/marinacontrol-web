@@ -1,3 +1,4 @@
+import {ownerCleaning} from './OwnerCleaning.js';
 import {privateOwnerPanel} from './OwnerRecords.js';
 import {ownerRenewals} from './RenewalView.js';
 import {ownerTrip} from './OwnerTrip.js?v=owner4';
@@ -22,13 +23,19 @@ const call = httpsCallable(getFunctions(initializeApp(firebaseConfig), 'us-centr
 const element = document.getElementById('serviceForm');
 const status = document.getElementById('serviceStatus');
 const retry = document.getElementById('serviceRetry');
-const panel = createGuestServicePanel({element, token, call, getLanguage: () => language, boatService: true});
+const cleaning = ownerCleaning(element, language);
+const panel = createGuestServicePanel({element, token, call, getLanguage: () => language, boatService: true, cleaning});
 
-const records = privateOwnerPanel(element, language, call, token, unavailable);
+const records = privateOwnerPanel(element, language, call, token, unavailable, cleaning);
 const renewals = ownerRenewals(element, language, call, token, unavailable);
 const trip = ownerTrip(element, language, call, token, unavailable);
 
+const cleaningTimer = setInterval(() => {
+    if (!document.hidden) panel.pollCleaning();
+}, 60000);
+
 function unavailable() {
+    clearInterval(cleaningTimer);
     records.hide();
     trip.hide();
     renewals.hide();

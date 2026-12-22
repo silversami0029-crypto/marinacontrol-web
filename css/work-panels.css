@@ -1,0 +1,148 @@
+/* Staff Quick Actions. Text actions share css/buttons.css. */
+:root .mc-work-panel:is(.marina-services, #mc-renewals, #mc-trips) {
+    --work-title: #85d4ff;
+    box-sizing: border-box;
+    width: min(94vw, 600px);
+    max-width: 100%;
+    max-height: 88dvh;
+    padding: 18px;
+    border: 1px solid var(--color-divider);
+    border-radius: 18px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    font: 15px/1.4 var(--font-family, system-ui);
+    overflow-wrap: anywhere;
+}
+
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .mc-work-panel:is(.marina-services, #mc-renewals, #mc-trips) {
+    --work-title: var(--color-water-blue);
+}
+
+:root .mc-work-panel:is(.marina-services, #mc-renewals, #mc-trips) .mc-work-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 0 0 12px;
+    margin: 0 0 12px;
+    background: transparent;
+    border-bottom: 1px solid var(--color-divider);
+}
+
+:root .mc-work-panel:is(.marina-services, #mc-renewals, #mc-trips) .mc-work-header h2 {
+    margin: 0;
+    color: var(--work-title);
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+:root .mc-work-panel:is(.marina-services, #mc-renewals, #mc-trips) .mc-work-header > button {
+    margin: 0;
+    margin-inline-start: auto;
+}
+
+:root[data-appearance="ocean"] #mc-trips.mc-work-panel .mc-work-header > button {
+    --mc-button-blue: var(--color-water-blue);
+    --mc-button-ink: #fff;
+    color: var(--mc-button-blue);
+}
+
+:root[data-appearance="ocean"] #mc-trips.mc-work-panel .mc-work-header > button:hover {
+    color: var(--mc-button-ink);
+}
+
+:root .mc-work-panel:is(.marina-services, #mc-renewals, #mc-trips) .mc-work-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    margin: 0 0 12px;
+}
+
+.mc-work-panel .mc-work-tools:empty,
+.mc-work-panel .bs-message:empty,
+.mc-work-panel .mc-catalogue > [role="status"]:empty {
+    display: none;
+}
+
+#mc-renewals .mc-work-tools :is(select, button) {
+    margin: 0;
+    min-height: var(--mc-button-height);
+}
+
+#mc-renewals .mc-work-tools select {
+    padding-block: 5px;
+}
+
+.mc-work-panel .mc-work-tools span,
+.mc-work-panel .mc-catalogue > p:first-of-type,
+#mc-renewals.mc-work-panel > p:first-of-type {
+    color: var(--color-text-secondary);
+    font-size: 14px;
+}
+
+.mc-work-panel .mc-catalogue fieldset {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+}
+
+:root .mc-work-panel:is(.marina-services, #mc-renewals, #mc-trips) :is(article, .bs-card) {
+    border: 1px solid var(--color-divider);
+    border-radius: 14px;
+    padding: 14px;
+    margin: 12px 0 0;
+}
+
+:root .mc-work-panel:is(.marina-services, #mc-renewals, #mc-trips) :is(article, .bs-card) h3:first-child {
+    color: var(--work-title);
+    font-size: 17px;
+    margin-block: 0 6px;
+}
+
+.mc-work-panel .service-desk [data-quote-key] {
+    padding-inline: 14px;
+}
+
+@media (max-width: 480px) {
+    :root .mc-work-panel:is(.marina-services, #mc-renewals, #mc-trips) {
+        padding: 12px;
+    }
+}
+
+/* Match the staff application's tablet frame. Allow longer headings to wrap. */
+@media (min-width: 768px) and (max-width: 1023px) {
+    :root .mc-work-panel:is(#mc-renewals, #mc-trips) {
+        width: var(--phone-w, 440px);
+    }
+}
+
+@media (min-width: 1024px) {
+    /* screens.css fixes all other bottom sheets to 520px with !important. */
+    body:not(.drawer-page-hidden) .sheet.marina-services.mc-work-panel {
+        width: min(600px, calc(var(--desktop-app-width) - 48px)) !important;
+        max-width: 600px !important;
+    }
+}
+
+.mc-work-panel .mc-work-header > :first-child {
+    min-width: 0;
+    flex: 1 1 140px;
+}
+
+.mc-work-panel .mc-work-header .boats-header {
+    max-width: 100%;
+}
+
+#mc-renewals.mc-work-panel article > button {
+    margin: 4px 0;
+    margin-inline-end: 10px;
+}
+
+
+.mc-work-panel.marina-services .mc-catalogue > p:first-of-type {
+    margin-block: 0 12px;
+}

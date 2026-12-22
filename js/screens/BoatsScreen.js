@@ -95,7 +95,6 @@ export function mountBoatsScreen(assignedYacht = null) {
     </div>
 
     <button class="dash-filter" id="archivedBoatsToggle" type="button" style="display:inline-flex;align-items:center;gap:10px;min-height:40px;margin:12px;" aria-label="${showingArchived?t("View active boats"):t("View archived boats")}">${showingArchived?t("Active boats"):t("Archived boats")}<span aria-hidden="true">›</span></button>
-    ${!assignedYacht && canManageBoatServices() ? `<button class="dash-filter" id="boatServiceQueue" type="button">${t("Service Requests")}</button>` : ''}
     <div class="boats-list" id="boatsList">
       <div class="boats-loading"><div class="spinner-ring"></div></div>
     </div>
@@ -146,7 +145,6 @@ export function mountBoatsScreen(assignedYacht = null) {
   }
 
   document.getElementById('fabAddBoat')?.addEventListener('click', openAddBoatSheet);
-  document.getElementById('boatServiceQueue')?.addEventListener('click', () => showBoatServiceRequests());
   document.getElementById('helpBtn').addEventListener('click', showBoatHelp);
   document.getElementById('bulkBtn').addEventListener('click', onBulkButtonTap);
   document.getElementById('bulkCancel').addEventListener('click', exitBulkMode);

@@ -1,3 +1,5 @@
+import {serviceText} from './ServiceNavigation.js';
+import {serviceQuotes} from './ServiceQuotes.js';
 import {ownerAccount} from './OwnerAccount.js';
 import {ownerInvoices} from './OwnerInvoices.js';
 import {recordLabels} from './OwnerRecordLabels.js';
@@ -17,7 +19,7 @@ function control(parent, title, handler, style = '') {
     return button;
 }
 
-function promptBox(root, translate, title, description, action) {
+function promptBox(root, translate, title, description, action, destructive = false) {
     if (root.querySelector('dialog[open]')) return;
     const dialog = add(root, 'dialog', '', 'private-dialog');
     dialog.setAttribute('aria-label', title);
@@ -29,7 +31,7 @@ function promptBox(root, translate, title, description, action) {
         control(actions, translate('confirm'), () => {
             dialog.close();
             action();
-        }, 'private-main');
+        }, destructive ? 'mc-button mc-button--destructive' : 'private-main');
     }
     dialog.addEventListener('close', () => dialog.remove(), {once: true});
     dialog.showModal();
@@ -72,7 +74,7 @@ function download(pdf) {
     setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-function mount(root, language, request, staff, close, unavailable) {
+function mount(root, language, request, staff, close, unavailable, cleaning) {
     const tr = recordLabels(language);
     const locale = language === 'en' ? 'en-GB' : language;
     const date = value => new Date(value).toLocaleDateString(locale, {
@@ -96,12 +98,38 @@ function mount(root, language, request, staff, close, unavailable) {
     let deadline = 0;
     let disposed = false;
 
+    const expanded = new Set();
+
+    function recordHeading(container, parent, translate, key, info) {
+        const line = heading(container, parent, translate, key, info);
+        if (staff) return line;
+
+        const title = line.querySelector('h2');
+        title.replaceChildren();
+        const toggle = control(title, translate(key), () => {
+            if (expanded.has(key)) {
+                expanded.delete(key);
+            } else {
+                expanded.add(key);
+            }
+            update();
+        }, 'record-toggle');
+
+        function update() {
+            toggle.setAttribute('aria-expanded', String(expanded.has(key)));
+        }
+
+        line.classList.add('record-heading');
+        update();
+        return line;
+    }
+
     const invoices = staff ? null : ownerInvoices({
         root,
         language,
         common: tr,
         add,
-        heading,
+        heading: recordHeading,
         control,
         request: () => request('PRIVATE_INVOICES', {session}),
         failure,
@@ -114,7 +142,7 @@ function mount(root, language, request, staff, close, unavailable) {
         common: tr,
         staff,
         add,
-        heading,
+        heading: recordHeading,
         control,
         promptBox,
         failure,
@@ -123,14 +151,31 @@ function mount(root, language, request, staff, close, unavailable) {
             && (staff ? Boolean(scopeKey) : Boolean(session) && Date.now() < deadline)
     });
 
+    const quotes = staff ? null : serviceQuotes({
+        cleaning,
+        root, language, staff, add, heading, control, promptBox, common: tr, failure,
+        request: (action, args) => request(action, staff ? {...args, scopeKey} : {...args, session}),
+        current: () => !disposed && root.isConnected
+            && (staff ? Boolean(scopeKey) : Boolean(session) && Date.now() < deadline)
+    });
+
+    if (!staff) {
+        body.before(root.querySelector('[data-quotes]'));
+    }
+
     function active(version) {
         return !disposed && root.isConnected && version === generation;
     }
 
     function reset() {
         generation++;
+        expanded.clear();
+        root.querySelectorAll('.record-toggle').forEach(button => {
+            button.setAttribute('aria-expanded', 'false');
+        });
         invoices?.clear();
         account.clear();
+        quotes?.clear();
         clearTimeout(expiryTimer);
         clearTimeout(codeTimer);
         root.querySelectorAll('dialog').forEach(dialog => dialog.remove());
@@ -156,7 +201,7 @@ function mount(root, language, request, staff, close, unavailable) {
     function locked(message) {
         const section = add(body, 'div', '', 'private-card');
         const fold = add(section, 'details');
-        add(fold, 'summary', tr('boat') + ' · ' + tr('documents'));
+        add(fold, 'summary', tr('boat') + ' · ' + tr('documents') + ' · ' + serviceText(language, 'request'));
         add(fold, 'p', tr('ask'), 'private-muted');
         const form = add(fold, 'form');
         const input = add(add(form, 'label', tr('code')), 'input');
@@ -188,7 +233,8 @@ function mount(root, language, request, staff, close, unavailable) {
 
     function confirm(key, description, action, args) {
         if (busy) return;
-        promptBox(root, tr, tr(key), description, () => run(action, args));
+        const destructive = ['PRIVATE_LOCK', 'PRIVATE_REJECT', 'PRIVATE_WITHDRAW'].includes(action);
+        promptBox(root, tr, tr(key), description, () => run(action, args), destructive);
     }
 
     function upload(parent, row, args) {
@@ -261,8 +307,8 @@ function mount(root, language, request, staff, close, unavailable) {
                 control(actions, tr('review'), () => run('PRIVATE_REVIEW', args));
                 control(actions, tr('approve'), () => {
                     confirm('approve', row.name + ' · ' + date(row.pending) + ' · ' + tr('replace'), 'PRIVATE_APPROVE', args);
-                });
-                control(actions, tr('reject'), () => confirm('reject', row.name, 'PRIVATE_REJECT', args));
+                }, 'mc-button mc-button--primary');
+                control(actions, tr('reject'), () => confirm('reject', row.name, 'PRIVATE_REJECT', args), 'mc-button mc-button--destructive');
             }
         } else if (!row.stale) {
             if (row.decision) {
@@ -271,7 +317,7 @@ function mount(root, language, request, staff, close, unavailable) {
             if (!staff && row.replaceable) upload(article, row, args);
         }
         if (staff) {
-            control(article, tr('withdraw'), () => confirm('withdraw', row.name + ' · ' + tr('remove'), 'PRIVATE_WITHDRAW', args));
+            control(article, tr('withdraw'), () => confirm('withdraw', row.name + ' · ' + tr('remove'), 'PRIVATE_WITHDRAW', args), 'mc-button mc-button--destructive');
         }
     }
 
@@ -285,7 +331,7 @@ function mount(root, language, request, staff, close, unavailable) {
             control(title, tr('close'), close);
             const actions = add(tools, 'div', '', 'private-actions');
             control(actions, tr('issue'), () => confirm('issue', tr('instructions'), 'PRIVATE_ISSUE', {}));
-            control(actions, tr('revoke'), () => confirm('revoke', tr('revokeHelp'), 'PRIVATE_LOCK', {}));
+            control(actions, tr('revoke'), () => confirm('revoke', tr('revokeHelp'), 'PRIVATE_LOCK', {}), 'mc-button mc-button--destructive');
             add(tools, 'div', '', 'private-code').role = 'status';
         } else {
             control(title, tr('lock'), () => lock());
@@ -323,8 +369,12 @@ function mount(root, language, request, staff, close, unavailable) {
             add(pair, 'dt', tr(key === 'boat' ? 'vessel' : key));
             add(pair, 'dd', data[key] || '—');
         }
+        if (!staff) {
+            tools.querySelector('.private-facts')?.remove();
+            tools.append(facts);
+        }
         const docs = add(body, 'div', '', 'private-card');
-        heading(root, docs, tr, 'documents', 'helpDocs');
+        recordHeading(root, docs, tr, 'documents', 'helpDocs');
         if (!data.rows.length) add(docs, 'p', tr(staff ? 'noSource' : 'noDocs'));
         for (const row of data.rows) {
             const draft = drafts.get(JSON.stringify(row));
@@ -389,6 +439,7 @@ function mount(root, language, request, staff, close, unavailable) {
                 render(data, action !== 'PRIVATE_LIST');
                 invoices?.refresh();
                 account.refresh();
+                quotes?.refresh();
             }
         } catch (error) {
             if (active(version)) failure(error);
@@ -428,6 +479,7 @@ function mount(root, language, request, staff, close, unavailable) {
             if (staff && scopeKey && scopeKey !== data.scopeKey) return close();
             if (!canPoll()) return;
             account.refresh();
+            quotes?.refresh();
             invoices?.refresh();
             if (snapshot !== JSON.stringify(data)) {
                 render(data);
@@ -466,7 +518,7 @@ function mount(root, language, request, staff, close, unavailable) {
     return dispose;
 }
 
-export function privateOwnerPanel(element, language, call, token, unavailable) {
+export function privateOwnerPanel(element, language, call, token, unavailable, cleaning) {
     const root = document.createElement('div');
     root.className = 'private-records';
     root.hidden = true;
@@ -475,7 +527,7 @@ export function privateOwnerPanel(element, language, call, token, unavailable) {
         const {data} = await call({action, token, ...values});
         return data;
     };
-    const dispose = mount(root, language, request, false, null, unavailable);
+    const dispose = mount(root, language, request, false, null, unavailable, cleaning);
     return {
         show() {
             root.hidden = false;
@@ -497,4 +549,15 @@ export function staffRecordDialog(language, request) {
         root.remove();
     }, {once: true});
     return root;
+}
+
+
+export function mountStaffQuotes(root, language, request, current, reload) {
+    return serviceQuotes({
+        root, language, request, current, reload,
+        staff: true,
+        common: recordLabels(language),
+        add, control, promptBox, heading,
+        failure: reload
+    });
 }

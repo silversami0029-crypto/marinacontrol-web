@@ -69,8 +69,7 @@ export function confirmSheet(opts) {
         <button class="confirm-btn confirm-btn--cancel" type="button">
           ${escapeHtml(itUI(cancelText))}
         </button>
-        <button class="confirm-btn${neutralAction ? '' : ' confirm-btn--confirm'}" data-confirm-action type="button"
-          ${neutralAction ? 'style="background:var(--color-water-blue,#2196F3);color:var(--color-bg);font-weight:700;"' : ''}>
+        <button class="confirm-btn${neutralAction ? ' mc-button mc-button--primary' : ' confirm-btn--confirm'}" data-confirm-action type="button">
           ${neutralAction ? '' : actionIcon || TRASH_ICON}<span>${escapeHtml(itUI(confirmText))}</span>
         </button>
       </div>
