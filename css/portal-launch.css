@@ -1,16 +1,8 @@
-:host #launch {
-    position: relative;
-    inset: auto;
-    width: 44px;
-    height: 44px;
-    border: 1px solid #85d4ff;
-    color: #85d4ff;
-    box-shadow: none;
-}
-
-:host #launch svg {
-    width: 26px;
-    height: 26px;
+/* Keep the staff launcher's size, colours and fixed position.
+   The portal uses the bottom right in both reading directions. */
+:host([dir="rtl"]) #launch {
+    left: auto;
+    right: 18px;
 }
 
 :host #launch:focus-visible {

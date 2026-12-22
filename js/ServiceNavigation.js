@@ -1,4 +1,10 @@
 const copy = {
+    marinaResponse: ['Marina response', 'Réponse de la marina', 'Respuesta del puerto', 'Risposta del porto', 'Marina yanıtı', 'Απάντηση μαρίνας', 'رد المرسى'],
+    ASSIGNED: ["Assigned", "Affecté", "Asignado", "Assegnato", "Atandı", "Ανατέθηκε", "تم التعيين"],
+    IN_PROGRESS: ["In progress", "En cours", "En curso", "In corso", "Devam ediyor", "Σε εξέλιξη", "قيد التنفيذ"],
+    BLOCKED: ["On hold", "En attente", "En pausa", "In pausa", "Beklemede", "Σε αναμονή", "معلقة"],
+    AWAITING_REVIEW: ["Awaiting review", "À vérifier", "En revisión", "In revisione", "İnceleniyor", "Υπό έλεγχο", "قيد المراجعة"],
+    COMPLETED: ["Completed", "Terminé", "Completado", "Completato", "Tamamlandı", "Ολοκληρώθηκε", "مكتملة"],
     catalogue: ['Service Catalogue', 'Catalogue de services', 'Catálogo de servicios', 'Catalogo servizi', 'Hizmet kataloğu', 'Κατάλογος υπηρεσιών', 'دليل الخدمات'],
     guide: [
         'These services are for the whole marina. Use Service Requests to review individual boats.',

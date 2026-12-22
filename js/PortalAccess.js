@@ -108,7 +108,8 @@ function mount(language) {
             <div id="notice" role="status"></div>
             <footer><button id="reset">${icon('reset')}${label('reset')}</button><button id="done">${label('done')}</button></footer>
         </dialog>`;
-    document.querySelector('.guest-header').append(host);
+    host.dir = language === 'ar' ? 'rtl' : 'ltr';
+    document.body.append(host);
     for (const chip of shadow.querySelectorAll('[data-colour]')) {
         chip.style.setProperty('--chip', chip.dataset.value);
     }
@@ -353,9 +354,7 @@ function mount(language) {
             background,
             foreground: background && bestInk(background),
             text: settings.text,
-            paper: settings.text && bestInk(settings.text),
-            title: settings.heading,
-            band: settings.heading && bestInk(settings.heading)
+            title: settings.heading
         };
         for (const [key, value] of Object.entries(values)) {
             if (value) root.style.setProperty('--pa-' + key, value);

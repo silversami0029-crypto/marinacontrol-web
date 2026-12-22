@@ -1,15 +1,10 @@
-.guest-header {
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
+/* Leave enough scrolling room for the last action to clear the floating icon. */
+html {
+    scroll-padding-bottom: calc(82px + env(safe-area-inset-bottom));
 }
 
-.guest-header > span {
-    margin-inline-end: auto;
-}
-
-#mc-access {
-    flex: 0 0 44px;
+body {
+    padding-bottom: calc(82px + env(safe-area-inset-bottom));
 }
 
 html[data-portal-access~="scale"] :is(#arrivalContent, body > .guest-services, .guest-status) {
@@ -99,7 +94,7 @@ html:is([data-portal-access~="keyboard"], [data-portal-access~="reader"]) :focus
     box-shadow: 0 0 0 2px #102f50;
 }
 
-html[data-portal-access~="contrast"] :is(body, body *:not(#mc-access, #mc-access-filter, svg, svg *)) {
+html[data-portal-access~="contrast"] :where(body, body *:not(#mc-access, #mc-access-filter, svg, svg *)) {
     color: var(--pa-foreground) !important;
     background-color: var(--pa-background) !important;
     border-color: var(--pa-foreground) !important;
@@ -109,14 +104,16 @@ html[data-portal-access~="contrast"] :is(button, a, summary) {
     text-decoration: underline !important;
 }
 
-html[data-portal-access~="text"] body :is(p, label, dd, dt, li, span, strong, td, small) {
+/* Apply the selected foreground after the general contrast palette. */
+html[data-portal-access~="text"] body :is(
+    p, label, dd, dt, li, span, strong, td, small, a, time, output, .guest-status, .private-status
+) {
     color: var(--pa-text) !important;
-    background-color: var(--pa-paper) !important;
 }
 
-html[data-portal-access~="heading"] body :is(h1, h2, h3, h4, summary, .record-toggle) {
+html[data-portal-access~="heading"] body :is(h1, h2, h3, h4, summary, .record-toggle),
+html[data-portal-access~="heading"] body :is(h1, h2, h3, h4, summary, .record-toggle) :is(span, strong, b, small) {
     color: var(--pa-title) !important;
-    background-color: var(--pa-band) !important;
 }
 
 html[data-portal-access~="font"] #arrivalContent #serviceBoat {

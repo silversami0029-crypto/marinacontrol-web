@@ -136,6 +136,7 @@ dialog.private-records::backdrop,
 .private-records article > button + button {
     margin-inline-start: 10px;
 }
+.guest-service-card .private-green,
 .private-records .private-green {
     color: var(--color-success, #3dd68c);
 }

@@ -26,6 +26,7 @@ const retry = document.getElementById('serviceRetry');
 const cleaning = ownerCleaning(element, language);
 const panel = createGuestServicePanel({element, token, call, getLanguage: () => language, boatService: true, cleaning});
 
+cleaning.refresh = () => panel.pollCleaning();
 const records = privateOwnerPanel(element, language, call, token, unavailable, cleaning);
 const renewals = ownerRenewals(element, language, call, token, unavailable);
 const trip = ownerTrip(element, language, call, token, unavailable);

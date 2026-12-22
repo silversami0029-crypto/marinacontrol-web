@@ -427,7 +427,7 @@ function apply() {
     for (const [key, selector] of [['text', text], ['heading', titles]]) {
         const ink = settings[key];
         if (ink) {
-            add(scope + ' ' + selector + ':not(.is-critical,.is-attention,.is-error)', 'color:' + ink + '!important;background-color:' + bestInk(ink) + '!important');
+            add(scope + ' ' + selector + ':not(.is-critical,.is-attention,.is-error)', 'color:' + ink + '!important');
         }
     }
     style.textContent = rules.join('\n');

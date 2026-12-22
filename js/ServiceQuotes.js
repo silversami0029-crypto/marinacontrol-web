@@ -2,12 +2,27 @@ import {serviceText} from './ServiceNavigation.js';
 import {choiceLabel} from './CatalogueChoices.js';
 import {labels} from './screens/OwnerCatalogueLabels.js';
 
+const jobLabels = {
+    schedule: ["Schedule service", "Planifier", "Programar", "Pianifica", "Planla", "Προγραμματισμός", "جدولة الخدمة"],
+    assign: ["Assign crew", "Affecter", "Asignar equipo", "Assegna", "Ekip ata", "Ανάθεση", "تعيين الطاقم"],
+    crew: ["Select staff", "Choisir un employé", "Elegir personal", "Seleziona addetto", "Personel seç", "Επιλογή προσωπικού", "اختر موظفًا"],
+    missing: ["Link a staff account in Staff Work first.", "Liez un compte dans Staff Work.", "Vincule una cuenta en Staff Work.", "Collega un account in Staff Work.", "Staff Work bölümünde bir hesap bağlayın.", "Συνδέστε λογαριασμό στο Staff Work.", "اربط حساب موظف في Staff Work أولاً"],
+    SCHEDULED: ["Scheduled", "Planifié", "Programado", "Pianificato", "Planlandı", "Προγραμματίστηκε", "مجدولة"],
+    ASSIGNED: ["Assigned", "Affecté", "Asignado", "Assegnato", "Atandı", "Ανατέθηκε", "تم التعيين"],
+    IN_PROGRESS: ["In progress", "En cours", "En curso", "In corso", "Devam ediyor", "Σε εξέλιξη", "قيد التنفيذ"],
+    BLOCKED: ["On hold", "En attente", "En pausa", "In pausa", "Beklemede", "Σε αναμονή", "معلقة"],
+    AWAITING_REVIEW: ["Awaiting review", "À vérifier", "En revisión", "In revisione", "İnceleniyor", "Υπό έλεγχο", "قيد المراجعة"],
+    reviewWork: ["Review job", "Vérifier le travail", "Revisar trabajo", "Verifica lavoro", "İşi incele", "Έλεγχος εργασίας", "مراجعة العمل"],
+    COMPLETED: ["Completed", "Terminé", "Completado", "Completato", "Tamamlandı", "Ολοκληρώθηκε", "مكتملة"]
+};
+
 export function serviceQuotes(options) {
     const {root, language, staff, add, heading, control, promptBox, common, failure, request, current} = options;
     const index = ['en', 'fr', 'es', 'it', 'tr', 'el', 'ar'].indexOf(language);
     function tr(key) {
         if (!staff && key === 'title') return serviceText(language, 'request');
         if (!staff && key === 'orders') return serviceText(language, 'mine');
+        if (jobLabels[key]) return jobLabels[key][index] || jobLabels[key][0];
         return labels[key] ? labels[key][index] || labels[key][0] : common(key);
     }
     const section = add(root, 'section', '', 'private-card');
@@ -63,7 +78,13 @@ export function serviceQuotes(options) {
         content.inert = true;
         notice.textContent = '';
         try {
-            await request(action, args);
+            if (staff && action === 'ASSIGN') {
+                const {staffWork} = await import('./util/StaffWorkApi.js');
+                if (!current()) return;
+                await staffWork(action, args);
+            } else {
+                await request(action, args);
+            }
             if (version !== generation || !current()) return;
             if (action === 'PRIVATE_ORDER') {
                 const card = content.querySelector('[data-operation="' + args.operation + '"]');
@@ -138,28 +159,89 @@ export function serviceQuotes(options) {
         return card;
     }
 
+    function jobControls(card, row) {
+        const {id, revision, boatId, scopeKey, taskDocId} = row;
+        const description = [row.boatName, row.service.name, row.quote.proposed].join(' · ');
+        const primary = 'mc-button mc-button--primary';
+        if (!row.job) {
+            control(card, tr('schedule'), () => {
+                promptBox(root, common, tr('schedule'), description, () =>
+                    save('PRIVATE_SCHEDULE', {id, revision, boatId, scopeKey}));
+            }, primary);
+            return;
+        }
+        if (row.assignedName) add(card, 'p', row.assignedName);
+        if (row.job === 'AWAITING_REVIEW' && row.workId) {
+            const review = control(card, tr('reviewWork'), () => {
+                if (current()) location.hash = '#/staff-work?workId=' + encodeURIComponent(row.workId);
+            }, primary);
+            review.dataset.action = 'work';
+        }
+        if (row.job !== 'SCHEDULED' || !taskDocId) return;
+        const choose = control(card, tr('assign'), async () => {
+            choose.disabled = true;
+            try {
+                const {staffWork} = await import('./util/StaffWorkApi.js');
+                if (!current() || !card.isConnected) return;
+                const setup = await staffWork('SETUP');
+                if (!current() || !card.isConnected) return;
+                const linked = setup.crew.filter(member => member.linkedUid);
+                if (!linked.length) {
+                    notice.textContent = tr('missing');
+                    notice.scrollIntoView({block: 'nearest'});
+                    return;
+                }
+                notice.textContent = '';
+                const label = add(card, 'label', tr('crew'));
+                const select = add(label, 'select');
+                add(select, 'option', tr('crew')).value = '';
+                for (const member of linked) {
+                    add(select, 'option', member.name).value = member.docId;
+                }
+                const assign = control(card, tr('assign'), () => {
+                    const crewDocumentId = select.value;
+                    if (!crewDocumentId) return;
+                    promptBox(root, common, tr('assign'), description + ' · ' + select.selectedOptions[0].textContent,
+                        () => save('ASSIGN', {kind: 'tasks', sourceDocId: taskDocId, crewDocumentId, serviceRevision: revision}));
+                }, primary);
+                assign.disabled = true;
+                select.onchange = () => {
+                    assign.disabled = !select.value;
+                };
+                choose.remove();
+                select.focus();
+            } catch (error) {
+                if (current()) showError(error);
+            } finally {
+                choose.disabled = false;
+            }
+        }, primary);
+    }
+
     function requestCard(parent, row) {
         const {service, quote, id, revision} = row;
         const card = add(parent, 'div');
         card.dataset.status = row.status;
+        if (row.job) card.dataset.job = row.job;
         if (staff) {
             card.classList.add('bs-card');
             const title = add(card, 'div', '', 'bs-header');
             add(title, 'h3', row.boatName + ' · ' + service.name);
-            add(title, 'span', tr(row.status), 'bs-stage');
+            add(title, 'span', tr(row.job || row.status), row.job === 'COMPLETED' ? 'bs-stage is-done' : 'bs-stage');
             const berth = row.berth ? common('berth') + ' ' + row.berth : '';
             add(card, 'p', [row.owner, berth].filter(Boolean).join(' · '));
         } else {
-            add(card, 'h3', service.name + ' · ' + tr(row.status));
+            const title = add(card, 'h3', service.name + ' · ');
+            add(title, 'span', tr(row.job || row.status), row.job === 'COMPLETED' ? 'private-green' : '');
         }
-        add(card, 'p', price(service));
-        add(card, 'p', tr('preferred') + ' · ' + row.preferred);
+        if (!row.job) add(card, 'p', price(service));
+        if (!row.job) add(card, 'p', tr('preferred') + ' · ' + row.preferred);
         if (row.instructions) add(card, 'p', row.instructions);
         if (row.reason) add(card, 'p', row.reason);
         if (quote) {
             const description = [service.name, quote.proposed, money(service, quote.total), quote.terms].filter(Boolean);
             add(card, 'strong', tr('total') + ' · ' + money(service, quote.total));
-            add(card, 'p', tr('proposed') + ' · ' + quote.proposed);
+            add(card, 'p', (row.job ? tr('SCHEDULED') : tr('proposed')) + ' · ' + quote.proposed);
             if (quote.terms) add(card, 'p', quote.terms);
             if (!staff && row.status === 'quoted') {
                 const actions = add(card, 'div', '', 'private-actions');
@@ -172,6 +254,7 @@ export function serviceQuotes(options) {
                 }
             }
         }
+        if (staff && row.status === 'accepted' && quote) jobControls(card, row);
         if (staff && row.status === 'pending') {
             const offer = editor(card, 'send', fields => {
                 const description = [row.boatName, service.name, fields.proposed, service.currency, fields.amount, fields.terms];

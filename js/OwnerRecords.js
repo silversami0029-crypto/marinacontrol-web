@@ -338,6 +338,11 @@ function mount(root, language, request, staff, close, unavailable, cleaning) {
         }
         control(title, tr('refresh'), () => {
             if (busy) return;
+            if (!staff) {
+                cleaning?.refresh?.();
+                poll();
+                return;
+            }
             const draft = Array.from(body.querySelectorAll('form input')).some(input => input.value);
             if (draft) {
                 confirm('refresh', tr('discard'), 'PRIVATE_LIST', {});

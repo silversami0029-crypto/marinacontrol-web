@@ -136,6 +136,13 @@ if (page !== 'staff') {
 
     verify(!launch.hidden, 'Missing accessibility control');
     verify(launch.getAttribute('aria-label') === accessLabel('title', lang), 'Wrong accessibility language');
+    const bounds = launch.getBoundingClientRect();
+    const launcherStyle = getComputedStyle(launch);
+    verify(launcherStyle.position === 'fixed', 'Accessibility launcher must stay fixed');
+    verify(bounds.width === 54 && bounds.height === 54, 'Staff launcher dimensions');
+    verify(Math.abs(document.documentElement.clientWidth - bounds.right - 18) <= 1, 'Right edge of launcher');
+    verify(Math.abs(innerHeight - bounds.bottom - parseFloat(launcherStyle.bottom)) <= 1 &&
+        parseFloat(launcherStyle.bottom) >= 14 && bounds.bottom > innerHeight / 2, 'Bottom edge of launcher');
     launch.click();
     const dialog = panel.querySelector('dialog');
     verify(dialog.open && panel.activeElement.id === 'close', 'Panel focus');
@@ -157,9 +164,84 @@ if (page !== 'staff') {
     verify(size() > original, 'Text enlargement');
     toggle('vision');
     verify(getComputedStyle(document.body).backgroundColor === 'rgb(0, 0, 0)', 'High contrast');
+    const paragraph = document.createElement('p');
+    paragraph.textContent = 'Test';
+    const subheading = document.createElement('h2');
+    subheading.textContent = 'Test';
+    heading.after(paragraph, subheading);
+    const choose = (group, value) => {
+        panel.querySelector('[data-colour="' + group + '"][data-value="' + value + '"]').click();
+    };
+    choose('text', '#c65a08');
+    choose('heading', '#77489a');
+    choose('background', '#00828a');
+    verify(getComputedStyle(paragraph).color === 'rgb(198, 90, 8)', 'Text colour with background');
+    verify(getComputedStyle(heading).color === 'rgb(119, 72, 154)', 'Title colour with background');
+    verify(getComputedStyle(subheading).color === 'rgb(119, 72, 154)', 'Section colour with background');
+    verify(getComputedStyle(document.body).backgroundColor === 'rgb(0, 130, 138)', 'Independent background');
+    panel.querySelector('[data-clear="text"]').click();
+    verify(getComputedStyle(paragraph).color !== 'rgb(198, 90, 8)' &&
+        getComputedStyle(heading).color === 'rgb(119, 72, 154)', 'Independent text reset');
     panel.querySelector('#reset').click();
     verify(size() === original && find('#mc-access-skip').hidden, 'Reset settings');
     panel.querySelector('#done').click();
     verify(!dialog.open, 'Done did not close panel');
 }
+// Changing a foreground must never repaint the surface behind it.
+async function checkColourLayers() {
+    const staff = page === 'staff';
+    const sample = document.createElement('section');
+    if (staff) {
+        sample.id = 'screen';
+        document.body.append(sample);
+        await import('./js/accessibility.js');
+    } else {
+        find('#arrivalContent').append(sample);
+    }
+    const panel = find('#mc-access').shadowRoot;
+    const launch = panel.querySelector('#launch');
+    for (let attempt = 0; launch.hidden && attempt < 100; attempt++) await delay();
+    if (launch.hidden) throw Error('Accessibility launcher missing');
+    const title = document.createElement('h2');
+    const text = document.createElement('p');
+    text.textContent = 'Sample text';
+    title.textContent = 'Sample heading';
+    sample.append(title, text);
+    const select = (group, colour) => {
+        panel.querySelector('[data-colour="' + group + '"][data-value="' + colour + '"]').click();
+    };
+    function expect(actual, expected, name) {
+        count++;
+        if (actual !== expected) issues.add(name + ' expected ' + expected + ', got ' + actual);
+    }
+    const reset = () => panel.querySelector('#reset').click();
+    const surface = node => getComputedStyle(node).backgroundColor;
+    const ink = node => getComputedStyle(node).color;
+    launch.click();
+    reset();
+    const original = [surface(title), surface(text)];
+    const themes = staff ? ['dark', 'light', 'ocean'] : ['dark'];
+    for (const theme of themes) {
+        document.documentElement.dataset.appearance = theme;
+        for (const colour of [null, '#00828a']) {
+            reset();
+            if (colour) select('background', colour);
+            const before = [surface(title), surface(text)];
+            select('heading', '#c65a08');
+            select('text', '#417c35');
+            expect(ink(title), 'rgb(198, 90, 8)', 'Title colour');
+            expect(ink(text), 'rgb(65, 124, 53)', 'Text colour');
+            expect(surface(title), before[0], 'Title surface');
+            expect(surface(text), before[1], 'Text surface');
+            if (colour) expect(surface(document.body), 'rgb(0, 130, 138)', 'Page background');
+        }
+    }
+    reset();
+    expect(surface(title), original[0], 'Title reset');
+    expect(surface(text), original[1], 'Text reset');
+    panel.querySelector('#done').click();
+    sample.remove();
+}
+
+await checkColourLayers();
 parent.postMessage({count,errors:[...issues]},location.origin);

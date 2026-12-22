@@ -196,15 +196,15 @@ function openServices(boat, reference, catalogue) {
       </details>` : ''}
       ${state.limited ? `<p>${L('More requests are available. Review the visible requests, then refresh the queue.')}</p>` : ''}
       ${state.rows.length ? state.rows.map(row => `<article class="bs-card" data-reference="${esc(row.reference)}">
-        <div class="bs-header"><h3>${L('Cleaning')} · ${esc(row.boatName)}</h3><span class="bs-stage">${L(clientRequestStatus(row.status))}</span></div>
+        <div class="bs-header"><h3>${L('Cleaning')} · ${esc(row.boatName)}</h3><span class="bs-stage${row.status === 'COMPLETED' ? ' is-done' : ''}">${['ASSIGNED', 'IN_PROGRESS', 'BLOCKED', 'AWAITING_REVIEW', 'COMPLETED'].includes(row.status) ? esc(serviceText(language, row.status)) : L(clientRequestStatus(row.status))}</span></div>
         <p>${esc([row.owner, row.berth ? recordLabels(language)('berth') + ' ' + row.berth : ''].filter(Boolean).join(' · '))}</p>
         <p>${L('Preferred date')} ${esc(row.dueDate)}</p><p class="bs-note">${esc(row.instructions)}</p>
         ${row.keysReceivedAt ? `<p>${L('Keys received')} · ${esc(new Date(row.keysReceivedAt).toLocaleString())}</p>` : ''}
         ${row.reply ? `<p class="bs-note">${esc(row.reply)}</p>` : ''}
-        ${row.taskDocId ? `<a class="csv-btn" href="#/staff-work" data-action="work">${L('Open Staff Work to assign')}</a>` : ''}
+        ${row.taskDocId && row.status === 'BOOKED' ? `<a class="csv-btn" href="#/staff-work" data-action="work">${L('Open Staff Work to assign')}</a>` : ''}
         <p data-mismatch role="alert" style="color:var(--assignment-warning, #ff8989);font-weight:700" hidden>${esc(confirmationLabel('mismatch'))}</p>
         <fieldset data-protected style="margin:0;padding:0;border:0;min-width:0">
-        ${!row.keysReceivedAt && ['PENDING_REVIEW', 'BOOKED'].includes(row.status) ? button('keys', confirmationLabel('keys')) : ''}
+        ${!row.keysReceivedAt && ['PENDING_REVIEW', 'BOOKED', 'ASSIGNED', 'IN_PROGRESS', 'BLOCKED', 'AWAITING_REVIEW'].includes(row.status) ? button('keys', confirmationLabel('keys')) : ''}
         ${row.status === 'PENDING_REVIEW' ? `<button type="button" class="bs-button mc-button mc-button--primary" data-blocked-book hidden>${L('Book clean')}</button><details data-book-panel><summary>${L('Book clean')}</summary>
             <form data-book>
               <label>${L('Scheduled date')} <input name="scheduledDate" type="date" value="${esc(row.dueDate)}" required></label>
