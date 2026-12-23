@@ -1,3 +1,4 @@
+import {recordLabels} from '../OwnerRecordLabels.js';
 import {serviceText} from '../ServiceNavigation.js';
 import { isDockMaster, roleLabel, isStaffWorkUser, isInspectorUser } from '../roles.js';
 import { procedureLabel } from '../screens/ProcedureLabels.js';
@@ -16,7 +17,7 @@ import {tripLabels} from '../TripLabels.js';
 import {getLanguage as tripLanguage} from '../i18n.js';
 import {showRenewals} from '../RenewalDesk.js';
 import {renewalLabels} from '../RenewalLabels.js';
-import {canManageBoatServices, showBoatServiceRequests, showServiceCatalogue} from '../screens/BoatServiceRequests.js';
+import {canManageBoatServices, showBoatServiceRequests, showServiceCatalogue, showMemberPortal} from '../screens/BoatServiceRequests.js';
 import {showDepartures} from '../screens/Departures.js';
 
 const ICONS = {
@@ -88,7 +89,8 @@ const SECTIONS = [
     icon: ICONS.customers,
     items: [
       { id: 'customer-dir', label: 'Member Directory', route: '#/customer-directory' },
-      { id: 'live-360',     label: '360° Client View',  route: '#/client-360' }
+      { id: 'live-360',     label: '360° Client View',  route: '#/client-360' },
+      { id: 'member-portal', action: 'member-portal' }
     ]
   },
   {
@@ -190,9 +192,11 @@ export function initDrawer() {
             return;
         }
 
-        if (['boat-services', 'service-catalogue', 'departures'].includes(action)) {
+        if (['boat-services', 'service-catalogue', 'member-portal', 'departures'].includes(action)) {
             if (!current() || !canManageBoatServices()) return;
-            if (action === 'departures') {
+            if (action === 'member-portal') {
+                showMemberPortal();
+            } else if (action === 'departures') {
                 showDepartures();
             } else if (action === 'service-catalogue') {
                 showServiceCatalogue();
@@ -306,7 +310,7 @@ function renderSection(section) {
         ${ICONS.chevron}
       </button>
       <div class="drawer-section-items">
-        ${section.items.filter(item => (!item.tripKey || canManageBoatServices()) && (!['staff-work','dock-walk-review','inspection-review','inspection-report'].includes(item.id) || ['admin','manager'].includes(store.activeRole)) && (!['user-mgmt', 'accounting-integrations'].includes(item.id) || store.activeRole === 'admin')).map(item => `
+        ${section.items.filter(item => (!(item.tripKey || item.id === 'member-portal') || canManageBoatServices()) && (!['staff-work','dock-walk-review','inspection-review','inspection-report'].includes(item.id) || ['admin','manager'].includes(store.activeRole)) && (!['user-mgmt', 'accounting-integrations'].includes(item.id) || store.activeRole === 'admin')).map(item => `
           <button
             class="drawer-item"
             type="button"
@@ -315,7 +319,9 @@ function renderSection(section) {
             ${item.action ? `data-action="${item.action}"` : ''}
             ${item.toast ? `data-toast="${escapeAttr(item.toast)}"` : ''}>
             <span class="drawer-item-bullet">•</span>
-            <span class="drawer-item-label">${escapeHtml(item.id === 'renewals'
+            <span class="drawer-item-label">${escapeHtml(item.id === 'member-portal'
+                ? recordLabels(tripLanguage())('records')
+                : item.id === 'renewals'
                 ? renewalLabels(tripLanguage())('title')
                 : item.id === 'service-catalogue'
                     ? serviceText(tripLanguage(), 'catalogue')

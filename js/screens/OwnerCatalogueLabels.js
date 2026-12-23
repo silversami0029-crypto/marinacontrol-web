@@ -21,13 +21,13 @@ export const labels = {
         "دليل خدمات المالك"
     ],
     "guide": [
-        "Owners see active services marked for display after unlocking private records. Review requests in Owner documents.",
-        "Les propriétaires voient les services actifs et visibles après déverrouillage. Consultez les demandes dans les documents du propriétaire.",
-        "Los propietarios ven servicios activos y visibles al desbloquear sus datos. Revise las solicitudes en Documentos del propietario.",
-        "I proprietari vedono i servizi attivi e visibili dopo lo sblocco. Consulta le richieste nei documenti dell’armatore.",
-        "Tekne sahipleri kilidi açınca etkin ve görünür hizmetleri görür. Talepler için tekne sahibi belgelerine bakın.",
-        "Μετά το ξεκλείδωμα εμφανίζονται οι ενεργές ορατές υπηρεσίες. Δείτε αιτήματα στα έγγραφα ιδιοκτήτη.",
-        "تظهر الخدمات النشطة المحددة للعرض بعد فتح السجلات الخاصة. راجع الطلبات في مستندات المالك."
+        "Owners see active services marked for display after unlocking private records. Review requests in Service Requests.",
+        "Les propriétaires voient les services actifs et visibles après déverrouillage. Consultez les demandes de service.",
+        "Los propietarios ven servicios activos y visibles al desbloquear sus datos. Revise las solicitudes de servicio.",
+        "I proprietari vedono i servizi attivi e visibili dopo lo sblocco. Consulta le richieste di servizio.",
+        "Tekne sahipleri kilidi açınca etkin ve görünür hizmetleri görür. Hizmet taleplerini inceleyin.",
+        "Μετά το ξεκλείδωμα εμφανίζονται οι ενεργές ορατές υπηρεσίες. Δείτε τα αιτήματα υπηρεσιών.",
+        "تظهر الخدمات النشطة المحددة للعرض بعد فتح السجلات الخاصة. راجع طلبات الخدمة."
     ],
     "add": [
         "Add service",

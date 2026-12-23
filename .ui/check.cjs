@@ -165,6 +165,12 @@ const server = http.createServer(async (request, response) => {
         if (name === 'staff-work.js') return send('text/javascript', read('.ui/staff-work.js'));
         if (name === 'member-portal.js') return send('text/javascript', read('.ui/member-portal.js'));
         if (name === 'run.js') return send('text/javascript', read('.ui/run.js'));
+        if (name === 'js/components/Drawer.js') {
+            return send('text/javascript', read(name).replace(
+                "import { pedestalLabel } from '../screens/PedestalFoundationScreen.js';",
+                'const pedestalLabel = value => value;'
+            ));
+        }
         if (name === 'js/store.js') return send('text/javascript', "export const store={marinas:[],activeRole:'admin',activeClientId:5,activeMarina:{},authUser:{uid:'demo'},subscribe:()=>()=>{}}");
         if (name === 'js/db.js') return send('text/javascript', 'export const getMyMarinas=async()=>[];');
         if (name === 'js/firebase.js') return send('text/javascript', 'export const app={},auth={app},db={};');

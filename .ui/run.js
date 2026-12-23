@@ -228,6 +228,95 @@ if (page === 'owner') {
         await delay();
     }
 
+    const {recordLabels} = await import('./js/OwnerRecordLabels.js');
+    const portalTitles = {
+        en: 'Member Portal', fr: 'Portail membre', es: 'Portal de socios', it: 'Portale soci',
+        tr: 'Üye Portalı', el: 'Πύλη μελών', ar: 'بوابة الأعضاء'
+    };
+    const portalTitle = portalTitles[lang];
+    const prior = window.mock;
+    window.mock = async args => args.action === 'PRIVATE_LIST'
+        ? {data: {clientId: 5, rows: [], boat: 'Shark', marina: 'Test marina', scopeKey: 'local'}}
+        : prior(args);
+    services.showBoatServiceRequests({id: 2, clientId: 5, name: 'Shark'});
+    const portalButton = await waitFor('.marina-services .mc-work-tools button:not([data-action]):enabled');
+    if (portalButton.textContent !== portalTitle || portalButton.scrollWidth > portalButton.clientWidth + 1) {
+        throw Error('Member Portal button missing or clipped');
+    }
+    portalButton.click();
+    const portal = await waitFor('dialog.private-records[open]');
+    await waitFor('dialog.private-records .private-facts');
+    const header = portal.querySelector('.private-heading');
+    if (portal.getAttribute('aria-label') !== portalTitle || header.querySelector('h2').textContent !== portalTitle ||
+        !header.querySelector('.info-btn').getAttribute('aria-label').includes(portalTitle) ||
+        !portal.textContent.includes(recordLabels(lang)('documents')) || portal.scrollWidth > portal.clientWidth + 1) {
+        throw Error('Member Portal mismatch ' + [portal.getAttribute('aria-label'), header.textContent, portal.textContent.includes(recordLabels(lang)('documents')), portal.scrollWidth, portal.clientWidth]);
+    }
+    portal.close();
+    find('.marina-services [data-action=close]').click();
+    window.mock = prior;
+    await delay();
+
+    const sessionStore = (await import('./js/store.js')).store;
+    const rows = [
+        {boatId: 2, name: 'Shark', owner: 'Sarah Ahmed', berth: 'C3', scopeKey: 'owner2', access: 'activeLink', expiresAt: Date.now() + 60000},
+        {boatId: 3, name: 'Wave', owner: 'Other member', berth: 'A4', scopeKey: 'owner3', access: 'noLink'},
+        {boatId: 4, name: 'Wind', owner: 'Zoe', berth: 'B6', scopeKey: 'owner4', access: 'expiredLink'}
+    ];
+    let selected;
+    window.mock = async args => {
+        if (args.action === 'PORTAL_DIRECTORY') return {data: {clientId: 5, rows}};
+        if (args.action === 'PRIVATE_LIST') {
+            selected = args;
+            return {data: {clientId: 5, rows: [], boat: 'Shark', marina: 'Test marina', scopeKey: 'owner2'}};
+        }
+        return prior(args);
+    };
+    const {initDrawer} = await import('./js/components/Drawer.js');
+    const shell = document.createElement('div');
+    shell.innerHTML = '<div id="drawerBackdrop"></div><nav id="appDrawer"><div class="drawer-scroll"></div></nav>';
+    document.body.append(shell);
+    const shortcut = '[data-section=customers] [data-item-id=member-portal]';
+    sessionStore.activeRole = 'staff';
+    initDrawer();
+    if (find(shortcut)) throw Error('Portal visible to staff');
+    services.showMemberPortal();
+    if (find('.marina-services')) throw Error('Unauthorised portal access');
+    sessionStore.activeRole = 'admin';
+    initDrawer();
+    find('[data-section=customers] .drawer-section-header').click();
+    const entry = find(shortcut);
+    if (entry?.querySelector('.drawer-item-label').textContent !== portalTitle) throw Error('Missing Members shortcut');
+    entry.click();
+    const search = await waitFor('.marina-services input[type=search]:enabled');
+    const directory = search.closest('.mc-work-panel');
+    if (directory.getAttribute('aria-label') !== portalTitle) throw Error('Wrong directory label');
+    check(directory, 'Member Portal');
+    for (const row of rows) {
+        if (!directory.textContent.includes(recordLabels(lang)(row.access))) throw Error('Missing link status');
+    }
+    for (const value of ['missing', 'AHMED', 'c3', 'Shark']) {
+        search.value = value;
+        search.dispatchEvent(new Event('input'));
+        const results = directory.querySelectorAll('article');
+        if (value === 'missing' ? results.length : results.length !== 1 || !results[0].textContent.includes('Shark')) {
+            throw Error('Incorrect portal results ' + value);
+        }
+    }
+    directory.querySelector('article button').click();
+    await waitFor('dialog.private-records .private-facts');
+    if (selected.boatId !== 2 || selected.scopeKey !== 'owner2') throw Error('Wrong member opened');
+    find('dialog.private-records').close();
+    directory.querySelector('article button:last-child').click();
+    const links = await waitFor('.marina-services [data-action=create]');
+    if (!links.closest('.marina-services').querySelector('h2').textContent.includes('Shark')) {
+        throw Error('Wrong private link controls');
+    }
+    links.closest('.marina-services').querySelector('[data-action=close]').click();
+    shell.remove();
+    window.mock = prior;
+    await delay();
+
     const {mountNotificationsScreen} = await import('./js/screens/NotificationsScreen.js');
     const {store} = await import('./js/store.js');
     const {serviceText} = await import('./js/ServiceNavigation.js');

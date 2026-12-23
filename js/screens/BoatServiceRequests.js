@@ -1,3 +1,4 @@
+import {append, button as portalButton} from '../RenewalView.js';
 import {readHeaderLogo, rememberLinkBrand} from '../headerLogo.js';
 import {tripLabels} from '../TripLabels.js';
 import {serviceText} from '../ServiceNavigation.js';
@@ -67,14 +68,20 @@ export function canManageBoatServices() {
     && ['admin', 'manager'].includes(store.activeRole);
 }
 export function showServiceCatalogue() {
-    openServices(null, null, true);
+    openServices(null, null, 'catalogue');
+}
+
+export function showMemberPortal() {
+    openServices(null, null, 'portal');
 }
 
 export function showBoatServiceRequests(boat = null, reference = null, notification = null) {
-    openServices(boat, reference, false, notification);
+    openServices(boat, reference, 'requests', notification);
 }
 
-function openServices(boat, reference, catalogue, notification = null) {
+function openServices(boat, reference, mode, notification = null) {
+  const catalogue = mode === 'catalogue';
+  const directory = mode === 'portal';
   const uid = store.authUser?.uid;
   const clientId = Number(store.activeClientId);
   const boatId = Number(boat?.id);
@@ -118,7 +125,18 @@ function openServices(boat, reference, catalogue, notification = null) {
   const language = getLanguage();
   let detachCatalogue;
   let inbox;
-  if (catalogue) {
+  const label = recordLabels(language);
+  let search;
+  let expiryTimer;
+  if (directory) {
+      sheet.querySelector('.sheet-title').textContent = label('records');
+      sheet.setAttribute('aria-label', label('records'));
+      search = append(sheet.querySelector('.mc-work-tools'), 'input');
+      search.type = 'search';
+      search.placeholder = label('portalSearch');
+      search.setAttribute('aria-label', search.placeholder);
+      search.addEventListener('input', showMatches);
+  } else if (catalogue) {
       sheet.querySelector('.sheet-title').textContent = serviceText(language, 'catalogue');
       sheet.setAttribute('aria-label', serviceText(language, 'catalogue'));
       sheet.querySelector('.mc-work-tools').remove();
@@ -143,6 +161,7 @@ function openServices(boat, reference, catalogue, notification = null) {
     detachCatalogue?.();
     inbox?.clear();
     clearInterval(assignmentTimer);
+    clearTimeout(expiryTimer);
     closed = true;
     unsubscribe();
     document.removeEventListener('keydown', keydown);
@@ -165,10 +184,53 @@ function openServices(boat, reference, catalogue, notification = null) {
   }
   async function request(action, values = {}) {
     if (closed || !current()) throw Error('context');
-    const {data} = await call({action, clientId, ...(boat ? {boatId} : {}), ...values});
+    const scope = boat?.portalScope ? {portalScope: boat.portalScope} : {};
+    const {data} = await call({action, clientId, ...(boat ? {boatId} : {}), ...scope, ...values});
     if (closed || !current() || data.clientId !== clientId) throw Error('context');
     return data;
   }
+  function showMatches() {
+      if (closed || !current() || !state) return;
+      const query = search.value.trim().toLocaleLowerCase(language);
+      const list = document.createDocumentFragment();
+      const now = Date.now();
+      clearTimeout(expiryTimer);
+      let nextExpiry = Infinity;
+      for (const row of state.rows) {
+          const terms = [row.owner, row.name, row.berth].join(' ').toLocaleLowerCase(language);
+          if (!terms.includes(query)) continue;
+          const card = append(list, 'article');
+          card.className = 'bs-card';
+          const header = append(card, 'div');
+          header.className = 'bs-header';
+          append(header, 'h3', row.owner || '—');
+          const access = row.access === 'activeLink' && row.expiresAt <= now ? 'expiredLink' : row.access;
+          if (access === 'activeLink') nextExpiry = Math.min(nextExpiry, row.expiresAt);
+          const badge = append(header, 'span', label(access));
+          badge.className = access === 'activeLink' ? 'bs-stage is-done' : 'bs-stage';
+          append(card, 'p', [row.name || '#' + row.boatId, label('berth') + ' ' + (row.berth || '—')].join(' · '));
+          const actions = append(card, 'div');
+          actions.className = 'bs-actions';
+          const manage = portalButton(actions, label('portalManage'), () => {
+              if (busy || !current() || records?.open) return;
+              records = staffRecordDialog(language, (action, args) =>
+                  request(action, {...args, boatId: row.boatId, scopeKey: row.scopeKey}));
+          });
+          manage.setAttribute('aria-label', label('portalManage') + ' · ' + row.name);
+          const link = portalButton(actions, label('portalLink'), () => {
+              if (busy || !current()) return;
+              close();
+              showBoatServiceRequests({id: row.boatId, name: row.name, clientId, portalScope: row.scopeKey});
+          });
+          link.setAttribute('aria-label', label('portalLink') + ' · ' + row.name);
+      }
+      if (!list.childElementCount) append(list, 'p', label('noPortals'));
+      body.replaceChildren(list);
+      if (Number.isFinite(nextExpiry)) {
+          expiryTimer = setTimeout(showMatches, Math.min(nextExpiry - now, 2147483647));
+      }
+  }
+
   function render() {
     if (closed) return;
     const position = sheet.scrollTop;
@@ -277,6 +339,14 @@ function openServices(boat, reference, catalogue, notification = null) {
 
   async function load(background = false) {
       const version = assignmentVersion;
+      if (directory) {
+          const data = await request('PORTAL_DIRECTORY');
+          if (closed || version !== assignmentVersion) return;
+          data.rows.sort((a, b) => a.owner.localeCompare(b.owner, language) || a.name.localeCompare(b.name, language));
+          state = data;
+          showMatches();
+          return;
+      }
       const options = notification ? {boatId: notification.boatId} : {};
       const next = await request(reference ? 'REQUEST' : 'SERVICE_DESK', reference ? {reference} : options);
       if (closed || version !== assignmentVersion) return;
@@ -341,6 +411,10 @@ function openServices(boat, reference, catalogue, notification = null) {
                 displayAssignment(row);
                 return;
             }
+        }
+        if (directory) {
+            state = null;
+            body.replaceChildren();
         }
         const code = error.code;
         const uncertain = ['functions/unavailable', 'functions/deadline-exceeded', 'functions/internal', 'functions/unknown'].includes(code);
@@ -432,7 +506,7 @@ function openServices(boat, reference, catalogue, notification = null) {
   });
   let checking = false;
   let assignmentVersion = 0;
-  const assignmentTimer = catalogue ? null : setInterval(refreshAssignments, 60000);
+  const assignmentTimer = catalogue || directory ? null : setInterval(refreshAssignments, 60000);
   backdrop.onclick = close;
   document.addEventListener('keydown', keydown);
   document.getElementById('modalRoot').append(backdrop, sheet);
