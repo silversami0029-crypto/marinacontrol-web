@@ -131,6 +131,7 @@ export function attachCatalogue(sheet, request, language) {
                         <select name="basis" required><option value="">—</option>${options(['inclusive','exclusive'])}</select>
                     </label>` : ''}
                 </fieldset>
+                <label><input type="checkbox" name="recurring"> ${label('recurring')}</label>
                 <label><input type="checkbox" name="active"> ${label('active')}</label>
                 <label><input type="checkbox" name="visible"> ${label('visible')}</label>
                 <div class="bs-actions">
@@ -144,11 +145,14 @@ export function attachCatalogue(sheet, request, language) {
         };
         const fields = form.elements;
         fields.mode.value = service?.mode || 'fixed';
+        fields.recurring.checked = service?.recurring === true;
         fields.active.checked = service?.active ?? true;
         fields.visible.checked = service?.visible ?? false;
         if (vat) fields.basis.value = service?.basis || '';
         const money = form.querySelector('[data-money]');
         fields.mode.onchange = () => {
+            fields.recurring.disabled = fields.mode.value !== 'fixed';
+            fields.recurring.parentElement.style.display = fields.recurring.disabled ? 'none' : '';
             money.disabled = fields.mode.value === 'quote';
             money.hidden = money.disabled;
         };
@@ -183,6 +187,7 @@ export function attachCatalogue(sheet, request, language) {
         const values = Object.fromEntries(new FormData(form));
         values.category = choices.category();
         values.availability = choices.availability();
+        values.recurring = values.mode === 'fixed' && form.elements.recurring.checked;
         values.active = form.elements.active.checked;
         values.visible = form.elements.visible.checked;
         saving = true;

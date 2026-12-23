@@ -5,7 +5,12 @@ const example = {boatId:2, boat:'Shark', boatName:'Shark', owner:'Demo owner', b
     revision:1, contractId:4, name:'Demo owner', expiry:Date.UTC(2027,11,31), end:Date.UTC(2028,11,31),
     state:'requested', amount:150, currency:'AED', departed:Date.now()-30000, expected:Date.now()+3600000,
     dueDate:'2027-01-21', status:'PENDING_REVIEW', instructions:'Wash the deck'};
-window.mock = async () => ({data:{clientId:5, rows:[example], offers:[example], requests:[], services:[
+const regularOrder = {
+    ...example, id: 'regular', status: 'pending', preferred: '2032-01-01',
+    service: {id: 'wash', name: 'Wash', mode: 'fixed', total: 1500, amountMinor: 1500, digits: 2, currency: 'EUR'},
+    series: {id: 'regular', frequency: 'weekly', end: '2032-01-08', dates: ['2032-01-01', '2032-01-08']}
+};
+window.mock = async () => ({data:{clientId:5, rows:[example], offers:[example], requests:[regularOrder], services:[
     {name:'Deck wash',id:'wash',active:true,visible:true,category:'Cleaning',description:'Wash',mode:'quote',availability:'Daily'}
 ]}});
 const find = selector => document.querySelector(selector);
@@ -152,6 +157,9 @@ if (page === 'owner') {
         }
         if (screen === 'Requests') {
             for (const fold of panel.querySelectorAll('details')) fold.open = true;
+            const offer = panel.querySelector('[data-quotes] [name=proposed]');
+            if (!offer?.readOnly || !offer.form.elements.amount.readOnly ||
+                !panel.querySelector('[data-quotes] .private-actions button')) throw Error('Missing staff series terms');
         }
         if (screen === 'Departures') {
             const status = panel.querySelector('[data-status]');
@@ -180,12 +188,77 @@ if (page === 'owner') {
         if (screen === 'Catalogue') {
             find(selector).click();
             await waitFor('[data-cmd=cancel]');
+            const mode = panel.querySelector('[name=mode]');
+            const recurring = panel.querySelector('[name=recurring]');
+            for (const price of ['quote', 'from', 'fixed']) {
+                mode.value = price;
+                mode.dispatchEvent(new Event('change'));
+                if (!recurring || Boolean(recurring.parentElement.offsetWidth) !== (price === 'fixed') ||
+                    Boolean(recurring.offsetWidth) !== (price === 'fixed') ||
+                    recurring.disabled === (price === 'fixed')) throw Error('Recurring catalogue option ' + price);
+            }
             check(panel, 'Editor');
             find('[data-cmd=cancel]').click();
         }
         panel.querySelector('.mc-work-header > button').click();
         await delay();
     }
+
+    const {mountNotificationsScreen} = await import('./js/screens/NotificationsScreen.js');
+    const {store} = await import('./js/store.js');
+    const {serviceText} = await import('./js/ServiceNavigation.js');
+    const host = document.createElement('div');
+    host.id = 'screen';
+    document.body.append(host);
+    const titles = ['New boat service request', 'Service quote accepted', 'Service quote declined', 'Future service visits cancelled'];
+    const alert = {
+        clientId: 5, recipientUid: 'demo', boatId: 2, type: 'BOAT_SERVICE_REQUEST',
+        message: 'Shark · Wash', ownerServiceQuoteId: 'regular', read: false
+    };
+    store.notifications = titles.map((title, index) => ({...alert, title, _docId: 'alert-' + index}));
+    store.notifications.push({...alert, _docId: 'other', clientId: 9, read: false, title: titles[0]});
+    let marked;
+    window.notificationUpdate = (id, data) => {
+        if (data.read) marked = id;
+    };
+    mountNotificationsScreen();
+    host.querySelector('[data-filter=SERVICE_REQUEST]').click();
+    const cards = host.querySelectorAll('.nt-card');
+    if (cards.length !== 5) throw Error('Missing catalogue notification');
+    for (const [index, title] of titles.entries()) {
+        const card = cards[index];
+        if (card.querySelector('.nt-card-title').textContent !== serviceText(lang, title) ||
+            !card.textContent.includes(alert.message)) throw Error('Incorrect service notification title or boat');
+    }
+    cards[4].click();
+    await delay();
+    if (marked || find('.marina-services')) throw Error('Other marina notification opened');
+    const original = window.mock;
+    let requested;
+    window.mock = async args => {
+        requested = args;
+        const response = await original(args);
+        response.data.requests.push({...regularOrder, id: 'visit', boatName: 'Related visit'});
+        response.data.requests.unshift({...regularOrder, id: 'other', series: null, boatName: 'Unrelated'});
+        return response;
+    };
+    cards[0].click();
+    const opened = await waitFor('.marina-services [data-quotes] [data-status=pending]');
+    const sheet = opened.closest('.marina-services');
+    if (marked !== 'alert-0' || requested.action !== 'SERVICE_DESK' || requested.boatId !== 2 ||
+        !opened.textContent.includes('Shark') || !sheet.textContent.includes('Related visit') || sheet.textContent.includes('Unrelated') ||
+        sheet.querySelector('[data-reference]')) throw Error('Incorrect catalogue notification destination');
+    sheet.querySelector('[data-action=close]').click();
+    await delay();
+    store.notifications = [{...alert, _docId: 'clean', title: titles[0], ownerServiceQuoteId: null,
+        boatServiceRequestId: 'sample'}];
+    host.querySelector('[data-filter=SERVICE_REQUEST]').click();
+    host.querySelector('.nt-card').click();
+    const cleaningCard = await waitFor('.marina-services [data-reference=sample]');
+    if (requested.action !== 'REQUEST' || requested.reference !== 'sample') throw Error('Cleaning route changed');
+    cleaningCard.closest('.marina-services').querySelector('[data-action=close]').click();
+    window.mock = original;
+    host.remove();
 }
 if (page !== 'staff') {
     const {accessLabel} = await import('./js/accessibilityLabels.js');

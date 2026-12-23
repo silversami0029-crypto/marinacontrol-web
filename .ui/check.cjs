@@ -167,11 +167,15 @@ const server = http.createServer(async (request, response) => {
         if (name === 'run.js') return send('text/javascript', read('.ui/run.js'));
         if (name === 'js/store.js') return send('text/javascript', "export const store={marinas:[],activeRole:'admin',activeClientId:5,activeMarina:{},authUser:{uid:'demo'},subscribe:()=>()=>{}}");
         if (name === 'js/db.js') return send('text/javascript', 'export const getMyMarinas=async()=>[];');
-        if (name === 'js/firebase.js') return send('text/javascript', 'export const app={},auth={app};');
+        if (name === 'js/firebase.js') return send('text/javascript', 'export const app={},auth={app},db={};');
+        if (name === 'notification-store.js') {
+            return send('text/javascript', 'export const doc=(db,name,id)=>id,updateDoc=async(id,data)=>window.notificationUpdate(id,data),deleteDoc=()=>{throw Error("Unexpected deletion")};');
+        }
         if (name === 'mock.js') return send('text/javascript', 'export const getFunctions=()=>({}),httpsCallable=(app,name)=>args=>window.mock(args,name);');
         if (/^css\/[a-zA-Z0-9.-]+\.css$/.test(name)) return send('text/css',read(name));
         if (/^js\/((screens|ui|util)\/)?[a-zA-Z0-9.-]+\.js$/.test(name)) {
-            const code = read(name).replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-functions\.js/g, prefix + 'mock.js');
+            const code = read(name).replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-functions\.js/g, prefix + 'mock.js')
+                .replace('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js', prefix + 'notification-store.js');
             return send('text/javascript', code);
         }
         response.writeHead(404).end();

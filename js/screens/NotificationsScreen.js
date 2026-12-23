@@ -1,7 +1,8 @@
 import {serviceLabel as serviceText} from './BookingServiceLabels.js';
 import { isStaffWorkUser, isInspectorUser } from '../roles.js';
 import { italianUI as itUI } from '../i18n.js';
-import { t as tr, getLocale as uiLocale, dockWalkRecordLabel } from '../i18n.js';
+import {serviceText as catalogueText} from '../ServiceNavigation.js';
+import { getLanguage, t as tr, getLocale as uiLocale, dockWalkRecordLabel } from '../i18n.js';
 // js/screens/NotificationsScreen.js
 import { store } from '../store.js';
 import { doc, updateDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
@@ -52,6 +53,15 @@ export function mountNotificationsScreen() {
   render();
 }
 
+function notificationTitle(item) {
+    const title = item.title || '';
+    if (item.type === 'BOOKING_SERVICE_REQUEST') return serviceText(title);
+    if (item.type === 'BOAT_SERVICE_REQUEST' && [
+        'New boat service request', 'Service quote accepted', 'Service quote declined', 'Future service visits cancelled'
+    ].includes(title)) return catalogueText(getLanguage(), title);
+    return tr(title);
+}
+
 function render() {
   const listEl = document.getElementById('ntList');
   if (!listEl) return;
@@ -72,7 +82,7 @@ function render() {
         <span class="nt-type">${escapeHtml(itUI(formatType(n.type)))}</span>
         <span class="nt-time">${relativeTime(Number(n.createdAt || 0))}</span>
       </div>
-      <div class="nt-card-title">${escapeHtml(n.type === 'BOOKING_SERVICE_REQUEST' ? serviceText(n.title || '') : tr(n.title || ''))}</div>
+      <div class="nt-card-title">${escapeHtml(notificationTitle(n))}</div>
       <div class="nt-message">${notificationMessage(n)}</div>
     </button>`).join('');
 
@@ -83,14 +93,23 @@ function render() {
 
 async function openNotification(item) {
   if (!item) return;
-  if (!item.read) await updateDoc(doc(db, 'notifications', item._docId), { read: true });
   const type = String(item.type || '');
+  const clientId = Number(store.activeClientId);
+  const uid = store.authUser?.uid;
   if (type === 'BOAT_SERVICE_REQUEST') {
-    const clientId = Number(store.activeClientId), uid = store.authUser?.uid;
-    if (Number(item.clientId) !== clientId || !item.boatServiceRequestId) return;
+      if (!uid || store.marinaSwitching || Number(item.clientId) !== clientId) return;
+      if (item.recipientUid && item.recipientUid !== uid) return;
+      if (!item.boatServiceRequestId && !item.ownerServiceQuoteId) return;
+  }
+  if (!item.read) await updateDoc(doc(db, 'notifications', item._docId), { read: true });
+  if (type === 'BOAT_SERVICE_REQUEST') {
     const {showBoatServiceRequests} = await import('./BoatServiceRequests.js');
     if (Number(store.activeClientId) !== clientId || store.authUser?.uid !== uid || store.marinaSwitching) return;
-    showBoatServiceRequests(null, item.boatServiceRequestId);
+    if (item.ownerServiceQuoteId) {
+        showBoatServiceRequests(null, null, item);
+    } else {
+        showBoatServiceRequests(null, item.boatServiceRequestId);
+    }
     return;
   }
   if (type === 'BOOKING_SERVICE_REQUEST') {

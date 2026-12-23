@@ -107,10 +107,12 @@ dialog.private-records::backdrop,
     color: var(--color-text-secondary, #b9c4cf);
 }
 .private-records label,
+.private-records select[name="frequency"],
 .private-records input {
     display: block;
     margin-block: 10px;
 }
+.private-records select[name="frequency"],
 .private-records input {
     box-sizing: border-box;
     width: 100%;
@@ -121,6 +123,22 @@ dialog.private-records::backdrop,
     border-radius: 10px;
     color: inherit;
     font: inherit;
+}
+.private-records select[name="frequency"] {
+    appearance: none;
+    line-height: 1.4;
+}
+.private-records label:has(> select[name="frequency"]) {
+    position: relative;
+}
+.private-records label:has(> select[name="frequency"])::after {
+    content: "";
+    position: absolute;
+    inset-inline-end: 16px;
+    bottom: 18px;
+    border: 5px solid transparent;
+    border-top-color: currentColor;
+    pointer-events: none;
 }
 .private-records .private-red {
     color: var(--color-danger, #ff9090);

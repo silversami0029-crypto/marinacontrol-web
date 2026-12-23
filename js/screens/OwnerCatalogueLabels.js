@@ -1,4 +1,16 @@
 export const labels = {
+    recurring: ['Allow recurring bookings', 'Autoriser les réservations récurrentes', 'Permitir reservas periódicas', 'Consenti prenotazioni ricorrenti', 'Tekrarlanan rezervasyonlara izin ver', 'Να επιτρέπονται επαναλαμβανόμενες κρατήσεις', 'السماح بالحجوزات المتكررة'],
+    frequency: ['Frequency', 'Fréquence', 'Frecuencia', 'Frequenza', 'Sıklık', 'Συχνότητα', 'التكرار'],
+    once: ['One-off', 'Une seule fois', 'Una vez', 'Una volta', 'Bir kez', 'Μία φορά', 'مرة واحدة'],
+    weekly: ['Weekly', 'Chaque semaine', 'Cada semana', 'Ogni settimana', 'Her hafta', 'Κάθε εβδομάδα', 'أسبوعيًا'],
+    fortnightly: ['Every two weeks', 'Toutes les deux semaines', 'Cada dos semanas', 'Ogni due settimane', 'İki haftada bir', 'Κάθε δύο εβδομάδες', 'كل أسبوعين'],
+    monthly: ['Monthly', 'Chaque mois', 'Cada mes', 'Ogni mese', 'Her ay', 'Κάθε μήνα', 'شهريًا'],
+    quarterly: ['Every three months', 'Tous les trois mois', 'Cada tres meses', 'Ogni tre mesi', 'Üç ayda bir', 'Κάθε τρεις μήνες', 'كل ثلاثة أشهر'],
+    end: ['End date (up to one year)', 'Date de fin (un an maximum)', 'Fecha de fin (máximo un año)', 'Data di fine (massimo un anno)', 'Bitiş tarihi (en fazla bir yıl)', 'Ημερομηνία λήξης (έως ένα έτος)', 'تاريخ الانتهاء (حتى سنة)'],
+    perVisit: ['Per visit', 'Par intervention', 'Por visita', 'Per intervento', 'Ziyaret başına', 'Ανά επίσκεψη', 'لكل زيارة'],
+    visits: ['Visits', 'Interventions', 'Visitas', 'Interventi', 'Ziyaretler', 'Επισκέψεις', 'الزيارات'],
+    stopSeries: ['Cancel future visits', 'Annuler les prochaines visites', 'Cancelar visitas futuras', 'Annulla visite future', 'Gelecek ziyaretleri iptal et', 'Ακύρωση μελλοντικών επισκέψεων', 'إلغاء الزيارات المقبلة'],
+    cancelled: ['Cancelled', 'Annulé', 'Cancelada', 'Annullato', 'İptal edildi', 'Ακυρώθηκε', 'ملغى'],
     "title": [
         "Owner service catalogue",
         "Catalogue de services propriétaires",

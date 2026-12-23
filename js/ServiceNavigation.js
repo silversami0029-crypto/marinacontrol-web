@@ -1,4 +1,8 @@
 const copy = {
+    'New boat service request': ['New boat service request', 'Nouvelle demande de service', 'Nueva solicitud de servicio', 'Nuova richiesta di servizio', 'Yeni tekne hizmeti talebi', 'Νέο αίτημα υπηρεσίας σκάφους', 'طلب خدمة قارب جديد'],
+    'Service quote accepted': ['Service quote accepted', 'Devis accepté', 'Presupuesto aceptado', 'Preventivo accettato', 'Hizmet teklifi kabul edildi', 'Η προσφορά έγινε δεκτή', 'تم قبول عرض سعر الخدمة'],
+    'Service quote declined': ['Service quote declined', 'Devis refusé', 'Presupuesto rechazado', 'Preventivo rifiutato', 'Hizmet teklifi reddedildi', 'Η προσφορά απορρίφθηκε', 'تم رفض عرض سعر الخدمة'],
+    'Future service visits cancelled': ['Future service visits cancelled', 'Prochaines interventions annulées', 'Próximas visitas canceladas', 'Interventi futuri annullati', 'Gelecek hizmet ziyaretleri iptal edildi', 'Ακυρώθηκαν οι επόμενες επισκέψεις', 'تم إلغاء زيارات الخدمة المقبلة'],
     marinaResponse: ['Marina response', 'Réponse de la marina', 'Respuesta del puerto', 'Risposta del porto', 'Marina yanıtı', 'Απάντηση μαρίνας', 'رد المرسى'],
     ASSIGNED: ["Assigned", "Affecté", "Asignado", "Assegnato", "Atandı", "Ανατέθηκε", "تم التعيين"],
     IN_PROGRESS: ["In progress", "En cours", "En curso", "In corso", "Devam ediyor", "Σε εξέλιξη", "قيد التنفيذ"],

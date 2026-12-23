@@ -27,17 +27,28 @@ export async function checkMemberPortal(lang, waitFor) {
         id: 'wash', revision: 1, name: 'Exterior boat wash', mode: 'quote',
         category: 'Cleaning', availability: 'Daily', description: 'Wash'
     };
+    const recurring = {...service, id: 'regular', name: 'Regular wash', mode: 'fixed', recurring: true,
+        currency: 'EUR', digits: 2, amountMinor: 1500, total: 1500};
+    let submitted;
     const date = '2026-12-22';
     const earlier = {scheduledDate: date, instructions: 'Earlier private request'};
     const live = {
         serviceType: 'CLEANING', title: 'Cleaning', status: 'COMPLETED',
         instructions: 'Current request', dueDate: date, reference: 'current'
     };
-    const call = async ({action}) => {
+    const call = async ({action, ...args}) => {
+        if (action === 'PRIVATE_ORDER') {
+            submitted = args;
+            return {data: {}};
+        }
         const replies = {
             PRIVATE_UNLOCK: {session: 'local-test', serverTime: Date.now(), until: Date.now() + 1800000},
             PRIVATE_LIST: {rows: [], boat: 'Shark', marina: 'Test marina', berth: 'C3'},
-            PRIVATE_SERVICES: {services: [service], requests: [], completedCleaning: [earlier]},
+            PRIVATE_SERVICES: {services: [service, recurring], requests: [{
+                id: 'repeat', revision: 2, service: recurring, preferred: '2032-01-31', status: 'quoted',
+                series: {id: 'repeat', frequency: 'monthly', end: '2032-02-29', dates: ['2032-01-31', '2032-02-29']},
+                quote: {total: 1500, proposed: '2032-01-31'}
+            }], completedCleaning: [earlier]},
             PRIVATE_ACCOUNT: {contact: {name: '', email: '', phone: ''}},
             PRIVATE_INVOICES: {invoices: []},
             PRIVATE_LOCK: {locked: true},
@@ -113,6 +124,41 @@ export async function checkMemberPortal(lang, waitFor) {
         verify(find('[data-quotes] time').textContent === expected, 'Incorrect local cleaning date');
         verify(find('.mc-renew p').textContent.includes(expected), 'Renewal and cleaning dates differ');
         verify(find('.private-records').scrollWidth <= find('.private-records').clientWidth + 1, 'Member panel overflow');
+        verify(!menu.parentElement.querySelector('select[name=frequency]'), 'Quote-only service offered repeats');
+        const frequency = find('[data-quotes] select[name=frequency]');
+        if (!frequency) throw Error('Missing repeating service');
+        frequency.closest('details').open = true;
+        const form = frequency.form;
+        const start = form.elements.preferred;
+        const end = form.elements.end;
+        verify(frequency.value === 'once' && end.disabled && !end.offsetHeight, 'One-off must be the default');
+        compare(frequency, start, 'Frequency', [...type, 'marginBlock', 'padding', 'borderRadius']);
+        verify(frequency.offsetWidth === start.offsetWidth && frequency.scrollWidth <= frequency.clientWidth + 1,
+            'Frequency width or clipping');
+        start.value = '2032-01-31';
+        frequency.value = 'monthly';
+        frequency.dispatchEvent(new Event('change'));
+        verify(end.required && end.offsetHeight && end.min === '2032-02-29' && end.max === '2033-01-31',
+            'Recurring month boundary');
+        frequency.value = 'fortnightly';
+        frequency.dispatchEvent(new Event('change'));
+        verify(end.min === '2032-02-14', 'Fortnight boundary');
+        end.value = '2032-02-28';
+        form.requestSubmit();
+        const prompt = await waitFor('.private-dialog[open]');
+        verify(prompt.textContent.includes(frequency.selectedOptions[0].textContent), 'Frequency missing from confirmation');
+        prompt.querySelector('.private-main').click();
+        await waitFor('[data-quotes] select[name=frequency]:has(option[value=once]:checked)');
+        verify(submitted?.frequency === 'fortnightly' && submitted.end === '2032-02-28' && end.disabled,
+            'Repeat order lost dates or failed to reset');
+        verify(find('[data-quotes] [data-status=quoted]').textContent.includes('× 2'), 'Missing visit count');
+        const quoted = find('[data-quotes] [data-status=quoted]');
+        quoted.querySelector('button.mc-button--destructive').click();
+        const cancellation = await waitFor('.private-dialog[open]');
+        verify(cancellation.textContent.includes(new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : lang,
+            {day: '2-digit', month: '2-digit', year: 'numeric'}).format(new Date(2032, 1, 29))),
+            'Missing localised cancellation date');
+        cancellation.querySelector('button').click();
         title.click();
         await waitFor('.general-cleaning textarea');
         find('.general-cleaning textarea');

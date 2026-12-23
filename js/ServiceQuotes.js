@@ -89,7 +89,9 @@ export function serviceQuotes(options) {
             if (version !== generation || !current()) return;
             if (action === 'PRIVATE_ORDER') {
                 const card = content.querySelector('[data-operation="' + args.operation + '"]');
-                card?.querySelector('form')?.reset();
+                const form = card?.querySelector('form');
+                form?.reset();
+                form?.elements.frequency?.onchange();
                 if (card) {
                     card.open = false;
                     card.dataset.operation = crypto.randomUUID();
@@ -136,6 +138,55 @@ export function serviceQuotes(options) {
         return form;
     }
 
+    function repeatFields(form, start) {
+        const frequency = add(add(form, 'label', tr('frequency')), 'select');
+        frequency.name = 'frequency';
+        for (const value of ['once', 'weekly', 'fortnightly', 'monthly', 'quarterly']) {
+            add(frequency, 'option', tr(value)).value = value;
+        }
+        const end = field(form, 'end', 'date');
+        function updateDates() {
+            const repeating = frequency.value !== 'once';
+            end.disabled = !repeating;
+            end.required = repeating;
+            end.parentElement.style.display = repeating ? '' : 'none';
+            if (!start.value || !repeating) {
+                end.removeAttribute('max');
+                end.min = start.min;
+                return;
+            }
+            const next = new Date(start.value);
+            const day = next.getUTCDate();
+            const month = next.getUTCMonth();
+            const year = next.getUTCFullYear();
+            if (frequency.value === 'weekly' || frequency.value === 'fortnightly') {
+                next.setUTCDate(day + (frequency.value === 'weekly' ? 7 : 14));
+            } else {
+                const target = month + (frequency.value === 'monthly' ? 1 : 3);
+                const last = new Date(Date.UTC(year, target + 1, 0)).getUTCDate();
+                next.setUTCFullYear(year, target, Math.min(day, last));
+            }
+            end.min = next.toISOString().slice(0, 10);
+            const last = new Date(Date.UTC(year + 1, month + 1, 0)).getUTCDate();
+            end.max = new Date(Date.UTC(year + 1, month, Math.min(day, last))).toISOString().slice(0, 10);
+        }
+        frequency.onchange = updateDates;
+        start.oninput = updateDates;
+        updateDates();
+    }
+
+    function seriesArgs(row) {
+        return row.series ? {frequency: row.series.frequency, end: row.series.end} : {};
+    }
+
+    function seriesSummary(row) {
+        if (!row.series) return '';
+        const {frequency, dates, end} = row.series;
+        return [tr(frequency), renewalDate(dates[0], language) + ' – ' + renewalDate(end, language),
+            tr('visits') + ' × ' + dates.length, tr('perVisit') + ' ' + money(row.service, row.service.total),
+            tr('total') + ' ' + money(row.service, row.service.total * dates.length)].join(' · ');
+    }
+
     function serviceCard(parent, service) {
         const card = add(parent, 'details');
         card.dataset.operation = crypto.randomUUID();
@@ -145,14 +196,17 @@ export function serviceQuotes(options) {
         add(card, 'p', [choiceLabel('category', service.category, language), service.description].filter(Boolean).join(' · '));
         add(card, 'p', [choiceLabel('availability', service.availability, language), service.duration].filter(Boolean).join(' · '));
         const form = add(card, 'form');
-        field(form, 'preferred', 'date', true);
+        const start = field(form, 'preferred', 'date', true);
+        if (service.recurring && service.mode === 'fixed') repeatFields(form, start);
         field(form, 'instructions', 'text');
         add(form, 'button', tr('request')).type = 'submit';
         form.onsubmit = event => {
             event.preventDefault();
             event.stopPropagation();
             const fields = Object.fromEntries(new FormData(form));
-            const description = [service.name, price(service), fields.preferred, fields.instructions].join(' · ');
+            const repeat = fields.end ? [tr(fields.frequency), renewalDate(fields.end, language), tr('perVisit')] : [];
+            const description = [service.name, renewalDate(fields.preferred, language), ...repeat,
+                price(service), fields.instructions].filter(Boolean).join(' · ');
             confirm('request', description, 'PRIVATE_ORDER', {
                 ...fields, serviceId: service.id, revision: service.revision, operation: card.dataset.operation
             });
@@ -162,12 +216,12 @@ export function serviceQuotes(options) {
 
     function jobControls(card, row) {
         const {id, revision, boatId, scopeKey, taskDocId} = row;
-        const description = [row.boatName, row.service.name, row.quote.proposed].join(' · ');
+        const description = [row.boatName, row.service.name, renewalDate(row.quote.proposed, language), row.job ? null : seriesSummary(row)].filter(Boolean).join(' · ');
         const primary = 'mc-button mc-button--primary';
         if (!row.job) {
             control(card, tr('schedule'), () => {
                 promptBox(root, common, tr('schedule'), description, () =>
-                    save('PRIVATE_SCHEDULE', {id, revision, boatId, scopeKey}));
+                    save('PRIVATE_SCHEDULE', {id, revision, boatId, scopeKey, ...seriesArgs(row)}));
             }, primary);
             return;
         }
@@ -235,21 +289,33 @@ export function serviceQuotes(options) {
             const title = add(card, 'h3', service.name + ' · ');
             add(title, 'span', tr(row.job || row.status), row.job === 'COMPLETED' ? 'private-green' : '');
         }
+        if (row.series) {
+            add(card, 'p', row.job || row.status === 'cancelled' ? tr(row.series.frequency) : seriesSummary(row));
+            if (row.canCancel) {
+                const actions = add(card, 'div', '', 'private-actions');
+                control(actions, tr('stopSeries'), () => {
+                    const args = staff ? {boatId: row.boatId, scopeKey: row.scopeKey} : {};
+                    promptBox(root, common, tr('stopSeries'), [service.name, ...row.canCancel.map(date =>
+                        renewalDate(date, language))].join(' · '), () =>
+                        save('PRIVATE_CANCEL_SERIES', {id, revision, ...args}), true);
+                }, 'mc-button mc-button--destructive');
+            }
+        }
         if (!row.job) add(card, 'p', price(service));
-        if (!row.job) add(card, 'p', tr('preferred') + ' · ' + row.preferred);
+        if (!row.job) add(card, 'p', tr('preferred') + ' · ' + renewalDate(row.preferred, language));
         if (row.instructions) add(card, 'p', row.instructions);
         if (row.reason) add(card, 'p', row.reason);
         if (quote) {
-            const description = [service.name, quote.proposed, money(service, quote.total), quote.terms].filter(Boolean);
-            add(card, 'strong', tr('total') + ' · ' + money(service, quote.total));
-            add(card, 'p', (row.job ? tr('SCHEDULED') : tr('proposed')) + ' · ' + quote.proposed);
+            const description = [service.name, renewalDate(quote.proposed, language), money(service, quote.total), seriesSummary(row), quote.terms].filter(Boolean);
+            add(card, 'strong', tr(row.series ? 'perVisit' : 'total') + ' · ' + money(service, quote.total));
+            add(card, 'p', (row.job ? tr('SCHEDULED') : tr('proposed')) + ' · ' + renewalDate(quote.proposed, language));
             if (quote.terms) add(card, 'p', quote.terms);
             if (!staff && row.status === 'quoted') {
                 const actions = add(card, 'div', '', 'private-actions');
                 for (const key of ['accept', 'reject']) {
                     control(actions, tr(key), () => {
                         confirm(key, description.join(' · '), 'PRIVATE_ANSWER', {
-                            id, revision, total: quote.total, accept: key === 'accept'
+                            id, revision, ...seriesArgs(row), total: quote.total, accept: key === 'accept'
                         });
                     }, key === 'accept' ? 'mc-button mc-button--primary' : 'mc-button mc-button--destructive');
                 }
@@ -258,15 +324,18 @@ export function serviceQuotes(options) {
         if (staff && row.status === 'accepted' && quote) jobControls(card, row);
         if (staff && row.status === 'pending') {
             const offer = editor(card, 'send', fields => {
-                const description = [row.boatName, service.name, fields.proposed, service.currency, fields.amount, fields.terms];
-                confirm('send', description.filter(Boolean).join(' · '), 'PRIVATE_OFFER', {id, revision, boatId: row.boatId, scopeKey: row.scopeKey, ...fields});
+                const description = [row.boatName, service.name, renewalDate(fields.proposed, language), service.currency, fields.amount, seriesSummary(row), fields.terms];
+                confirm('send', description.filter(Boolean).join(' · '), 'PRIVATE_OFFER', {id, revision, boatId: row.boatId, scopeKey: row.scopeKey, ...seriesArgs(row), ...fields});
             });
-            field(offer, 'proposed', 'date', true).value = row.preferred;
+            const proposed = field(offer, 'proposed', 'date', true);
+            proposed.value = row.preferred;
+            proposed.readOnly = Boolean(row.series);
             const amount = field(offer, 'total', 'number', true);
             amount.name = 'amount';
             amount.step = String(10 ** -service.digits);
             amount.min = amount.step;
             amount.parentElement.prepend(service.currency + ' · ');
+            if (row.series) amount.parentElement.prepend(tr('perVisit') + ' · ');
             if (service.total !== null) {
                 amount.min = (service.total / 10 ** service.digits).toFixed(service.digits);
                 amount.value = amount.min;
@@ -284,7 +353,8 @@ export function serviceQuotes(options) {
     }
 
     function render(data) {
-        const snapshot = JSON.stringify(data);
+        const today = new Date().toISOString().slice(0, 10);
+        const snapshot = today + JSON.stringify(data);
         if (snapshot === previous) return;
         const focused = content.contains(document.activeElement) ? document.activeElement : null;
         const scroll = root.scrollTop;
@@ -309,14 +379,16 @@ export function serviceQuotes(options) {
             if (!staff && !options.cleaning && !rows.length) add(next, 'p', tr(key === 'orders' ? 'none' : 'empty'));
             for (const row of rows) {
                 const context = staff ? JSON.stringify([row.boatName, row.owner, row.berth, row.scopeKey]) : '';
-                const stamp = key + ':' + row.id + ':' + row.revision + context;
+                const stamp = key + ':' + row.id + ':' + row.revision + context + (row.canCancel?.join(',') || '');
                 const card = old.get(stamp) || build(next, row);
                 if (!old.has(stamp) && key === 'title' && drafts.has(row.id)) {
                     card.open = true;
                     const fields = card.querySelector('form').elements;
                     for (const [name, value] of drafts.get(row.id)) {
-                        fields.namedItem(name).value = value;
+                        const input = fields.namedItem(name);
+                        if (input) input.value = value;
                     }
+                    fields.frequency?.onchange();
                     add(card.querySelector('form'), 'p', tr('changed'), 'private-red');
                 }
                 card.dataset.quoteKey = stamp;
@@ -327,7 +399,22 @@ export function serviceQuotes(options) {
         if (!staff) group('title', data.services, serviceCard);
         const cleaningForm = options.cleaning?.placeForm(next);
         if (cleaningForm) styleRow(cleaningForm, 'title');
-        group('orders', data.requests, requestCard);
+        const cancellable = new Map();
+        for (const row of data.requests) {
+            if (!row.series || ['cancelled', 'declined'].includes(row.status)) continue;
+            if (row.job && (!['SCHEDULED', 'ASSIGNED'].includes(row.job) || row.preferred <= today)) continue;
+            const dates = cancellable.get(row.series.id) || [];
+            dates.push(...(row.job ? [row.preferred] : row.series.dates));
+            cancellable.set(row.series.id, dates);
+        }
+        const requests = data.requests.map(row => {
+            if (!row.series || ['cancelled', 'declined'].includes(row.status)) return row;
+            const dates = cancellable.get(row.series.id);
+            if (!dates || !dates.includes(row.preferred)) return row;
+            cancellable.delete(row.series.id);
+            return {...row, canCancel: dates.sort()};
+        });
+        group('orders', requests, requestCard);
         const history = staff ? [] : data.completedCleaning || [];
         for (const cleaning of history) {
             const card = add(next, 'article', '', 'guest-service-card');

@@ -70,11 +70,11 @@ export function showServiceCatalogue() {
     openServices(null, null, true);
 }
 
-export function showBoatServiceRequests(boat = null, reference = null) {
-    openServices(boat, reference, false);
+export function showBoatServiceRequests(boat = null, reference = null, notification = null) {
+    openServices(boat, reference, false, notification);
 }
 
-function openServices(boat, reference, catalogue) {
+function openServices(boat, reference, catalogue, notification = null) {
   const uid = store.authUser?.uid;
   const clientId = Number(store.activeClientId);
   const boatId = Number(boat?.id);
@@ -123,7 +123,7 @@ function openServices(boat, reference, catalogue) {
       sheet.setAttribute('aria-label', serviceText(language, 'catalogue'));
       sheet.querySelector('.mc-work-tools').remove();
   } else if (!reference) {
-      if (!boat) sheet.querySelector('.sheet-title').textContent += ' · ' + serviceText(language, 'all');
+      if (!boat && !notification) sheet.querySelector('.sheet-title').textContent += ' · ' + serviceText(language, 'all');
       const host = document.createElement('div');
       host.className = 'private-records service-desk';
       sheet.querySelector('[data-body]').before(host);
@@ -221,7 +221,7 @@ function openServices(boat, reference, catalogue) {
               <button class="bs-button mc-button mc-button--destructive" type="submit">${L('Decline request')}</button>
             </form>
           </details>` : ''}
-      </article>`).join('') : state.requests?.length ? '' : `<p>${L('No requests yet.')}</p>`}`;
+      </article>`).join('') : state.requests?.length ? '' : `<p>${L(notification ? 'Service request unavailable.' : 'No requests yet.')}</p>`}`;
     for (const row of state.rows) {
         const card = Array.from(body.querySelectorAll('[data-reference]'))
             .find(item => item.dataset.reference === row.reference);
@@ -277,8 +277,20 @@ function openServices(boat, reference, catalogue) {
 
   async function load(background = false) {
       const version = assignmentVersion;
-      const next = await request(reference ? 'REQUEST' : 'SERVICE_DESK', reference ? {reference} : {});
+      const options = notification ? {boatId: notification.boatId} : {};
+      const next = await request(reference ? 'REQUEST' : 'SERVICE_DESK', reference ? {reference} : options);
       if (closed || version !== assignmentVersion) return;
+      if (notification) {
+          const related = next.requests;
+          const target = related.find(row => row.id === notification.ownerServiceQuoteId &&
+              row.boatId === notification.boatId);
+          next.rows = [];
+          next.requests = target ? [target] : [];
+          if (target?.series) {
+              next.requests.push(...related.filter(row => row.id !== target.id &&
+                  row.boatId === target.boatId && row.series?.id === target.series.id));
+          }
+      }
       if (background && JSON.stringify(next) === JSON.stringify(state)) return;
       sameExpiry = state && next.linkExpiresAt === state.linkExpiresAt;
       if (!sameExpiry) url = '';
