@@ -22,6 +22,12 @@ WebApp revision 2585b29. Firebase Functions revision 16ed785 plus local director
 | Staff Work integration | The portal test now calls Staff Work for assignment, start, submission and approval. It checks stale revisions, unauthorised approval, retry safety, completion in the portal, preservation of in-progress work and denial of a cancelled visit start. |
 | Member invoices | The portal test checks that approval creates no automatic invoice. An issued invoice fixture is visible with the agreed outstanding amount. Other owners, other marinas and drafts are excluded. Cancellation preserves the invoice. This tests the invoice read path, not a new invoice issuance or payment. |
 | node test/staffWorkList.cjs | Passed pagination, ordering, tenant isolation, revalidation, crew links and read budgets. |
-| Public hosting | Read-only HTTP checks on marinacontrol.co.uk/webapp returned 200. ServiceQuotes.js contained repeatFields but lacked orderVisits. Drawer.js and BoatServiceRequests.js lacked the new directory entry and action. OwnerRecordLabels.js still used Owner documents. Release pending. |
+| Public hosting before release | Read-only HTTP checks on marinacontrol.co.uk/webapp returned 200. ServiceQuotes.js contained repeatFields but lacked orderVisits. Drawer.js and BoatServiceRequests.js lacked the new directory entry and action. OwnerRecordLabels.js still used Owner documents. Release pending. |
 
 No unresolved failures in these local suites. Real simultaneous Firestore transactions, network interruption and recovery on live devices, live payment processing and Android parity were outside this round. No production writes were made for this verification.
+
+## 23 December 2026 — Phase 6B Hosting release
+
+The user ran deploy.ps1. The UI suite passed 5,054 checks across 42 combinations. Firebase reported 605 files in public and confirmed release for firstapp-1bcf1005.
+
+After release, eight public WebApp files returned HTTP 200 and matched local source after normalising line endings and trimming outer whitespace. Checked Drawer.js, BoatServiceRequests.js, ServiceQuotes.js, OwnerRecordLabels.js, work-panels.css, NotificationsScreen.js, OwnerCatalogue.js and OwnerCatalogueLabels.js. This supersedes the earlier pending status. The check did not exercise authenticated production workflows or audit unrelated website pages.

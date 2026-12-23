@@ -15,6 +15,5 @@ Last reviewed 23 December 2026. See [existing features](FEATURES.md) and [verifi
 ## Release record
 
 - Firebase confirmed deployment of guestBoatService and boatServiceStaff for recurring services and notifications, then boatServiceStaff for the directory.
-- The user demonstrated the directory on localhost against the deployed backend. On 23 December 2026 the public WebApp had repeat booking controls but lacked the Members shortcut, Member Portal rename and visit sorting. Local implementation and regression checks are complete. Hosting publication is pending.
-- Next release step, subject to approval, is the standard WebApp deploy.ps1. It publishes the website and WebApp together. Review the hosting workspace for unrelated changes first, then verify the public assets after release. No new Functions deployment is needed for the test additions.
+- On 23 December 2026 the user released the website and WebApp together using deploy.ps1. Firebase confirmed release. Eight hosted WebApp files matched local source, including the Member Portal shortcut, directory, labels and chronological visit ordering. See TESTING.md for coverage limits.
 - Preserve uncommitted work in both repositories. Deployment, commits and pushes require explicit approval.
