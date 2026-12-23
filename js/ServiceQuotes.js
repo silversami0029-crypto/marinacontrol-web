@@ -1,3 +1,4 @@
+import {renewalDate} from './RenewalView.js';
 import {serviceText} from './ServiceNavigation.js';
 import {choiceLabel} from './CatalogueChoices.js';
 import {labels} from './screens/OwnerCatalogueLabels.js';
@@ -295,6 +296,12 @@ export function serviceQuotes(options) {
             }
         }
         const next = document.createDocumentFragment();
+        function styleRow(card, key) {
+            card.style.overflowWrap = 'anywhere';
+            card.style.paddingBlock = staff || key === 'orders' ? '12px' : '0';
+            card.style.borderBottom = '1px solid var(--color-border, #536271)';
+        }
+
         function group(key, rows, build) {
             if (!staff) {
                 heading(root, next, tr, key, 'help');
@@ -313,16 +320,27 @@ export function serviceQuotes(options) {
                     add(card.querySelector('form'), 'p', tr('changed'), 'private-red');
                 }
                 card.dataset.quoteKey = stamp;
-                card.style.overflowWrap = 'anywhere';
-                card.style.paddingBlock = staff || key === 'orders' ? '12px' : '0';
-                card.style.borderBottom = '1px solid var(--color-border, #536271)';
+                styleRow(card, key);
                 next.append(card);
             }
         }
         if (!staff) group('title', data.services, serviceCard);
-        options.cleaning?.placeForm(next);
+        const cleaningForm = options.cleaning?.placeForm(next);
+        if (cleaningForm) styleRow(cleaningForm, 'title');
         group('orders', data.requests, requestCard);
-        options.cleaning?.placeHistory(next, data.requests.length);
+        const history = staff ? [] : data.completedCleaning || [];
+        for (const cleaning of history) {
+            const card = add(next, 'article', '', 'guest-service-card');
+            const line = add(card, 'div', '', 'guest-service-heading');
+            add(line, 'strong', serviceText(language, 'general'));
+            add(line, 'span', serviceText(language, 'COMPLETED'), 'private-green');
+            if (cleaning.scheduledDate) {
+                const date = add(card, 'time', renewalDate(cleaning.scheduledDate, language), 'guest-service-muted');
+                date.dateTime = cleaning.scheduledDate;
+            }
+            if (cleaning.instructions) add(card, 'p', cleaning.instructions);
+        }
+        options.cleaning?.placeHistory(next, data.requests.length + history.length);
         if (!staff && data.requests.length) add(next, 'p', tr('help'), 'guest-service-muted');
         content.replaceChildren(next);
         section.hidden = false;

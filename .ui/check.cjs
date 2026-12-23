@@ -38,6 +38,10 @@ let child;
 let timer;
 let count = 0;
 let failures = 0;
+let portalChecks = 0;
+let portalCases = 0;
+let staffWorkChecks = 0;
+let staffWorkCases = 0;
 const received = new Set();
 
 function finish(error) {
@@ -46,8 +50,16 @@ function finish(error) {
     clearTimeout(timer);
     clearTimeout(launchTimer);
     if (error) console.error(error);
+    if (staffWorkCases !== 14) {
+        failures++;
+        console.error('Incomplete Staff Work checks: ' + staffWorkCases + '/14');
+    }
+    if (portalCases !== 14) {
+        failures++;
+        console.error('Incomplete member portal checks: ' + portalCases + '/14');
+    }
     process.exitCode = error || failures ? 1 : 0;
-    console.log(process.exitCode ? 'UI CHECK FAILED. Release stopped.' : 'UI CHECK PASSED. ' + count + ' button and accessibility checks.');
+    console.log(process.exitCode ? 'UI CHECK FAILED. Release stopped.' : 'UI CHECK PASSED. ' + count + ' button and accessibility checks. ' + portalChecks + ' member portal checks across ' + portalCases + ' cases. ' + staffWorkChecks + ' Staff Work checks across ' + staffWorkCases + ' cases.');
     server.close();
     server.closeAllConnections();
     if (child) {
@@ -133,6 +145,14 @@ const server = http.createServer(async (request, response) => {
             const item = cases[index];
             if (!item || received.has(index)) throw Error('Unexpected result');
             received.add(index);
+            if (item.page === 'staff' && Number.isInteger(result.staffWorkChecks) && result.staffWorkChecks >= 10) {
+                staffWorkCases++;
+                staffWorkChecks += result.staffWorkChecks;
+            }
+            if (item.page === 'owner' && Number.isInteger(result.portalChecks) && result.portalChecks >= 95) {
+                portalCases++;
+                portalChecks += result.portalChecks;
+            }
             if (!result.count || result.errors.length) {
                 failures++;
                 console.error(item.lang, item.width, item.page, result.errors.join(' | ') || 'No buttons checked');
@@ -142,12 +162,15 @@ const server = http.createServer(async (request, response) => {
             if (received.size === cases.length) setTimeout(() => finish(), 200);
             return;
         }
+        if (name === 'staff-work.js') return send('text/javascript', read('.ui/staff-work.js'));
+        if (name === 'member-portal.js') return send('text/javascript', read('.ui/member-portal.js'));
         if (name === 'run.js') return send('text/javascript', read('.ui/run.js'));
-        if (name === 'js/store.js') return send('text/javascript', "export const store={activeRole:'admin',activeClientId:5,activeMarina:{},authUser:{uid:'demo'},subscribe:()=>()=>{}}");
-        if (name === 'js/firebase.js') return send('text/javascript', 'export const app={};');
-        if (name === 'mock.js') return send('text/javascript', 'export const getFunctions=()=>({}),httpsCallable=()=>args=>window.mock(args);');
+        if (name === 'js/store.js') return send('text/javascript', "export const store={marinas:[],activeRole:'admin',activeClientId:5,activeMarina:{},authUser:{uid:'demo'},subscribe:()=>()=>{}}");
+        if (name === 'js/db.js') return send('text/javascript', 'export const getMyMarinas=async()=>[];');
+        if (name === 'js/firebase.js') return send('text/javascript', 'export const app={},auth={app};');
+        if (name === 'mock.js') return send('text/javascript', 'export const getFunctions=()=>({}),httpsCallable=(app,name)=>args=>window.mock(args,name);');
         if (/^css\/[a-zA-Z0-9.-]+\.css$/.test(name)) return send('text/css',read(name));
-        if (/^js\/(screens\/)?[a-zA-Z0-9.-]+\.js$/.test(name)) {
+        if (/^js\/((screens|ui|util)\/)?[a-zA-Z0-9.-]+\.js$/.test(name)) {
             const code = read(name).replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-functions\.js/g, prefix + 'mock.js');
             return send('text/javascript', code);
         }
@@ -166,6 +189,7 @@ function launch() {
     const address = 'http://127.0.0.1:' + server.address().port + '/' + activeKey + '/';
     const executable = candidates.shift();
     if (!executable) {
+        if (process.env.MC_UI_AUTOMATED === '1') return finish('No automated browser available.');
         console.log('Automatic browser launch unavailable. Open this local test link on this PC within two minutes:');
         console.log(address);
         launchTimer = setTimeout(() => finish('No browser reached the local test page.'), 120000);

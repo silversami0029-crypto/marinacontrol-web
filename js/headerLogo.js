@@ -71,8 +71,7 @@ export async function readLogoFile(file) {
   }
 }
 
-function addWhiteWordmark(logo, slot, desktop) {
-  const title = document.getElementById('topbarTitle')?.textContent || '';
+export function addWhiteWordmark(logo, slot, desktop, title = document.getElementById('topbarTitle')?.textContent || '') {
   if (!/\bBand[ae]r Al[ -]Rowdha\b/i.test(title) || !isWordmark(logo)) return;
 
   const canvas = document.createElement('canvas');
@@ -139,4 +138,36 @@ export function renderHeaderLogo(clientId) {
   }, { once: true });
   slot.replaceChildren(logo);
   logo.src = custom;
+}
+
+// Older LIST responses have no branding. Bind only a server-confirmed marina
+// to this particular link. Never retain the token or any member details.
+async function linkBrandKey(token) {
+    const bytes = new TextEncoder().encode('portal-brand:' + token);
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return 'marinacontrol.linkBrand.' + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function rememberLinkBrand(token, clientId, name, expiresAt) {
+    if (!Number.isSafeInteger(clientId) || clientId <= 0 || !name) return;
+    try {
+        const key = await linkBrandKey(token);
+        localStorage.setItem(key, JSON.stringify({clientId, name, expiresAt}));
+    } catch {
+        // Private browsing may disallow local storage.
+    }
+}
+
+export async function previousLinkBrand(token) {
+    try {
+        const key = await linkBrandKey(token);
+        const saved = JSON.parse(localStorage.getItem(key));
+        if (saved?.expiresAt > Date.now() && Number.isSafeInteger(saved.clientId) && saved.clientId > 0) {
+            return saved;
+        }
+        if (saved) localStorage.removeItem(key);
+    } catch {
+        // No trusted link-specific hint is available.
+    }
+    return null;
 }

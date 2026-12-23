@@ -1,0 +1,16 @@
+{
+    "hooks": {
+        "Stop": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "node -e \"require(require('node:child_process').execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8'}).trim()+'/.ui/stop.cjs')\"",
+                        "timeout": 200,
+                        "statusMessage": "Checking MarinaControl UI regressions"
+                    }
+                ]
+            }
+        ]
+    }
+}

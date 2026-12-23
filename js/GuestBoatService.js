@@ -1,5 +1,6 @@
-import {ownerCleaning} from './OwnerCleaning.js';
-import {privateOwnerPanel} from './OwnerRecords.js';
+import {addWhiteWordmark, readHeaderLogo, rememberLinkBrand, previousLinkBrand} from './headerLogo.js';
+import {ownerCleaning} from './OwnerCleaning.js?v=cleaning2';
+import {privateOwnerPanel} from './OwnerRecords.js?v=sender1';
 import {ownerRenewals} from './RenewalView.js';
 import {ownerTrip} from './OwnerTrip.js?v=owner4';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
@@ -27,7 +28,13 @@ const cleaning = ownerCleaning(element, language);
 const panel = createGuestServicePanel({element, token, call, getLanguage: () => language, boatService: true, cleaning});
 
 cleaning.refresh = () => panel.pollCleaning();
-const records = privateOwnerPanel(element, language, call, token, unavailable, cleaning);
+let hasServerBrand = false;
+let invalidLink = false;
+const records = privateOwnerPanel(element, language, call, token, unavailable, cleaning, data => {
+    if (invalidLink || hasServerBrand || !data.clientId || !data.marina) return;
+    displayBrand({clientId: data.clientId, name: data.marina});
+    void rememberLinkBrand(token, data.clientId, data.marina, Date.now() + 30 * 86400000);
+});
 const renewals = ownerRenewals(element, language, call, token, unavailable);
 const trip = ownerTrip(element, language, call, token, unavailable);
 
@@ -35,7 +42,31 @@ const cleaningTimer = setInterval(() => {
     if (!document.hidden) panel.pollCleaning();
 }, 60000);
 
+function displayBrand(branding) {
+    const image = document.getElementById('memberLogo');
+    const fallback = './assets/icons/marina_logo.png';
+    const slot = image.parentElement;
+    const label = document.getElementById('memberMarina');
+    const name = branding?.name || 'MarinaControl';
+    const local = branding?.clientId && !branding.configured ? readHeaderLogo(branding.clientId) : null;
+    const custom = branding?.logo || (local?.enabled && local.image);
+    slot.querySelector('.topbar-white-wordmark')?.remove();
+    label.textContent = name;
+    image.onload = () => {
+        if (image.src.startsWith('data:image/png;base64,')) {
+            addWhiteWordmark(image, slot, null, name);
+        }
+    };
+    image.onerror = () => {
+        image.onerror = null;
+        image.src = fallback;
+    };
+    image.src = custom && custom.startsWith('data:image/png;base64,') ? custom : fallback;
+}
+
 function unavailable() {
+    invalidLink = true;
+    displayBrand();
     clearInterval(cleaningTimer);
     records.hide();
     trip.hide();
@@ -52,9 +83,13 @@ async function load() {
   status.textContent = L('Loading service requests.');
   try {
     const {data} = await call({action: 'LIST', token});
+    hasServerBrand = Boolean(data.branding);
+    const branding = data.branding || await previousLinkBrand(token);
+    if (invalidLink) return;
+    displayBrand(branding);
     document.getElementById('serviceBoat').textContent = data.boatName;
     status.textContent = '';
-    records.show();
+    records.show(data.emailConfigured);
     trip.load();
     renewals.load();
     await panel.enable({booking: {}, requests: data.requests});

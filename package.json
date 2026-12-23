@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "test": "node .ui/check.cjs",
     "start": "npx --yes serve -l 3000 ."
   }
 }

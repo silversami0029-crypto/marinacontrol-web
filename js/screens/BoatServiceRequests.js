@@ -1,3 +1,4 @@
+import {readHeaderLogo, rememberLinkBrand} from '../headerLogo.js';
 import {tripLabels} from '../TripLabels.js';
 import {serviceText} from '../ServiceNavigation.js';
 import {attachCatalogue} from './OwnerCatalogue.js';
@@ -297,6 +298,10 @@ function openServices(boat, reference, catalogue) {
     status.textContent = '';
     let committed = false;
     try {
+      if (action === 'CREATE_LINK' && store.activeRole === 'admin') {
+          const logo = readHeaderLogo(clientId);
+          if (logo.enabled) values = {...values, initialLogo: logo.image};
+      }
       const result = action ? await request(action, values) : null;
       committed = Boolean(action);
       if (action === 'CREATE_LINK') {
@@ -304,6 +309,7 @@ function openServices(boat, reference, catalogue) {
         const link = new URL('boat-service.html', document.baseURI);
         link.hash = new URLSearchParams({token: result.token, lang: getLanguage()}).toString();
         url = link.href;
+        void rememberLinkBrand(result.token, clientId, store.activeMarina?.name, result.expiresAt);
         state.linkExpiresAt = result.expiresAt;
         render();
       }

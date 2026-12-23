@@ -70,7 +70,13 @@ function check(panel, screen) {
     }
 }
 
+let portalChecks = 0;
+let staffWorkChecks = 0;
 if (page === 'owner') {
+    const {checkMemberPortal} = await import('./member-portal.js');
+    const result = await checkMemberPortal(lang, waitFor);
+    portalChecks = result.count;
+    for (const issue of result.issues) issues.add('Member portal: ' + issue);
     const {createGuestServicePanel} = await import('./js/GuestBookingServices.js');
     const element = document.createElement('section');
     element.className = 'guest-services';
@@ -95,6 +101,8 @@ if (page === 'owner') {
         trip.hide();
     }
 } else if (page === 'staff') {
+    const {checkStaffWork} = await import('./staff-work.js');
+    staffWorkChecks = await checkStaffWork(waitFor);
     const services = await import('./js/screens/BoatServiceRequests.js');
     const {showDepartures} = await import('./js/screens/Departures.js');
     const {showRenewals} = await import('./js/RenewalDesk.js');
@@ -244,4 +252,4 @@ async function checkColourLayers() {
 }
 
 await checkColourLayers();
-parent.postMessage({count,errors:[...issues]},location.origin);
+parent.postMessage({count,portalChecks,staffWorkChecks,errors:[...issues]},location.origin);

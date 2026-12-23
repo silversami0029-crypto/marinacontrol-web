@@ -1,4 +1,5 @@
 import { confirmSheet } from '../ui/confirm.js';
+import {attachEmailStatus} from '../PortalEmailStatus.js';
 import { applyAppearance, readAppearance, saveAppearance } from '../appearance.js';
 import { italianUI as itUI } from '../i18n.js';
 import {confirmMarinaLifecycle, lifecycleText as lt} from './MarinaLifecycleSheet.js';
@@ -11,6 +12,39 @@ import { getMyMarinas } from '../db.js';
 import { readHeaderLogo, readLogoFile, renderHeaderLogo, saveHeaderLogo } from '../headerLogo.js';
 import { esc } from '../utils.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
+
+const detailMessages = {
+    edit: 'Edit marina details|Modifier les coordonnées du port|Editar datos de la marina|Modifica dati del marina|Marina bilgilerini düzenle|Επεξεργασία στοιχείων μαρίνας|تعديل بيانات المارينا',
+    notice: 'Changing the email requires new sender verification. Staff can still issue codes.|Tout changement d’adresse nécessite une nouvelle vérification. Le personnel peut toujours fournir des codes.|Cambiar el correo exige verificar de nuevo el remitente. El personal puede seguir emitiendo códigos.|Se cambi email devi verificare di nuovo il mittente. Il personale può ancora emettere codici.|E-posta değişirse gönderen yeniden doğrulanmalıdır. Personel kod vermeye devam edebilir.|Η αλλαγή email απαιτεί νέα επαλήθευση αποστολέα. Το προσωπικό μπορεί να εκδίδει κωδικούς.|يتطلب تغيير البريد التحقق من المرسل مجددًا. يمكن للموظفين الاستمرار في إصدار الرموز.',
+    saved: 'Marina details saved.|Coordonnées du port enregistrées.|Datos de la marina guardados.|Dati del marina salvati.|Marina bilgileri kaydedildi.|Τα στοιχεία της μαρίνας αποθηκεύτηκαν.|تم حفظ بيانات المارينا.',
+    conflict: 'Details changed. Reopen the form before saving.|Les données ont changé. Rouvrez le formulaire avant de sauvegarder.|Los datos han cambiado. Vuelva a abrir el formulario antes de guardar.|I dati sono cambiati. Riapri il modulo prima di salvare.|Bilgiler değişti. Kaydetmeden önce formu yeniden açın.|Τα στοιχεία άλλαξαν. Ανοίξτε ξανά τη φόρμα πριν την αποθήκευση.|تغيرت البيانات. أعد فتح النموذج قبل الحفظ.',
+    failure: 'Could not confirm marina details. Check the fields and try again.|Vérifiez les champs et réessayez. Les données n’ont pas pu être confirmées.|No se pudieron confirmar los datos. Revise los campos y vuelva a intentarlo.|Impossibile confermare i dati. Controlla i campi e riprova.|Bilgiler doğrulanamadı. Alanları kontrol edip tekrar deneyin.|Δεν επιβεβαιώθηκαν τα στοιχεία. Ελέγξτε τα πεδία και δοκιμάστε ξανά.|تعذر تأكيد البيانات. تحقق من الحقول وحاول مجددًا.'
+};
+
+function detailText(key) {
+    const index = ['en', 'fr', 'es', 'it', 'tr', 'el', 'ar'].indexOf(getLanguage());
+    return detailMessages[key].split('|')[Math.max(0, index)];
+}
+
+const logoNotices = {
+    en: 'Selecting a logo also updates the member portal and security emails.',
+    fr: 'Le logo choisi apparaît aussi sur le portail membre et dans les e-mails de sécurité.',
+    es: 'El logotipo elegido también se usa en el portal de socios y los correos de seguridad.',
+    it: 'Il logo scelto appare anche nel portale soci e nelle email di sicurezza.',
+    tr: 'Seçilen logo üye portalında ve güvenlik e-postalarında da kullanılır.',
+    el: 'Το λογότυπο εμφανίζεται επίσης στην πύλη μελών και στα email ασφαλείας.',
+    ar: 'يظهر الشعار المحدد أيضًا في بوابة الأعضاء ورسائل الأمان.'
+};
+
+const localLogoNotices = {
+    en: 'Logo saved in this browser only. Select it again to retry publishing.',
+    fr: 'Logo enregistré dans ce navigateur uniquement. Sélectionnez-le à nouveau pour réessayer.',
+    es: 'Logotipo guardado solo en este navegador. Selecciónalo de nuevo para publicarlo.',
+    it: 'Logo salvato solo in questo browser. Selezionalo di nuovo per pubblicarlo.',
+    tr: 'Logo yalnızca bu tarayıcıya kaydedildi. Yayınlamak için tekrar seçin.',
+    el: 'Το λογότυπο αποθηκεύτηκε μόνο εδώ. Επιλέξτε το ξανά για δημοσίευση.',
+    ar: 'حُفظ الشعار في هذا المتصفح فقط. حدده مجددًا لإعادة محاولة النشر.'
+};
 
 const functions = getFunctions(auth.app, 'us-central1');
 let openSheet = null;
@@ -263,6 +297,25 @@ export function showManageMarinasSheet() {
     }
 
     $('#mmList').querySelectorAll('[data-header-logo]').forEach(button => {
+        const target = visible.find(item => Number(item.id) === Number(button.dataset.headerLogo));
+        if (target && target.clientType !== 'yacht_operator' && target.lifecycle !== 'ARCHIVED') {
+            const edit = document.createElement('button');
+            edit.type = 'button';
+            edit.className = 'mc-button mc-button--secondary';
+            edit.dataset.editMarina = String(target.id);
+            edit.textContent = detailText('edit');
+            edit.setAttribute('aria-controls', 'mmForm');
+            edit.setAttribute('aria-label', detailText('edit') + ' · ' + target.name);
+            edit.onclick = async () => {
+                let record;
+                await run(async () => {
+                    record = await detailRequest(Number(target.id), 'READ');
+                });
+                if (record && sheet.isConnected) showForm('edit', record);
+            };
+            button.parentElement.append(edit);
+        }
+        if (target) attachEmailStatus(button.parentElement, target, getLanguage(), call);
       button.onclick = () => {
         const marina = managed.find(m => Number(m.id) === Number(button.dataset.headerLogo));
         if (marina) showHeaderLogoForm(marina);
@@ -455,7 +508,7 @@ export function showManageMarinasSheet() {
     form.innerHTML = `
       <div class="ml-actions" style="margin-top:16px;">
         <strong style="width:100%;">${t('Header Logo')} · ${esc(marina.name)}</strong>
-        <p style="width:100%;margin:0;color:var(--color-text-secondary);">${t('Saved for this marina in this browser.')}</p>
+        <p style="width:100%;margin:0;color:var(--color-text-secondary);">${esc(logoNotices[getLanguage()] || logoNotices.en)}</p>
         <button type="button" data-logo-default style="${buttonStyle}" aria-pressed="${!settings.enabled}">${t('MarinaControl logo')}</button>
         ${settings.image ? `<button type="button" data-logo-saved style="${buttonStyle}" aria-pressed="${settings.enabled}">${t('Use saved marina logo')}</button>` : ''}
         <button type="button" data-logo-upload style="${buttonStyle}">${t(settings.image ? 'Replace marina logo' : 'Upload marina logo')}</button>
@@ -470,19 +523,33 @@ export function showManageMarinasSheet() {
       defaultButton.focus({ preventScroll: true });
     }
 
-    function apply(value, message, control) {
-      validSession();
-      const target = managed.find(m => Number(m.id) === clientId);
-      if (target?.role !== 'admin' || Number(target.isActive) !== 1
-          || target.archived || target.lifecycle === 'DELETING') {
-        throw new Error(t('This marina is no longer available for editing.'));
-      }
-      saveHeaderLogo(clientId, value);
-      renderHeaderLogo(store.activeClientId);
-      showHeaderLogoForm(target, false);
-      form.querySelector(control)?.focus({ preventScroll: true });
-      status(t(message));
-      $('#mmStatus').scrollIntoView({ block: 'nearest' });
+    async function apply(value, message, control) {
+        validSession();
+        const target = managed.find(m => Number(m.id) === clientId);
+        if (target?.role !== 'admin' || Number(target.isActive) !== 1
+            || target.archived || target.lifecycle === 'DELETING') {
+            throw new Error(t('This marina is no longer available for editing.'));
+        }
+        saveHeaderLogo(clientId, value);
+        renderHeaderLogo(store.activeClientId);
+        let published = false;
+        try {
+            const publish = httpsCallable(functions, 'boatServiceStaff');
+            await publish({
+                action: 'SAVE_PORTAL_BRAND',
+                clientId,
+                logo: value.enabled ? value.image : ''
+            });
+            published = true;
+        } catch {
+            // Keep the existing browser-local choice available during outages.
+        }
+        validSession();
+        showHeaderLogoForm(target, false);
+        form.querySelector(control)?.focus({ preventScroll: true });
+        const localNotice = localLogoNotices[getLanguage()] || localLogoNotices.en;
+        status(published ? t(message) : localNotice, !published);
+        $('#mmStatus').scrollIntoView({ block: 'nearest' });
     }
 
     defaultButton.onclick = () => run(() => apply(
@@ -496,43 +563,88 @@ export function showManageMarinasSheet() {
       file.value = '';
       if (selected) run(async () => {
         const image = await readLogoFile(selected);
-        apply({ image, enabled: true }, 'Marina logo saved.', '[data-logo-upload]');
+        await apply({ image, enabled: true }, 'Marina logo saved.', '[data-logo-upload]');
       });
     };
   }
 
-  function showForm(mode) {
-    const adding = mode === 'add';
-    $('#mmForm').innerHTML = `
-      <form id="mmDetails" style="display:grid;gap:12px;margin-top:16px;">
-        ${adding ? `
-          <label>${t("Marina name")}<input name="name" required maxlength="120" style="${inputStyle}"></label>
-          <label>${t("Country code (e.g. ES, AE, GB)")}<input name="countryCode" required minlength="2" maxlength="2" pattern="[A-Za-z]{2}" style="${inputStyle}"></label>
-          <label>${t("Email (optional)")}<input name="email" type="email" maxlength="254" style="${inputStyle}"></label>
-          <label>${t("Phone (optional)")}<input name="phone" type="tel" maxlength="50" style="${inputStyle}"></label>
-          <p style="margin:0;color:var(--color-text-secondary);">${t("The new marina joins the current marina’s organisation. You will be its administrator.")}</p>
-        ` : `
-          <label>${t("Invite code")}<input name="inviteCode" required minlength="6" maxlength="32" pattern="[A-Za-z0-9]{6,32}" autocomplete="off" style="${inputStyle}"></label>
-          <label>${t("Your name")}<input name="displayName" required minlength="2" maxlength="100" value="${esc(store.userProfile?.name || '')}" style="${inputStyle}"></label>
-          <p style="margin:0;color:var(--color-text-secondary);">${t("Use the invite code provided by that marina’s administrator. Joining requires a verified email.")}</p>
-        `}
-        <button type="submit" style="${buttonStyle}background:#0A8EF7;border-color:#0A8EF7;">${adding ? itUI('Create Marina') : tr('Join Marina')}</button>
-      </form>`;
-    status('');
-    $('#mmDetails input')?.focus();
-    $('#mmDetails').addEventListener('submit', event => {
-      event.preventDefault();
-      const data = Object.fromEntries(new FormData(event.currentTarget));
-      run(async () => {
-        const result = adding
-          ? await call('createMarina', {...data, sourceClientId})
-          : await call('redeemMarinaInvite', {...data, inviteCode: data.inviteCode.trim().toUpperCase()});
-        // Prevent a second submission after a successful save, even if refresh fails.
-        $('#mmForm').replaceChildren();
-        await loadAndSwitch(result.marina?.id || result.client?.id);
-      });
-    });
-  }
+    async function detailRequest(clientId, action, changes = {}) {
+        try {
+            const record = await call('manageMarinaDetails', {clientId, action, ...changes});
+            if (record?.clientId !== clientId || !record.details || (action === 'READ' && !record.revision)) {
+                throw new Error();
+            }
+            return record;
+        } catch (error) {
+            throw new Error(detailText(error.code === 'functions/aborted' ? 'conflict' : 'failure'));
+        }
+    }
+
+    function showForm(mode, record) {
+        const editing = mode === 'edit';
+        const adding = mode === 'add';
+        const submit = editing ? t('Save') : adding ? itUI('Create Marina') : tr('Join Marina');
+        $('#mmForm').innerHTML = `
+          <form id="mmDetails" style="display:grid;gap:12px;margin-top:16px;">
+            ${editing ? `<strong>${detailText("edit")} · ${esc(record.details.name)}</strong>` : ""}
+            ${adding || editing ? `
+              <label>${t("Marina name")}<input name="name" required maxlength="120" style="${inputStyle}"></label>
+              <label>${t("Country code (e.g. ES, AE, GB)")}<input name="countryCode" required minlength="2" maxlength="2" pattern="[A-Za-z]{2}" style="${inputStyle}"></label>
+              <label>${t("Email (optional)")}<input name="email" type="email" maxlength="254" style="${inputStyle}"></label>
+              <label>${t("Phone (optional)")}<input name="phone" type="tel" maxlength="50" style="${inputStyle}"></label>
+              <p class="ml-appearance-note" style="margin:0;color:var(--color-text-secondary);">${editing ? detailText("notice") : t("The new marina joins the current marina’s organisation. You will be its administrator.")}</p>
+            ` : `
+              <label>${t("Invite code")}<input name="inviteCode" required minlength="6" maxlength="32" pattern="[A-Za-z0-9]{6,32}" autocomplete="off" style="${inputStyle}"></label>
+              <label>${t("Your name")}<input name="displayName" required minlength="2" maxlength="100" value="${esc(store.userProfile?.name || '')}" style="${inputStyle}"></label>
+              <p style="margin:0;color:var(--color-text-secondary);">${t("Use the invite code provided by that marina’s administrator. Joining requires a verified email.")}</p>
+            `}
+            ${editing ? `<div class="ml-actions">
+                <button class="mc-button mc-button--primary" type="submit">${submit}</button>
+                <button class="mc-button mc-button--secondary" type="button" data-cancel-edit>${t('Cancel')}</button>
+            </div>` : `<button type="submit" style="${buttonStyle}background:#0A8EF7;border-color:#0A8EF7;">${submit}</button>`}
+          </form>`;
+        status('');
+        if (editing) {
+            const form = $('#mmDetails');
+            for (const key of ['name', 'countryCode', 'email', 'phone']) {
+                form.elements.namedItem(key).value = record.details[key];
+            }
+            form.querySelector('[data-cancel-edit]').onclick = () => {
+                $('#mmForm').replaceChildren();
+                status('');
+                $('[data-edit-marina="' + record.clientId + '"]')?.focus();
+            };
+        }
+        $('#mmDetails input')?.focus();
+        $('#mmDetails').addEventListener('submit', event => {
+            event.preventDefault();
+            const data = Object.fromEntries(new FormData(event.currentTarget));
+            run(async () => {
+                if (editing) {
+                    const {clientId, revision} = record;
+                    const result = await detailRequest(clientId, 'SAVE', {revision, details: data});
+                    $('#mmForm').replaceChildren();
+                    const {name, countryCode} = result.details;
+                    for (const item of [...managed, ...store.marinas]) {
+                        if (Number(item.id) === clientId) Object.assign(item, {name, countryCode});
+                    }
+                    if (clientId === sourceClientId && store.activeMarina) {
+                        Object.assign(store.activeMarina, result.details);
+                    }
+                    renderList();
+                    status(detailText('saved') + (result.emailChanged ? ' ' + detailText('notice') : ''));
+                    $('[data-edit-marina="' + clientId + '"]')?.focus();
+                    return;
+                }
+                const result = adding
+                    ? await call('createMarina', {...data, sourceClientId})
+                    : await call('redeemMarinaInvite', {...data, inviteCode: data.inviteCode.trim().toUpperCase()});
+                // Prevent a second submission after a successful save, even if refresh fails.
+                $('#mmForm').replaceChildren();
+                await loadAndSwitch(result.marina?.id || result.client?.id);
+            });
+        });
+    }
   $('#mmAdd')?.addEventListener('click', () => {
     $('#mmForm').innerHTML = `
       <h3 style="margin:18px 0 12px;">${t("Add Marina")}</h3>

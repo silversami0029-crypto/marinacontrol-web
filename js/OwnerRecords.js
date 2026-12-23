@@ -1,8 +1,8 @@
 import {serviceText} from './ServiceNavigation.js';
-import {serviceQuotes} from './ServiceQuotes.js';
+import {serviceQuotes} from './ServiceQuotes.js?v=cleaning2';
 import {ownerAccount} from './OwnerAccount.js';
 import {ownerInvoices} from './OwnerInvoices.js';
-import {recordLabels} from './OwnerRecordLabels.js';
+import {recordLabels} from './OwnerRecordLabels.js?v=sender1';
 
 function add(parent, tag, text = '', className = '') {
     const node = document.createElement(tag);
@@ -24,7 +24,9 @@ function promptBox(root, translate, title, description, action, destructive = fa
     const dialog = add(root, 'dialog', '', 'private-dialog');
     dialog.setAttribute('aria-label', title);
     add(dialog, 'h2', title);
-    add(dialog, 'p', description);
+    for (const paragraph of [description].flat()) {
+        add(dialog, 'p', paragraph);
+    }
     const actions = add(dialog, 'div', '', 'private-actions');
     control(actions, translate(action ? 'cancel' : 'close'), () => dialog.close());
     if (action) {
@@ -41,7 +43,12 @@ function heading(root, parent, translate, key, info) {
     const line = add(parent, 'div', '', 'private-heading');
     add(line, 'h2', translate(key));
     const help = control(line, '', () => {
-        promptBox(root, translate, translate(key), translate(info));
+        const paragraphs = [translate(info)];
+        if (info === 'helpBoat' || info === 'instructions') {
+            paragraphs.push(translate('emailHelp'));
+            if (info === 'instructions') paragraphs.push(translate('emailSender'));
+        }
+        promptBox(root, translate, translate(key), paragraphs);
     }, 'info-btn');
     help.setAttribute('aria-label', translate(key) + ' · ⓘ');
     help.setAttribute('aria-haspopup', 'dialog');
@@ -74,7 +81,7 @@ function download(pdf) {
     setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-function mount(root, language, request, staff, close, unavailable, cleaning) {
+function mount(root, language, request, staff, close, unavailable, cleaning, emailConfigured = false) {
     const tr = recordLabels(language);
     const locale = language === 'en' ? 'en-GB' : language;
     const date = value => new Date(value).toLocaleDateString(locale, {
@@ -96,7 +103,53 @@ function mount(root, language, request, staff, close, unavailable, cleaning) {
     let generation = 0;
     let snapshot;
     let deadline = 0;
+    let activityTimer;
+    let lastActivity = 0;
+    let supportsRenewal = false;
+    let resendAfter = 0;
+    let requested = false;
     let disposed = false;
+    const activityEvents = ['pointerdown', 'keydown', 'input', 'wheel'];
+
+    // Use the server duration and subtract the entire round trip conservatively.
+    function setExpiry(result, started) {
+        supportsRenewal = Number.isFinite(result.serverTime);
+        const remaining = result.until - (result.serverTime ?? started);
+        deadline = started + Math.min(remaining, 30 * 60000);
+        clearTimeout(expiryTimer);
+        expiryTimer = setTimeout(() => lock(tr('sessionEnded')), Math.max(0, deadline - Date.now()));
+    }
+
+    // Only trusted input schedules a renewal. Polls and visibility events never do.
+    function activity(event) {
+        if (!session || !event.isTrusted || document.hidden || event.repeat) return;
+        if (Date.now() >= deadline) return lock(tr('sessionEnded'));
+        if (!supportsRenewal || activityTimer) return;
+        const observed = Date.now();
+        const delay = Math.max(0, lastActivity + 15000 - Date.now());
+        activityTimer = setTimeout(async () => {
+            activityTimer = undefined;
+            if (!session || disposed || document.hidden || Date.now() - observed > 20000) return;
+            if (Date.now() >= deadline) return lock(tr('sessionEnded'));
+            const previous = session;
+            const started = Date.now();
+            lastActivity = started;
+            try {
+                const result = await request('PRIVATE_ACTIVITY', {session});
+                if (session !== previous || disposed || started !== lastActivity) return;
+                if (Date.now() >= deadline) return lock(tr('sessionEnded'));
+                setExpiry(result, started);
+            } catch (error) {
+                if (session !== previous || disposed) return;
+                if (error.code === 'functions/invalid-argument') {
+                    // Older Functions keep their original, fixed session deadline.
+                    supportsRenewal = false;
+                    return;
+                }
+                failure(error);
+            }
+        }, delay);
+    }
 
     const expanded = new Set();
 
@@ -169,6 +222,9 @@ function mount(root, language, request, staff, close, unavailable, cleaning) {
 
     function reset() {
         generation++;
+        clearTimeout(activityTimer);
+        activityTimer = undefined;
+        lastActivity = 0;
         expanded.clear();
         root.querySelectorAll('.record-toggle').forEach(button => {
             button.setAttribute('aria-expanded', 'false');
@@ -198,11 +254,43 @@ function mount(root, language, request, staff, close, unavailable, cleaning) {
         if (!disposed) locked(message);
     }
 
+    function addEmailAction(fold) {
+        const send = control(fold, tr(requested ? 'resend' : 'emailCode'), async () => {
+            if (busy || send.disabled) return;
+            const version = generation;
+            send.disabled = true;
+            status.textContent = tr('sending');
+            try {
+                await request('PRIVATE_EMAIL', {language});
+                if (!active(version)) return;
+                requested = true;
+                send.textContent = tr('resend');
+                status.textContent = tr('sent');
+            } catch (error) {
+                if (!active(version)) return;
+                if (error.code === 'functions/not-found') return unavailable();
+                status.textContent = tr(error.code === 'functions/resource-exhausted' ? 'wait' : 'mailError');
+            } finally {
+                if (active(version)) {
+                    resendAfter = Date.now() + 60000;
+                    cooldown();
+                }
+            }
+        }, 'mc-button private-email-code');
+        function cooldown() {
+            clearTimeout(codeTimer);
+            send.disabled = Date.now() < resendAfter;
+            if (send.disabled) codeTimer = setTimeout(cooldown, resendAfter - Date.now());
+        }
+        cooldown();
+    }
+
     function locked(message) {
         const section = add(body, 'div', '', 'private-card');
         const fold = add(section, 'details');
         add(fold, 'summary', tr('boat') + ' · ' + tr('documents') + ' · ' + serviceText(language, 'request'));
-        add(fold, 'p', tr('ask'), 'private-muted');
+        add(fold, 'p', tr(emailConfigured ? 'ask' : 'staffCodeHelp'), 'private-muted');
+        if (emailConfigured) addEmailAction(fold);
         const form = add(fold, 'form');
         const input = add(add(form, 'label', tr('code')), 'input');
         input.required = true;
@@ -408,6 +496,7 @@ function mount(root, language, request, staff, close, unavailable, cleaning) {
             if (!active(version)) return;
             if (action !== 'PRIVATE_LIST') {
                 if (staff) args.scopeKey = scopeKey;
+                const started = Date.now();
                 const result = await request(action, {...args, session});
                 if (!active(version)) return;
                 if (result.pdf) {
@@ -433,8 +522,7 @@ function mount(root, language, request, staff, close, unavailable, cleaning) {
                 }
                 if (result.session) {
                     session = result.session;
-                    deadline = Math.min(result.until, Date.now() + 900000);
-                    expiryTimer = setTimeout(() => lock(tr('sessionEnded')), Math.max(0, deadline - Date.now()));
+                    setExpiry(result, started);
                     body.replaceChildren();
                     showTools();
                 }
@@ -447,7 +535,7 @@ function mount(root, language, request, staff, close, unavailable, cleaning) {
                 quotes?.refresh();
             }
         } catch (error) {
-            if (active(version)) failure(error);
+            if (active(version)) failure(error, action);
         } finally {
             if (active(version)) {
                 status.querySelector('.boats-loading')?.remove();
@@ -457,14 +545,18 @@ function mount(root, language, request, staff, close, unavailable, cleaning) {
         }
     }
 
-    function failure(error) {
+    function failure(error, action) {
         if (!staff && error.code === 'functions/not-found') return unavailable();
         if (!staff && error.code === 'functions/permission-denied') {
             return lock(tr(session ? 'sessionEnded' : 'denied'));
         }
         if (staff && error.code === 'functions/permission-denied') return close();
-        if (error.code === 'functions/invalid-argument') status.textContent = tr('required');
-        else status.textContent = tr(staff ? 'error' : 'retry');
+        const documentSubmission = action === 'PRIVATE_SHARE' || action === 'PRIVATE_SUBMIT';
+        if (documentSubmission && error.code === 'functions/invalid-argument') {
+            status.textContent = tr('required');
+            return;
+        }
+        status.textContent = tr(staff ? 'error' : 'retry');
     }
 
     function canPoll() {
@@ -502,6 +594,7 @@ function mount(root, language, request, staff, close, unavailable, cleaning) {
         disposed = true;
         reset();
         clearInterval(timer);
+        for (const event of activityEvents) document.removeEventListener(event, activity, true);
         document.removeEventListener('visibilitychange', poll);
         window.removeEventListener('pagehide', leave);
     }
@@ -511,6 +604,11 @@ function mount(root, language, request, staff, close, unavailable, cleaning) {
         else close();
     }
 
+    if (!staff) {
+        for (const event of activityEvents) {
+            document.addEventListener(event, activity, {capture: true, passive: true});
+        }
+    }
     const timer = setInterval(poll, 60000);
     document.addEventListener('visibilitychange', poll);
     window.addEventListener('pagehide', leave);
@@ -523,22 +621,24 @@ function mount(root, language, request, staff, close, unavailable, cleaning) {
     return dispose;
 }
 
-export function privateOwnerPanel(element, language, call, token, unavailable, cleaning) {
+export function privateOwnerPanel(element, language, call, token, unavailable, cleaning, onMarina) {
     const root = document.createElement('div');
     root.className = 'private-records';
     root.hidden = true;
     element.before(root);
     const request = async (action, values) => {
         const {data} = await call({action, token, ...values});
+        if (action === 'PRIVATE_LIST' && root.isConnected) onMarina?.(data);
         return data;
     };
-    const dispose = mount(root, language, request, false, null, unavailable, cleaning);
+    let dispose;
     return {
-        show() {
+        show(emailConfigured = false) {
+            dispose ??= mount(root, language, request, false, null, unavailable, cleaning, emailConfigured === true);
             root.hidden = false;
         },
         hide() {
-            dispose();
+            dispose?.();
             root.remove();
         }
     };

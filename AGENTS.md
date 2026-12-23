@@ -32,6 +32,16 @@ These rules apply throughout the repository.
 - Clearly distinguish passed, failed and untested behaviour.
 - Never claim verification without evidence.
 
+## Mandatory UI regression checks
+
+- Reuse existing components and the shared design system. Inspect an equivalent working component before changing a UI element. Avoid separate implementations of the same pattern.
+- Add a permanent regression check for every UI defect. Exercise the actual affected screen and data state, including empty, populated and locked states where applicable. A temporary screenshot or test script alone is insufficient.
+- Compare the affected element itself with its reference in a browser. Check font, weight, colour, spacing, alignment, wrapping, status placement and localised dates. Verify all seven languages at 390 and 1366 pixels.
+- For the member portal, keep both current and earlier cleaning requests in the tests. Match service titles to the catalogue and completion labels to Berth renewals. Confirm private history disappears on lock.
+- Run `npm test` after UI changes and again during final review. This runs the same checks as `node .ui/check.cjs` in deploy.ps1. A missing case, unavailable browser or failing assertion blocks release. Never weaken the assertions or refresh the baseline to hide a failure.
+- Demonstrate that each new regression check detects the prior defect in an isolated copy. Review the diff against this checklist. Report commands, failures, coverage limits and any remaining untested behaviour. Distinguish mock tests from live verification.
+- The Codex Stop hook supplements these checks. It never authorises deployment. Do not bypass deploy.ps1 for a WebApp release.
+
 ## Safety
 
 - Obtain explicit approval before deploying, committing, pushing, resetting Git state or performing any destructive operation.

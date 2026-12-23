@@ -1,8 +1,10 @@
-import { t as tr, getLocale as uiLocale } from '../i18n.js';
+import {recordLabels} from '../OwnerRecordLabels.js';
+import { getLanguage, t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/components/HelpDialog.js
 // Boat help modal — mirrors dialog_boat_help.xml
 
 export function showBoatHelp() {
+    const portal = recordLabels(getLanguage());
   const backdrop = document.createElement('div');
   backdrop.className = 'help-backdrop';
 
@@ -41,6 +43,10 @@ export function showBoatHelp() {
       </div>
 
       <div class="help-divider"></div>
+
+      <h3 class="help-section-title">${portal('emailTitle')}</h3>
+      <p class="help-desc">${portal('emailHelp')}</p>
+      <p class="help-desc">${portal('emailSender')}</p>
 
       <h3 class="help-section-title">${tr("Tips")}</h3>
 

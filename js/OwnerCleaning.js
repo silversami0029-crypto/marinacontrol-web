@@ -8,7 +8,9 @@ export function ownerCleaning(element, language) {
     const choice = document.createElement('details');
     choice.className = 'general-cleaning';
     const title = document.createElement('summary');
-    title.textContent = serviceText(language, 'general');
+    const name = document.createElement('strong');
+    name.textContent = serviceText(language, 'general');
+    title.append(name);
     choice.append(title);
     choice.addEventListener('toggle', () => {
         if (combined && choice.open) element.querySelector('[data-guest-add]')?.click();
@@ -52,6 +54,7 @@ export function ownerCleaning(element, language) {
             combined = true;
             choice.append(element);
             parent.append(choice);
+            return choice;
         },
         placeHistory(parent, orders) {
             orderCount = orders;

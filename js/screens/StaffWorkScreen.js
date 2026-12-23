@@ -97,19 +97,94 @@ export function mountStaffWorkScreen(){
     screen.querySelector('[data-load-more]').innerHTML=cursor?button('more','Load more'):'';
     screen.querySelector('[data-work-action="more"]')?.addEventListener('click',()=>load(true));
   };
-  async function load(more=false){
-    if(loading||!current())return;loading=true;screen.querySelector('[data-load-status]').textContent=t('Loading…');
-    try{const result=await staffWork('LIST',more&&cursor?{cursor}:{});if(!current())return;rows=more?[...rows,...result.items]:result.items;cursor=result.nextCursor;crewLink=result.crewLink||null;assignmentChanged=!!result.assignmentChanged;render();screen.querySelector('[data-load-status]').textContent='';}
-    catch(error){if(current())screen.querySelector('[data-load-status]').textContent=t(error.message);}
-    finally{loading=false;}
-  }
+    let pages = 0;
+    let snapshot = '';
+    let pending = null;
+    const statusLine = screen.querySelector('[data-load-status]');
+    const workList = screen.querySelector('[data-work-list]');
+
+    async function load(more = false, background = false) {
+        if (!current()) return;
+        if (loading) {
+            if (!background) pending = more ? 'more' : 'refresh';
+            return;
+        }
+        if (more && !cursor) return;
+        loading = true;
+        if (!background || !pages) statusLine.textContent = t('Loading…');
+        workList.setAttribute('aria-busy', 'true');
+        try {
+            // Rebuild the loaded range from fresh cursors before replacing visible rows.
+            const limit = more ? 1 : Math.max(1, pages);
+            const items = more ? [...rows] : [];
+            let next = more ? cursor : null;
+            let total = more ? pages : 0;
+            let changed = more && assignmentChanged;
+            let link = null;
+            for (let page = 0; page < limit; page++) {
+                const result = await staffWork('LIST', next ? {cursor: next} : {});
+                if (!current()) return;
+                items.push(...result.items);
+                total++;
+                next = result.nextCursor;
+                link = result.crewLink || null;
+                changed ||= Boolean(result.assignmentChanged);
+                if (!next) break;
+            }
+            const signature = JSON.stringify([items, next, link, changed]);
+            pages = total;
+            statusLine.textContent = '';
+            if (signature === snapshot) return;
+            rows = items;
+            cursor = next;
+            crewLink = link;
+            assignmentChanged = changed;
+            snapshot = signature;
+            const focused = workList.contains(document.activeElement) ? document.activeElement.dataset.workId : null;
+            render();
+            if (focused) {
+                const target = Array.from(workList.querySelectorAll('[data-work-id]'))
+                    .find(button => button.dataset.workId === focused);
+                target?.focus({preventScroll: true});
+            }
+        } catch (error) {
+            if (!current()) return;
+            if (['functions/permission-denied', 'functions/unauthenticated'].includes(error.code)) {
+                rows = [];
+                crewLink = null;
+                assignmentChanged = false;
+                cursor = null;
+                pages = 0;
+                snapshot = '';
+                pending = null;
+                workList.replaceChildren();
+                screen.querySelector('[data-load-more]').replaceChildren();
+            }
+            statusLine.textContent = t(error.message);
+        } finally {
+            loading = false;
+            workList.removeAttribute('aria-busy');
+            if (pending && current()) {
+                const append = pending === 'more';
+                pending = null;
+                void load(append);
+            }
+        }
+    }
+
+    function refreshVisible() {
+        if (document.visibilityState === 'visible' && navigator.onLine && !document.querySelector('#modalRoot .sheet')) {
+            void load(false, true);
+        }
+    }
   screen.querySelector('[data-work-help]').onclick=()=>{closeHelp?.(true);closeHelp=showStaffWorkHelp(manage);};
   screen.querySelectorAll('[data-work-action]').forEach(b=>b.onclick=()=>{
     const action=b.dataset.workAction;
     if(action==='refresh')load(false);else if(action==='assign')openStaffWorkAssign({},()=>load(false));else if(action==='links')openStaffWorkLinks();else{mode=action;render();}
   });
   load(false).then(()=>{const id=new URLSearchParams(location.hash.split('?')[1]||'').get('workId');if(id&&current())openStaffWorkDetail(id,()=>load(false));});
-  const timer=setInterval(()=>{if(document.visibilityState==='visible'&&!document.querySelector('#modalRoot .sheet'))load(false);},30000);
+    const timer = setInterval(refreshVisible, 30000);
+    window.addEventListener('online', refreshVisible);
   const stop = store.subscribe(() => {
     if (!session()) {
       cleanup();
@@ -120,6 +195,7 @@ export function mountStaffWorkScreen(){
     alive = false;
     stop();
     clearInterval(timer);
+    window.removeEventListener('online', refreshVisible);
     closeHelp?.(true);
   };
 }

@@ -468,3 +468,49 @@ dialog.private-records::backdrop,
 #arrivalContent .private-records .private-heading h2:has(+ .info-btn + button) {
     margin-inline-end: 0;
 }
+
+.guest-header.member-brand {
+    justify-content: flex-start;
+    gap: 12px;
+    align-items: center;
+    overflow-wrap: anywhere;
+}
+
+.member-brand .member-logo {
+    display: grid;
+    max-width: 48%;
+}
+
+.member-brand img {
+    grid-area: 1 / 1;
+    max-width: 100%;
+    height: 48px;
+    object-fit: contain;
+}
+
+.private-records .mc-button:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.private-records .private-email-code {
+    --mc-button-width: 21em;
+}
+
+/* Cleaning rows move between the link view and the unlocked service panel. */
+#arrivalContent .general-cleaning > summary:not(:has(strong)),
+#arrivalContent [data-quotes] summary > strong {
+    font-weight: 900;
+}
+
+#arrivalContent .guest-service-card .guest-service-heading:has(> .private-green) {
+    display: block;
+}
+
+#arrivalContent .guest-service-card .guest-service-heading > .private-green {
+    display: block;
+    margin-block: 1em;
+    font-size: 1.17em;
+    font-weight: 700;
+    color: var(--color-success, #3dd68c);
+}
