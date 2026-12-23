@@ -10,7 +10,7 @@ const regularOrder = {
     service: {id: 'wash', name: 'Wash', mode: 'fixed', total: 1500, amountMinor: 1500, digits: 2, currency: 'EUR'},
     series: {id: 'regular', frequency: 'weekly', end: '2032-01-08', dates: ['2032-01-01', '2032-01-08']}
 };
-window.mock = async () => ({data:{clientId:5, rows:[example], offers:[example], requests:[regularOrder], services:[
+window.mock = async () => ({data:{clientId:5, rows:[example], offers:[example], requests:[regularOrder, ...visits], services:[
     {name:'Deck wash',id:'wash',active:true,visible:true,category:'Cleaning',description:'Wash',mode:'quote',availability:'Daily'}
 ]}});
 const find = selector => document.querySelector(selector);
@@ -75,11 +75,34 @@ function check(panel, screen) {
     }
 }
 
+const visitDates = ['2027-01-04', '2027-01-18', '2027-02-01', '2027-02-15',
+    '2027-03-01', '2027-03-15', '2027-03-29'];
+const visits = [0, 3, 5, 2, 1, 6, 4].map(index => ({
+    ...regularOrder, id: 'wash-' + index, status: 'accepted', job: 'SCHEDULED',
+    taskDocId: 'task-' + index, preferred: visitDates[index],
+    series: {id: 'wash-0', dates: visitDates, frequency: 'fortnightly', end: visitDates[6]},
+    quote: {total: 1500, proposed: visitDates[index]}
+}));
+
+function verifyVisits(root) {
+    const cards = [...root.querySelectorAll('[data-quotes] [data-job=SCHEDULED]')];
+    const format = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : lang,
+        {day: '2-digit', month: '2-digit', year: 'numeric'});
+    if (cards.length !== visitDates.length) throw Error('Expected seven scheduled washes');
+    visitDates.forEach((date, index) => {
+        const expected = format.format(new Date(date + 'T12:00:00'));
+        if (!cards[index].textContent.includes(expected)) throw Error('Incorrect visit order at ' + expected);
+        if (page === 'staff' && !cards[index].querySelector('.mc-button--primary')) {
+            throw Error('Missing crew assignment for ' + expected);
+        }
+    });
+}
+
 let portalChecks = 0;
 let staffWorkChecks = 0;
 if (page === 'owner') {
     const {checkMemberPortal} = await import('./member-portal.js');
-    const result = await checkMemberPortal(lang, waitFor);
+    const result = await checkMemberPortal(lang, waitFor, visits, verifyVisits);
     portalChecks = result.count;
     for (const issue of result.issues) issues.add('Member portal: ' + issue);
     const {createGuestServicePanel} = await import('./js/GuestBookingServices.js');
@@ -157,6 +180,7 @@ if (page === 'owner') {
         }
         if (screen === 'Requests') {
             for (const fold of panel.querySelectorAll('details')) fold.open = true;
+            verifyVisits(panel);
             const offer = panel.querySelector('[data-quotes] [name=proposed]');
             if (!offer?.readOnly || !offer.form.elements.amount.readOnly ||
                 !panel.querySelector('[data-quotes] .private-actions button')) throw Error('Missing staff series terms');

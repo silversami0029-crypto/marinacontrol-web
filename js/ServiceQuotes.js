@@ -17,6 +17,25 @@ const jobLabels = {
     COMPLETED: ["Completed", "Terminé", "Completado", "Completato", "Tamamlandı", "Ολοκληρώθηκε", "مكتملة"]
 };
 
+// Keep unrelated requests in their original positions, including the staff priority order.
+function orderVisits(requests) {
+    const ordered = requests.slice();
+    const positions = new Map();
+    requests.forEach((row, index) => {
+        if (!row.series?.id || !row.quote?.proposed) return;
+        if (!positions.has(row.series.id)) positions.set(row.series.id, []);
+        positions.get(row.series.id).push(index);
+    });
+    for (const indices of positions.values()) {
+        const visits = indices.map(index => requests[index]);
+        visits.sort((a, b) => a.quote.proposed.localeCompare(b.quote.proposed));
+        indices.forEach((index, offset) => {
+            ordered[index] = visits[offset];
+        });
+    }
+    return ordered;
+}
+
 export function serviceQuotes(options) {
     const {root, language, staff, add, heading, control, promptBox, common, failure, request, current} = options;
     const index = ['en', 'fr', 'es', 'it', 'tr', 'el', 'ar'].indexOf(language);
@@ -407,7 +426,7 @@ export function serviceQuotes(options) {
             dates.push(...(row.job ? [row.preferred] : row.series.dates));
             cancellable.set(row.series.id, dates);
         }
-        const requests = data.requests.map(row => {
+        const requests = orderVisits(data.requests).map(row => {
             if (!row.series || ['cancelled', 'declined'].includes(row.status)) return row;
             const dates = cancellable.get(row.series.id);
             if (!dates || !dates.includes(row.preferred)) return row;

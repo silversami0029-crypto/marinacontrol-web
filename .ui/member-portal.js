@@ -6,7 +6,7 @@ import {createGuestServicePanel} from './js/GuestBookingServices.js';
 import {ownerRenewals} from './js/RenewalView.js';
 import {serviceText} from './js/ServiceNavigation.js';
 
-export async function checkMemberPortal(lang, waitFor) {
+export async function checkMemberPortal(lang, waitFor, visits, verifyVisits) {
     const issues = [];
     let count = 0;
     function verify(ok, message) {
@@ -48,7 +48,7 @@ export async function checkMemberPortal(lang, waitFor) {
                 id: 'repeat', revision: 2, service: recurring, preferred: '2032-01-31', status: 'quoted',
                 series: {id: 'repeat', frequency: 'monthly', end: '2032-02-29', dates: ['2032-01-31', '2032-02-29']},
                 quote: {total: 1500, proposed: '2032-01-31'}
-            }], completedCleaning: [earlier]},
+            }, ...visits], completedCleaning: [earlier]},
             PRIVATE_ACCOUNT: {contact: {name: '', email: '', phone: ''}},
             PRIVATE_INVOICES: {invoices: []},
             PRIVATE_LOCK: {locked: true},
@@ -98,6 +98,7 @@ export async function checkMemberPortal(lang, waitFor) {
         await waitFor('.general-cleaning summary');
 
         const type = ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'color'];
+        verifyVisits(document);
         const menu = find('[data-quote-key] summary');
         const title = find('.general-cleaning summary');
         compare(title.querySelector('strong') || title, find('[data-quote-key] summary strong'), 'Cleaning title', type);
