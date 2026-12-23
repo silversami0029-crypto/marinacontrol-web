@@ -14,6 +14,9 @@ These rules apply throughout the repository.
 
 ## Development process
 
+- Read FEATURES.md, TESTING.md and ROADMAP.md before proposing or implementing work. Check the relevant source and working tree for changes since the last entry.
+- Keep those records current as features, verification evidence, decisions and release status change. Preserve prior evidence and distinguish local work from deployed behaviour.
+- Own regression testing. Reuse prior evidence and automate checks for changed paths. Do not ask the user to repeat verified workflows. Request user input only for genuinely new product decisions or verification that requires user access, and explain the specific gap.
 - Inspect existing functionality before proposing changes.
 - Preserve existing functionality and business logic.
 - Reuse existing components, styling and interaction patterns.
