@@ -62,6 +62,17 @@
     margin: 0 0 12px;
 }
 
+#mc-trips .bs-message {
+    margin: 1em 0;
+    white-space: pre-wrap;
+    min-height: 24px;
+    color: #9fd8ff;
+}
+
+:root:is([data-appearance="light"], [data-appearance="ocean"]) #mc-trips .bs-message {
+    color: var(--color-accent);
+}
+
 .mc-work-panel .mc-work-tools:empty,
 .mc-work-panel .bs-message:empty,
 .mc-work-panel .mc-catalogue > [role="status"]:empty {

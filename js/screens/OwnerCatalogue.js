@@ -2,6 +2,7 @@ import {serviceText} from '../ServiceNavigation.js';
 import {attachChoice, choiceLabel} from '../CatalogueChoices.js';
 import {esc} from '../utils.js';
 import {labels} from './OwnerCatalogueLabels.js';
+import {t} from '../i18n.js';
 
 export function attachCatalogue(sheet, request, language) {
     const index = ['en', 'fr', 'es', 'it', 'tr', 'el', 'ar'].indexOf(language);
@@ -22,6 +23,8 @@ export function attachCatalogue(sheet, request, language) {
     const list = panel.querySelector('[data-list]');
     const form = panel.querySelector('form');
     const message = panel.querySelector('[role=status]');
+    const progress = sheet.querySelector('[data-status]');
+    const refreshButton = panel.querySelector('[data-cmd=refresh]');
     const add = panel.querySelector('[data-cmd=add]');
     let state;
     let draft;
@@ -63,10 +66,14 @@ export function attachCatalogue(sheet, request, language) {
             </article>`).join('') || `<p>${label('empty')}</p>`;
     }
 
-    async function refresh() {
+    async function refresh(background = false) {
         if (reading || saving || !panel.isConnected) return;
         const token = generation;
         reading = true;
+        if (!background) {
+            progress.textContent = t('Loading…');
+            refreshButton.disabled = true;
+        }
         try {
             const next = await request('CATALOGUE_LIST');
             if (token !== generation || !panel.isConnected) return;
@@ -79,6 +86,10 @@ export function attachCatalogue(sheet, request, language) {
             if (token === generation) message.textContent = label('error');
         } finally {
             reading = false;
+            if (!background) {
+                progress.textContent = '';
+                refreshButton.disabled = false;
+            }
         }
     }
 
@@ -194,7 +205,7 @@ export function attachCatalogue(sheet, request, language) {
     };
     refresh();
     const timer = setInterval(() => {
-        if (!document.hidden) refresh();
+        if (!document.hidden) refresh(true);
     }, 60000);
     return () => clearInterval(timer);
 }

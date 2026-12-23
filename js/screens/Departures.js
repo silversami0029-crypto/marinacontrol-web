@@ -2,7 +2,7 @@ import {confirmReturn} from '../ReturnConfirmation.js';
 import {getFunctions, httpsCallable} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
 import {app} from '../firebase.js';
 import {store} from '../store.js';
-import {getLanguage} from '../i18n.js';
+import {getLanguage, t} from '../i18n.js';
 import {esc} from '../utils.js';
 import {tripLabels, displayTime} from '../TripLabels.js';
 import {canManageBoatServices} from './BoatServiceRequests.js';
@@ -27,8 +27,10 @@ export function showDepartures() {
         <button class="mc-button mc-button--secondary" data-refresh>${label('refresh')}</button>
         <span>${label('zone')} · ${esc(zone)}</span>
     </div>
-    <div role="status"></div>`;
-    const body = dialog.querySelector('[role=status]');
+    <p class="bs-message" data-status role="status"></p>
+    <div role="status" data-trips></div>`;
+    const progress = dialog.querySelector('[data-status]');
+    const body = dialog.querySelector('[data-trips]');
     const refresh = dialog.querySelector('[data-refresh]');
     const current = () => dialog.open && uid === store.authUser?.uid
         && clientId === Number(store.activeClientId) && canManageBoatServices();
@@ -100,15 +102,19 @@ export function showDepartures() {
         }
     }
 
-    async function load(row) {
+    async function load(row, background = false) {
         if (!current() || (busy && !row)) return;
         const attempt = ++generation;
         busy = true;
         refresh.disabled = true;
+        progress.textContent = '';
+        const loadingTimer = background || row ? null : setTimeout(() => {
+            if (attempt === generation && current()) progress.textContent = t('Loading…');
+        }, 300);
         if (row || !body.hasChildNodes()) {
             clearTimeout(deadlineTimer);
             displayed = [];
-            body.textContent = '…';
+            body.textContent = row ? '…' : '';
         }
         try {
             if (row) {
@@ -126,7 +132,9 @@ export function showDepartures() {
                 body.textContent = label('error');
             }
         } finally {
+            clearTimeout(loadingTimer);
             if (attempt === generation) {
+                progress.textContent = '';
                 busy = false;
                 refresh.disabled = false;
             }
@@ -141,7 +149,7 @@ export function showDepartures() {
     function syncList() {
         if (!current() || document.hidden) return;
         updateDeadlines();
-        if (!confirming) load();
+        if (!confirming) load(null, true);
     }
 
     const timer = setInterval(syncList, 60000);

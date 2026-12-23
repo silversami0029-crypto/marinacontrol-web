@@ -104,6 +104,7 @@ if (page === 'owner') {
     const {checkStaffWork} = await import('./staff-work.js');
     staffWorkChecks = await checkStaffWork(waitFor);
     const services = await import('./js/screens/BoatServiceRequests.js');
+    const {t} = await import('./js/i18n.js');
     const {showDepartures} = await import('./js/screens/Departures.js');
     const {showRenewals} = await import('./js/RenewalDesk.js');
     const tests = [
@@ -112,16 +113,72 @@ if (page === 'owner') {
         ['Departures',showDepartures,'#mc-trips article button'],
         ['Renewals',showRenewals,'#mc-renewals article button']
     ];
+    const requestStyles = new Map();
+    function checkLoading(status, screen) {
+        if (!status?.getClientRects().length || status.textContent !== t('Loading…')) {
+            throw Error(screen + ' missing visible loading status');
+        }
+        for (const theme of ['dark', 'light', 'ocean']) {
+            document.documentElement.dataset.appearance = theme;
+            const style = getComputedStyle(status);
+            const appearance = [style.fontFamily, style.fontSize, style.fontWeight, style.color,
+                style.lineHeight, style.whiteSpace, style.textAlign, style.margin, style.padding].join('|');
+            if (!requestStyles.has(theme)) requestStyles.set(theme, appearance);
+            if (appearance !== requestStyles.get(theme) || status.scrollWidth > status.clientWidth) {
+                throw Error(screen + '/' + theme + ' loading style or width mismatch ' + appearance + ' / ' + requestStyles.get(theme));
+            }
+        }
+    }
+
     for (const [screen,open,selector] of tests) {
         open();
+        const serviceSheet = screen === 'Requests' || screen === 'Catalogue';
+        if (serviceSheet) checkLoading(find('.marina-services [data-status][role=status]'), screen);
+        if (screen === 'Departures' && find('#mc-trips [data-status]').textContent) {
+            throw Error('Departures flashed loading on open');
+        }
         const action = await waitFor(selector);
         const panel = action.closest('.mc-work-panel');
+        if (serviceSheet) {
+            const status = panel.querySelector('[data-status]');
+            const control = screen === 'Requests' ? '[data-action=refresh]' : '[data-cmd=refresh]';
+            const refresh = panel.querySelector(control);
+            if (status.textContent) throw Error(screen + ' loading status stayed after load');
+            refresh.click();
+            checkLoading(status, screen);
+            if (!refresh.disabled || !action.isConnected) throw Error(screen + ' refresh enabled or rows cleared');
+            await waitFor('.marina-services ' + control + ':enabled');
+            if (status.textContent) throw Error(screen + ' loading status stayed after refresh');
+        }
         if (screen === 'Requests') {
             for (const fold of panel.querySelectorAll('details')) fold.open = true;
         }
+        if (screen === 'Departures') {
+            const status = panel.querySelector('[data-status]');
+            const refresh = panel.querySelector('[data-refresh]');
+            const original = window.mock;
+            let release;
+            const pending = new Promise(resolve => { release = resolve; });
+            window.mock = async (...args) => {
+                await pending;
+                return original(...args);
+            };
+            try {
+                refresh.click();
+                if (status.textContent || !refresh.disabled) throw Error('Departures refresh delay missing');
+                await waitFor('#mc-trips [data-status]:not(:empty)');
+                checkLoading(status, screen);
+                if (!action.isConnected) throw Error('Departures cleared rows during refresh');
+            } finally {
+                window.mock = original;
+                release();
+            }
+            await waitFor('#mc-trips [data-refresh]:enabled');
+            if (status.textContent) throw Error('Departures loading status stayed after refresh');
+        }
         check(panel, screen);
         if (screen === 'Catalogue') {
-            action.click();
+            find(selector).click();
             await waitFor('[data-cmd=cancel]');
             check(panel, 'Editor');
             find('[data-cmd=cancel]').click();

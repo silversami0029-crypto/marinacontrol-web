@@ -295,7 +295,7 @@ function openServices(boat, reference, catalogue) {
     if (busy || closed) return;
     assignmentVersion += 1;
     lock(true);
-    status.textContent = '';
+    status.textContent = action ? '' : t('Loading…');
     let committed = false;
     try {
       if (action === 'CREATE_LINK' && store.activeRole === 'admin') {
