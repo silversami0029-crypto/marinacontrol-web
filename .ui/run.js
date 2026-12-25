@@ -495,4 +495,28 @@ async function checkColourLayers() {
 }
 
 await checkColourLayers();
+if (page === 'staff') {
+    localStorage.removeItem('mc_cookie_consent_v1');
+    await import('./js/cookie-consent.js');
+    document.querySelector('.mc-consent-actions [data-act="reject"]').click();
+    const icon = document.querySelector('button.mc-cookie-fab');
+    const style = getComputedStyle(icon);
+    const bounds = icon.getBoundingClientRect();
+    const glyph = icon.querySelector('svg').getBoundingClientRect();
+    const white = 'rgb(255, 255, 255)';
+    const checks = {
+        circle: bounds.width === 54 && bounds.height === 54 && style.borderRadius === '50%',
+        outline: style.borderTopWidth === '2px' && style.borderTopColor === white,
+        colour: style.color === white && style.backgroundColor === 'rgb(4, 34, 50)',
+        size: glyph.width === 32 && glyph.height === 32,
+        centred: glyph.left === bounds.left + 11 && glyph.top === bounds.top + 11,
+        accessible: icon.tabIndex === 0 && !!icon.getAttribute('aria-label')
+    };
+    icon.click();
+    checks.reopens = document.querySelectorAll('.mc-consent-actions button.mc-button').length === 3;
+    for (const [name, passed] of Object.entries(checks)) {
+        count++;
+        if (!passed) issues.add('Cookie icon ' + name);
+    }
+}
 parent.postMessage({count,portalChecks,staffWorkChecks,errors:[...issues]},location.origin);

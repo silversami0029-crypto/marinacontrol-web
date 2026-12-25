@@ -39,6 +39,9 @@ function inventory() {
             }
             for (const match of source.matchAll(/createElement\(\s*['"]button['"]\s*\)/g)) {
                 const nearby = source.slice(match.index, match.index + 400);
+                const cookieIcon = file === 'js/cookie-consent.js' &&
+                    /^createElement\("button"\);\s*btn\.type = "button";\s*btn\.className = "mc-cookie-fab";/.test(nearby);
+                if (cookieIcon) continue;
                 if (!/mc-button|info-btn|icon-btn|filter-chip|sheet-close-button|record-toggle/.test(nearby)) flag('unclassified dynamic button');
             }
         }

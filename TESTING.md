@@ -1,5 +1,11 @@
 # MarinaControl verification history
 
+## WebApp cookie settings icon (local)
+
+Both runs of `npm test` passed with 3,248 button and accessibility checks, 1,764 portal checks and 140 Staff Work checks. The local Chrome staff fixture loads the WebApp consent script, rejects optional cookies and reopens settings. Seven languages at 390 and 1366 pixels cover the 54 px circle, white outline, colours, centred 32 px glyph, keyboard focusability, accessible label and three standard dialog buttons.
+
+Adding `mc-button` back to the floating icon in an isolated copy failed all 14 cases on shape, outline, colour and centring. No live analytics or deployment tested.
+
 Use this evidence with [FEATURES.md](FEATURES.md) and [ROADMAP.md](ROADMAP.md). Recheck changed behaviour locally. Record the environment, outcomes and remaining limits with each update. Never record private links, codes, customer details or credentials here.
 
 ## Prior evidence from the user
