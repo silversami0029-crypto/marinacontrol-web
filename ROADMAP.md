@@ -8,9 +8,25 @@ Last reviewed 23 December 2026. See [existing features](FEATURES.md) and [verifi
 | MDL Marinas | Visitor berthing, service requests, staff-managed renewals, documents, account updates and member invoicing already exist. Keep benefits on the public website. |
 | Phase 6A | Member Portal signed off by the user. Retain staff code fallback and optional marina-owned sender domains. |
 | Phase 6B | Fixed-price recurring services implemented. Staff retain control of scheduling and Finance retains control of invoicing. See TESTING.md for release evidence and limits. |
-| Remaining commercial research | Compare packages, contractor arrangements and service reporting with existing functionality before making any proposal. These are research questions, not confirmed gaps. |
-| D-Marin | Investigate smart utilities and customer experience after the commercial review. Account for existing utility billing. |
+| MDL commercial review | Next priority. Resolve the three questions below before proposing development. |
+| Phase 6C | Not started. Await MDL answers and confirm a commercial need beyond existing functionality. |
+| D-Marin customer experience | Review after MDL. Compare bookings, renewals, check-in and payments with existing features. |
+| D-Marin smart utilities | Defer sensor readings, real-time monitoring and remote pedestal control until the relevant API documentation is available. Keep existing utility billing in place. |
 | Deferred | Automatic berth renewals, recurring variable-price quotations and Android changes. |
+
+## MDL commercial questions
+
+1. Would a fixed-price recurring catalogue entry cover packages such as Winter Care, or must members see multiple services grouped into one offer?
+2. Which breakdowns does Revenue Summary already cover, and which does the operator need by category, recurring versus one-off work, or completed but unpaid services?
+3. Are there external contractors ready to onboard who require commission tracking?
+
+If the catalogue and reports meet current needs and no contractor requirement exists, close the MDL review and move to D-Marin customer experience.
+
+## Sales Partner Portal — deferred
+
+Revisit when enquiries through the public Careers page show enough demand to manage sales partnerships in MarinaControl. Keep the MDL commercial review as the next priority.
+
+Consider partner registration and approval, recording who introduced each marina, tracking leads through demos and negotiations, calculating commission on closed deals and showing partners their payment history.
 
 ## Release record
 

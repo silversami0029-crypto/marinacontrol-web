@@ -6231,3 +6231,6 @@ body:not(.drawer-page-hidden) .bottomnav {
 #fabAddBoat { translate: -24px 0 !important; }
 
 
+#screen.rp-screen .rp-body .sheet-item {
+  color: var(--color-text-primary);
+}
