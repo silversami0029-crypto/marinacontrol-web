@@ -17,7 +17,7 @@
     .mc-consent-actions button { min-height: 44px; padding: 8px 10px; border-radius: 8px; border: 1px solid #303a46; background: #1c222a; color: #f1f3f5; font: inherit; font-weight: 700; font-size: .82rem; cursor: pointer; }
     .mc-consent-actions button:hover { background: #222a34; }
     .mc-consent-actions button.primary { background: #369eff; color: #07131e; border-color: #369eff; }
-.mc-cookie-fab { position: fixed; left: calc(var(--mc-sidebar-width, 252px) + 18px); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 9998; width: 54px; height: 54px; display: grid; place-items: center; border-radius: 50%; border: 2px solid #ffffff; background: #042232; color: #ffffff; cursor: pointer; box-shadow: 0 3px 14px #031c3540; }
+.mc-cookie-fab { position: fixed; left: calc(var(--mc-sidebar-width, 252px) + 52px); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 9998; width: 54px; height: 54px; display: grid; place-items: center; border-radius: 50%; border: 2px solid #ffffff; background: #042232; color: #ffffff; cursor: pointer; box-shadow: 0 3px 14px #031c3540; }
 .mc-cookie-fab:hover { background: #06314a; }
 .mc-cookie-fab svg { width: 32px; height: 32px; display: block; }
     .mc-cookie-fab:hover { background: #1c222a; }
