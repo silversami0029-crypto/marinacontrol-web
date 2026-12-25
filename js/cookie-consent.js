@@ -74,9 +74,9 @@
           <label for="mcConsentAnalytics"><strong>Statistics</strong><span>Google Analytics — anonymous traffic measurement.</span></label>
         </div>
         <div class="mc-consent-actions">
-          <button type="button" data-act="save">Save preferences</button>
-          <button type="button" data-act="accept" class="primary">Accept all</button>
-          <button type="button" data-act="reject">Reject all</button>
+     <button type="button" data-act="save" class="mc-button">Save preferences</button>
+<button type="button" data-act="accept" class="primary mc-button">Accept all</button>
+<button type="button" data-act="reject" class="mc-button">Reject all</button>
         </div>
       </div>`;
     document.body.appendChild(wrap);
@@ -97,7 +97,7 @@
     if (document.querySelector(".mc-cookie-fab")) return;
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "mc-cookie-fab";
+    btn.className = "mc-cookie-fab mc-button";
     btn.setAttribute("aria-label", "Cookie settings");
     btn.setAttribute("title", "Cookie settings");
     btn.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
