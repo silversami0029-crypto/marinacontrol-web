@@ -17,7 +17,7 @@ import {app, db} from '../firebase.js';
 import {getFunctions, httpsCallable} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
 import {memberRevenue, revenueLabel} from './MemberRevenue.js';
 
-const TABS = ['Unpaid', 'Expiring', 'Occupancy', 'Revenue', 'Inspections', 'Daily Report'];
+const TABS = ['Unpaid', 'Expiring', 'Occupancy', 'Revenue', 'Inspections', 'Daily Operations'];
 let dailyRows = [];
 let reportGeneration = 0;
 let stopDocumentReports = null;
@@ -193,23 +193,20 @@ async function renderDailyReport(generation) {
     const inspected = new Set(inspections.filter(row => row.completed && today(row.inspectionDate)
       && ids.has(Number(row.berthId))).map(row => Number(row.berthId)));
     const stays = bookings.filter(row => ['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT'].includes(row.status));
-    const summary = summarizeCurrentBerths(berths, activeBerthBookings(bookings, now.getTime()));
     const heading = [store.activeMarina?.name, now.toLocaleDateString(uiLocale())].join(' · ');
     dailyRows = [
       { left: heading, right: '' },
       { left: tr('Arrivals'), right: stays.filter(row => today(row.arrivalDate)).length },
       { left: tr('Departures'), right: stays.filter(row => today(row.departureDate)).length },
-      { left: tr('Occupied'), right: summary.occupied },
-      { left: tr('Available'), right: summary.available },
-      { left: tr('Maintenance'), right: summary.maintenance },
       { left: tr('Inspected today'), right: inspected.size },
       { left: tr('Remaining'), right: ids.size - inspected.size }
     ];
-    body.innerHTML = `<div class="rp-summary">${dailyRows.map(row => `
-      <div class="rp-summary-row">
-        <div class="rp-summary-label">${escapeHtml(row.left)}</div>
-        <div class="rp-summary-value">${row.right}</div>
-      </div>`).join('')}</div>`;
+    body.innerHTML = `<div class="rp-summary">${dailyRows.map((row, i) => i === 0
+      ? `<div class="rp-section-title">${escapeHtml(row.left)}</div>`
+      : `<div class="rp-status-row">
+           <span class="rp-status-label">${escapeHtml(row.left)}</span>
+           <span class="rp-status-amount">${row.right}</span>
+         </div>`).join('')}</div>`;
     document.getElementById('rpExport').disabled = false;
   } catch (error) {
     if (current()) body.textContent = tr('Failed to load');
@@ -359,7 +356,15 @@ function renderUnpaid() {
     <div class="rp-summary">
       <div class="rp-summary-row">
         <div class="rp-summary-label">${tr("Total Outstanding")}</div>
-        <button class="rp-info-icon" id="rpHelpIcon" aria-label="${tr("Help")}">ⓘ</button>
+        <button class="rp-info-icon" id="rpHelpIcon" aria-label="${tr("Help")}">
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+       stroke="currentColor" stroke-width="1.8"
+       stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9"/>
+    <line x1="12" y1="11" x2="12" y2="16"/>
+    <circle cx="12" cy="7.5" r="0.8" fill="currentColor"/>
+  </svg>
+</button>
       </div>
       <div class="rp-summary-value">${fmtMoney(total)}</div>
     </div>
@@ -453,7 +458,15 @@ function renderExpiring() {
     <div class="rp-summary">
       <div class="rp-summary-row">
         <div class="rp-summary-label">${tr("Total Expiring")}</div>
-        <button class="rp-info-icon" id="rpHelpIcon" aria-label="${tr("Help")}">ⓘ</button>
+        <button class="rp-info-icon" id="rpHelpIcon" aria-label="${tr("Help")}">
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+       stroke="currentColor" stroke-width="1.8"
+       stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9"/>
+    <line x1="12" y1="11" x2="12" y2="16"/>
+    <circle cx="12" cy="7.5" r="0.8" fill="currentColor"/>
+  </svg>
+</button>
       </div>
       <div class="rp-summary-value">${expiring.length}</div>
     </div>
@@ -523,7 +536,15 @@ function renderOccupancy() {
     <div class="rp-summary">
       <div class="rp-summary-row">
         <div class="rp-summary-label">${tr("Occupancy Rate")}</div>
-        <button class="rp-info-icon" id="rpHelpIcon" aria-label="${tr("Help")}">ⓘ</button>
+        <button class="rp-info-icon" id="rpHelpIcon" aria-label="${tr("Help")}">
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+       stroke="currentColor" stroke-width="1.8"
+       stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9"/>
+    <line x1="12" y1="11" x2="12" y2="16"/>
+    <circle cx="12" cy="7.5" r="0.8" fill="currentColor"/>
+  </svg>
+</button>
       </div>
       <div class="rp-summary-value">${rate.toFixed(1)}%</div>
       <div class="rp-summary-label">${tr("Date")}: ${escapeHtml(fmtDate(occupancy.viewedAt))}</div>
@@ -723,11 +744,19 @@ function renderRevenue() {
       </select>
     </div>
 
-    ${members ? '</div><section id="rpMemberRevenue" aria-live="polite"></section>' : `
+${members ? '</div><section id="rpMemberRevenue" aria-live="polite"></section>' : `
     <div class="rp-summary">
       <div class="rp-summary-row">
         <div class="rp-summary-label">${tr("Total Revenue")}</div>
-        <button class="rp-info-icon" id="rpHelpIcon" aria-label="${tr("Help")}">ⓘ</button>
+        <button class="rp-info-icon" id="rpHelpIcon" aria-label="${tr("Help")}">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+               stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/>
+            <line x1="12" y1="11" x2="12" y2="16"/>
+            <circle cx="12" cy="7.5" r="0.8" fill="currentColor"/>
+          </svg>
+        </button>
       </div>
       <div class="rp-summary-value">${fmtMoney(total)}</div>
     </div>
@@ -900,7 +929,7 @@ async function downloadReport(tab, generation, snapshot) {
     await downloadOccupancy(jsPDF, snapshot, generation);
     return;
   }
-  const titles = ['Unpaid Invoices', 'Expiring Documents', 'Occupancy', 'Revenue', 'Inspections', 'Daily Report'];
+  const titles = ['Unpaid Invoices', 'Expiring Documents', 'Occupancy', 'Revenue', 'Inspections', 'Daily Operations'];
   const title = titles[tab] || itUI('Report');
   const generated = new Date().toLocaleString(uiLocale());
 

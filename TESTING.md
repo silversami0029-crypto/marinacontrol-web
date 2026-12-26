@@ -1,5 +1,9 @@
 # MarinaControl verification history
 
+## Daily Operations translations (local)
+
+Chrome regression checks in `npm test` verified the sidebar, Export Data entry, active report tab and four daily row labels in English, Italian, Spanish, French, Turkish, Greek and Arabic at 390 and 1366 pixels with fixture data. Restoring the old sidebar key in an isolated copy failed all 14 staff cases. Hosted behaviour and rendered Daily Operations PDFs were not tested.
+
 ## Phase 6C.2 — Member Services revenue (local)
 
 - Browser regression suite `npm test` passed with 5,250 general checks including reporting, 1,764 member portal checks and 140 Staff Work checks. The real Reports screen was mounted with simulated Firebase data at 390 and 1366 pixels in seven languages. The Export Data link, default category, Member Services selection, return to General, Help, date filtering and empty state were exercised.

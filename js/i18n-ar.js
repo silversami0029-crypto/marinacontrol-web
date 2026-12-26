@@ -1320,7 +1320,7 @@ export const arabicLabels = {
   "Refresh the WebApp to load the updated marina list.": "(أعيدوا تشغيل موقع (ويب أيب لتحميل قائمة المرفأ المستكملة",
   "Release space": "حيز الإطلاق",
   "Release the vessel before deleting this berth.": "أطلقوا سراح السفينة قبل أن يزيلوا هذه المساحة المزروعة.",
-  "Remaining": "البقـاء",
+  "Remaining": "المتبقي",
   "Removal reviewed:": "إعادة النظر:",
   "Remove label": "إزالة التسمية",
   "Remove line": "خط الإزالة",

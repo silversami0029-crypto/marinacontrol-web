@@ -2,7 +2,7 @@ import {mountReportsScreen, unmountReportsScreen} from './js/screens/ReportsScre
 import {revenueLabel} from './js/screens/MemberRevenue.js';
 import {store} from './js/store.js';
 import {money} from './js/util/BillingCurrency.js';
-import {getLocale} from './js/i18n.js';
+import {getLanguage, getLocale} from './js/i18n.js';
 
 export async function checkRevenue(waitFor) {
     let count = 0;
@@ -51,6 +51,25 @@ export async function checkRevenue(waitFor) {
         control.value = value;
         control.dispatchEvent(new Event('change'));
     };
+    location.hash = '#/reports?view=export';
+    await mountReportsScreen();
+    const [title, ...expected] = {
+        en: ['Daily Operations', 'Arrivals', 'Departures', 'Inspected today', 'Remaining'],
+        fr: ['Opérations quotidiennes', 'Arrivées', 'Départs', 'Inspectés aujourd’hui', 'Restants'],
+        es: ['Operaciones diarias', 'Llegadas', 'Salidas', 'Inspeccionados hoy', 'Restantes'],
+        it: ['Operazioni giornaliere', 'Arrivi', 'Partenze', 'Ispezionati oggi', 'Rimanenti'],
+        tr: ['Günlük operasyonlar', 'Varışlar', 'Ayrılışlar', 'Bugün denetlenenler', 'Kalan'],
+        el: ['Ημερήσιες λειτουργίες', 'Αφίξεις', 'Αναχωρήσεις', 'Επιθεωρήθηκαν σήμερα', 'Απομένουν'],
+        ar: ['العمليات اليومية', 'الوصول', 'المغادرة', 'تم تفتيشها اليوم', 'المتبقي']
+    }[getLanguage()];
+    verify(window.dailySidebar === title, 'daily sidebar ' + window.dailySidebar);
+    const daily = screen.querySelectorAll('.sheet-item')[5];
+    verify(daily.textContent === title, 'daily export menu');
+    daily.click();
+    await mountReportsScreen();
+    verify(screen.querySelector('[data-rp-tab="5"].is-active')?.textContent === title, 'daily tab');
+    const actual = [...screen.querySelectorAll('.rp-status-label')].map(row => row.textContent);
+    verify(JSON.stringify(actual) === JSON.stringify(expected), 'daily rows ' + actual.join(', '));
     location.hash = '#/reports?view=export';
     await mountReportsScreen();
     screen.querySelectorAll('.sheet-item')[3].click();

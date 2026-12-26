@@ -369,6 +369,7 @@ if (page === 'owner') {
     if (find('.marina-services')) throw Error('Unauthorised portal access');
     sessionStore.activeRole = 'admin';
     initDrawer();
+    window.dailySidebar = find('[data-item-id=daily-report] .drawer-item-label')?.textContent;
     find('[data-section=customers] .drawer-section-header').click();
     const entry = find(shortcut);
     if (entry?.querySelector('.drawer-item-label').textContent !== portalTitle) throw Error('Missing Members shortcut');

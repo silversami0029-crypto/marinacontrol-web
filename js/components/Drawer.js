@@ -111,7 +111,7 @@ const SECTIONS = [
     icon: ICONS.reports,
     items: [
       { id: 'inspection-report', label: 'Inspections', route: '#/reports?tab=4' },
-      { id: 'daily-report', label: 'Daily Report',     route: '#/reports?tab=5' },
+      { id: 'daily-report', label: 'Daily Operations', route: '#/reports?tab=5' },
       { id: 'operations-trends', label: 'Operations Trends', route: '#/operations-trends' },
       { id: 'occupancy',    label: 'Occupancy Trends', route: '#/reports?tab=2' },
       { id: 'expiring-docs', label: 'Expiring Docs',    route: '#/reports?tab=1' },

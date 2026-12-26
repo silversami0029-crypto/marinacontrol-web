@@ -15,6 +15,10 @@ Last reviewed 23 December 2026. See [existing features](FEATURES.md) and [verifi
 | D-Marin smart utilities | Defer sensor readings, real-time monitoring and remote pedestal control until the relevant API documentation is available. Keep existing utility billing in place. |
 | Deferred | Automatic berth renewals, recurring variable-price quotations and Android changes. |
 
+## Daily Operations labels
+
+Keep the existing route and four activity rows. Verify the translated sidebar entry, report tab, export menu and row labels across seven languages. Keep Occupancy separate.
+
 ## Phase 6C.2 acceptance criteria
 
 - Both Revenue entry points use one category option. Keep All Categories as default and preserve General, accounting classifications and existing reporting.
