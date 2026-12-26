@@ -10,7 +10,7 @@ const regularOrder = {
     service: {id: 'wash', name: 'Wash', mode: 'fixed', total: 1500, amountMinor: 1500, digits: 2, currency: 'EUR'},
     series: {id: 'regular', frequency: 'weekly', end: '2032-01-08', dates: ['2032-01-01', '2032-01-08']}
 };
-window.mock = async () => ({data:{clientId:5, rows:[example], offers:[example], requests:[regularOrder, ...visits], services:[
+window.mock = async () => ({data:{clientId:5, rows:[example, completedClean], offers:[example], requests:[regularOrder, ...visits, completedVisit, ...financialVisits], services:[
     {name:'Deck wash',id:'wash',active:true,visible:true,category:'Cleaning',description:'Wash',mode:'quote',availability:'Daily'}
 ]}});
 const find = selector => document.querySelector(selector);
@@ -83,6 +83,90 @@ const visits = [0, 3, 5, 2, 1, 6, 4].map(index => ({
     series: {id: 'wash-0', dates: visitDates, frequency: 'fortnightly', end: visitDates[6]},
     quote: {total: 1500, proposed: visitDates[index]}
 }));
+
+const completedVisit = {
+    ...visits[0], id: 'approved', scopeKey: 'owner', revision: 4,
+    series: null, job: 'COMPLETED', invoiceNumber: null, financialStatus: 'awaiting'
+};
+const completedClean = {
+    ...example, status: 'COMPLETED', reference: 'cleaning', scheduledDate: '2027-01-21',
+    financialStatus: 'awaiting', scopeKey: 'owner', currency: 'OMR', digits: 3
+};
+const financialVisits = ['invoiced', 'partial', 'paid', 'overdue', 'review'].map(state => ({
+    ...completedVisit, id: state, financialStatus: state, invoiceNumber: state === 'review' ? null : 'INV-' + state
+}));
+
+async function checkVisitBilling(panel) {
+    const selector = '[data-quotes] [data-quote-key^="orders:approved:"]';
+    const pending = panel.querySelectorAll('[data-job=SCHEDULED] > strong + [data-financial=unfinished]');
+    if (pending.length !== 7) throw Error('Expected seven independent pending completion lines under prices');
+    for (const state of ['awaiting', 'invoiced', 'partial', 'paid', 'overdue', 'review']) {
+        const line = panel.querySelector('[data-quotes] [data-job=COMPLETED] > strong + [data-financial=' + state + ']');
+        if (!line?.offsetHeight || !line.querySelector('strong')?.textContent || line.scrollWidth > line.clientWidth + 1) {
+            throw Error('Missing or clipped financial status ' + state);
+        }
+    }
+    const charge = panel.querySelector('[data-reference=cleaning] [name=charge]');
+    if (!charge || charge.step !== '0.001' || !charge.required) throw Error('Cleaning charge precision');
+    const number = panel.querySelector(selector + ' [name=invoiceNumber]');
+    if (!number || panel.querySelectorAll('[data-quotes] [name=invoiceNumber]').length !== 1) {
+        throw Error('Only approved visits should offer billing');
+    }
+    const original = window.mock;
+    let calls = 0;
+    window.mock = async args => {
+        if (args.action !== 'ISSUE_VISIT_INVOICE') return original(args);
+        calls++;
+        if (args.cleaning) {
+            if (args.id !== completedClean.reference || args.total !== 5125 || args.currency !== 'OMR' ||
+                !args.reviewed || args.scopeKey !== 'owner') throw Error('Incorrect cleaning charge');
+            completedClean.invoiceNumber = args.invoiceNumber;
+            completedClean.invoiceTotal = args.total;
+            completedClean.financialStatus = 'invoiced';
+            return {data: {clientId: 5, invoiceNumber: args.invoiceNumber}};
+        }
+        if (args.id !== completedVisit.id || args.total !== 1500 || args.currency !== 'EUR' ||
+            !args.reviewed || args.scopeKey !== 'owner' || args.invoiceNumber !== 'TEST-6C') {
+            throw Error('Wrong visit invoice payload');
+        }
+        completedVisit.invoiceNumber = args.invoiceNumber;
+        completedVisit.financialStatus = 'invoiced';
+        return {data: {clientId: 5, invoiceNumber: args.invoiceNumber}};
+    };
+    try {
+        number.value = 'TEST-6C';
+        number.form.elements.dueDay.value = number.form.elements.issueDay.value;
+        number.form.requestSubmit();
+        const dialog = panel.querySelector('dialog[open]');
+        if (calls || !dialog?.textContent.includes('TEST-6C')) throw Error('Invoice review missing');
+        dialog.querySelector('button:last-child').click();
+        await waitFor(selector + ':not(:has(form))');
+        if (calls !== 1 || !panel.querySelector(selector + ' [data-financial=invoiced]') ||
+            !panel.querySelector(selector).textContent.includes('TEST-6C') ||
+            !panel.querySelector(selector + ' button[data-action=invoice]')) {
+            throw Error('Issued invoice not linked to the visit');
+        }
+        check(panel, 'Billed visit');
+        const manual = panel.querySelector('[data-reference=cleaning] [name=charge]');
+        manual.value = '5.125';
+        manual.form.elements.dueDay.value = manual.form.elements.issueDay.value;
+        manual.form.requestSubmit();
+        const confirmation = panel.querySelector('dialog[open]');
+        if (!confirmation?.textContent.includes('OMR') || calls !== 1) throw Error('Review cleaning amount first');
+        confirmation.querySelector('button:last-child').click();
+        await waitFor('[data-reference=cleaning] [data-financial=invoiced]');
+        if (calls !== 2 || panel.querySelector('[data-reference=cleaning] [name=charge]')) {
+            throw Error('Duplicate cleaning charge offered');
+        }
+    } finally {
+        window.mock = original;
+        completedVisit.invoiceNumber = null;
+        completedVisit.financialStatus = 'awaiting';
+        delete completedClean.invoiceNumber;
+        delete completedClean.invoiceTotal;
+        completedClean.financialStatus = 'awaiting';
+    }
+}
 
 function verifyVisits(root) {
     const cards = [...root.querySelectorAll('[data-quotes] [data-job=SCHEDULED]')];
@@ -209,6 +293,7 @@ if (page === 'owner') {
             if (status.textContent) throw Error('Departures loading status stayed after refresh');
         }
         check(panel, screen);
+        if (screen === 'Requests') await checkVisitBilling(panel);
         if (screen === 'Catalogue') {
             find(selector).click();
             await waitFor('[data-cmd=cancel]');
@@ -518,5 +603,8 @@ if (page === 'staff') {
         count++;
         if (!passed) issues.add('Cookie icon ' + name);
     }
+    document.querySelector('.mc-consent-actions [data-act="reject"]').click();
+    const {checkRevenue} = await import('./revenue.js');
+    count += await checkRevenue(waitFor);
 }
 parent.postMessage({count,portalChecks,staffWorkChecks,errors:[...issues]},location.origin);

@@ -4,6 +4,39 @@ import {choiceLabel} from './CatalogueChoices.js';
 import {labels} from './screens/OwnerCatalogueLabels.js';
 
 const jobLabels = {
+    financial: ['Financial status', 'Statut financier', 'Estado financiero', 'Stato finanziario', 'Mali durum', 'Οικονομική κατάσταση', 'الحالة المالية'],
+    unfinished: ['Pending completion', 'En attente de réalisation', 'Pendiente de finalizar', 'In attesa di completamento', 'Tamamlanması bekleniyor', 'Αναμονή ολοκλήρωσης', 'بانتظار الإنجاز'],
+    awaiting: ['Awaiting invoice', 'À facturer', 'Pendiente de facturar', 'Da fatturare', 'Fatura bekleniyor', 'Προς τιμολόγηση', 'بانتظار الفاتورة'],
+    invoiced: ['Invoiced', 'Facturé', 'Facturado', 'Fatturato', 'Faturalandırıldı', 'Τιμολογήθηκε', 'صدرت الفاتورة'],
+    partial: ['Partially paid', 'Partiellement payé', 'Pago parcial', 'Pagamento parziale', 'Kısmen ödendi', 'Μερική πληρωμή', 'مدفوعة جزئيًا'],
+    paid: ['Paid', 'Payé', 'Pagado', 'Pagato', 'Ödendi', 'Εξοφλήθηκε', 'مدفوعة'],
+    settled: ['Settled', 'Soldé', 'Liquidado', 'Saldato', 'Kapandı', 'Τακτοποιήθηκε', 'تمت التسوية'],
+    overdue: ['Overdue', 'En retard', 'Vencida', 'Scaduta', 'Vadesi geçti', 'Εκπρόθεσμο', 'متأخرة'],
+    review: ['Review invoice', 'Vérifier la facture', 'Revisar factura', 'Verifica fattura', 'Faturayı kontrol edin', 'Έλεγχος τιμολογίου', 'مراجعة الفاتورة'],
+    prepareVisit: ['Prepare invoice', 'Préparer la facture', 'Preparar factura', 'Prepara fattura', 'Fatura hazırla', 'Προετοιμασία τιμολογίου', 'إعداد الفاتورة'],
+    invoiceNumber: ['Invoice number', 'N° de facture', 'N.º de factura', 'Numero fattura', 'Fatura numarası', 'Αριθμός τιμολογίου', 'رقم الفاتورة'],
+    issueDay: ['Issue date', 'Date d’émission', 'Fecha de emisión', 'Data di emissione', 'Fatura tarihi', 'Ημερομηνία έκδοσης', 'تاريخ الإصدار'],
+    dueDay: ['Due date', 'Échéance', 'Vencimiento', 'Scadenza', 'Vade tarihi', 'Ημερομηνία λήξης', 'تاريخ الاستحقاق'],
+    billVisit: ['Issue invoice', 'Facturer', 'Facturar', 'Emetti fattura', 'Fatura kes', 'Έκδοση', 'إصدار الفاتورة'],
+    viewVisit: ['View invoice', 'Voir la facture', 'Ver factura', 'Vedi fattura', 'Faturayı aç', 'Προβολή', 'عرض الفاتورة'],
+    reviewBilling: [
+        'Confirm the customer, total and tax treatment. Check that this visit has not already been billed manually.',
+        'Vérifiez le client, le total et les taxes. Confirmez que cette intervention n’a pas déjà été facturée manuellement.',
+        'Comprueba el cliente, el total y los impuestos. Confirma que esta visita no se ha facturado manualmente.',
+        'Verifica cliente, totale e imposte. Conferma che questo intervento non sia già stato fatturato manualmente.',
+        'Müşteriyi, toplamı ve vergileri kontrol edin. Bu ziyaret için daha önce elle fatura kesilmediğini doğrulayın.',
+        'Ελέγξτε τον πελάτη, το σύνολο και τους φόρους. Βεβαιωθείτε ότι η επίσκεψη δεν έχει ήδη τιμολογηθεί χειροκίνητα.',
+        'تحقق من العميل والإجمالي والضرائب وتأكد من عدم إصدار فاتورة يدوية لهذه الزيارة من قبل.'
+    ],
+    billingError: [
+        'Invoice not confirmed. Refresh and check Invoices before retrying.',
+        'Facture non confirmée. Actualisez et vérifiez les factures avant de réessayer.',
+        'Factura sin confirmar. Actualiza y revisa las facturas antes de reintentar.',
+        'Fattura non confermata. Aggiorna e verifica le fatture prima di riprovare.',
+        'Fatura doğrulanamadı. Yeniden denemeden önce yenileyip faturaları kontrol edin.',
+        'Η έκδοση δεν επιβεβαιώθηκε. Ανανεώστε και ελέγξτε τα τιμολόγια πριν ξαναδοκιμάσετε.',
+        'لم يتم تأكيد الفاتورة. حدّث الصفحة وراجع الفواتير قبل إعادة المحاولة.'
+    ],
     schedule: ["Schedule service", "Planifier", "Programar", "Pianifica", "Planla", "Προγραμματισμός", "جدولة الخدمة"],
     assign: ["Assign crew", "Affecter", "Asignar equipo", "Assegna", "Ekip ata", "Ανάθεση", "تعيين الطاقم"],
     crew: ["Select staff", "Choisir un employé", "Elegir personal", "Seleziona addetto", "Personel seç", "Επιλογή προσωπικού", "اختر موظفًا"],
@@ -117,7 +150,12 @@ export function serviceQuotes(options) {
                 }
             }
         } catch (error) {
-            if (version === generation && current()) showError(error);
+            if (version === generation && current()) {
+                if (action === 'ISSUE_VISIT_INVOICE' && error.code !== 'functions/permission-denied') {
+                    notice.textContent = tr('billingError');
+                    notice.scrollIntoView({block: 'nearest'});
+                } else showError(error);
+            }
             return;
         } finally {
             if (version === generation) {
@@ -233,6 +271,75 @@ export function serviceQuotes(options) {
         return card;
     }
 
+    function financialLine(card, state) {
+        const line = add(card, 'p', tr('financial') + ' · ');
+        line.dataset.financial = state;
+        add(line, 'strong', tr(state));
+    }
+
+    function cleaningBilling(card, row) {
+        if (!staff || row.assignmentChanged) return;
+        if (['BOOKED', 'ASSIGNED', 'IN_PROGRESS', 'AWAITING_REVIEW', 'BLOCKED'].includes(row.status)) {
+            financialLine(card, 'unfinished');
+            return;
+        }
+        if (row.status !== 'COMPLETED' || !row.financialStatus) return;
+        if (row.invoiceTotal) add(card, 'strong', tr('total') + ' · ' + money(row, row.invoiceTotal));
+        financialLine(card, row.financialStatus);
+        const description = [row.boatName, serviceText(language, 'general'), renewalDate(row.scheduledDate, language)].join(' · ');
+        visitBilling(card, {...row, id: row.reference, service: row}, description, true);
+    }
+
+    function visitBilling(card, row, description, cleaning = false) {
+        if (row.financialStatus === 'review') return;
+        if (row.invoiceNumber) {
+            add(card, 'strong', tr('invoiceNumber') + ' · ' + row.invoiceNumber);
+            const actions = add(card, 'div', '', 'private-actions');
+            const view = control(actions, tr('viewVisit'), () => {
+                if (current()) location.hash = '#/invoices?' + (cleaning ? 'cleaning=' : 'visit=') + encodeURIComponent(row.id);
+            }, 'mc-button');
+            view.dataset.action = 'invoice';
+            return;
+        }
+        if (!row.owner || !row.scopeKey || (!cleaning && !row.quote.total)) return;
+        const operationId = crypto.randomUUID();
+        const form = editor(card, 'prepareVisit', fields => {
+            const dates = [fields.issueDay, fields.dueDay].map(day => renewalDate(day, language));
+            const total = cleaning ? Math.round(Number(fields.charge) * 10 ** row.digits) : row.quote.total;
+            const review = [row.owner, description, money(row.service, total),
+                fields.invoiceNumber, tr('issueDay') + ' · ' + dates[0], tr('dueDay') + ' · ' + dates[1],
+                tr('reviewBilling')];
+            promptBox(root, common, tr('billVisit'), review, () => {
+                if (!card.isConnected) return;
+                save('ISSUE_VISIT_INVOICE', {
+                    ...fields, operationId, reviewed: true, id: row.id, revision: row.revision,
+                    boatId: row.boatId, scopeKey: row.scopeKey, total, cleaning,
+                    currency: row.service.currency
+                });
+            });
+        });
+        if (cleaning) {
+            const charge = field(form, 'total', 'number', true);
+            charge.name = 'charge';
+            charge.parentElement.firstChild.textContent = tr('total') + ' · ' + row.currency + ' *';
+            charge.min = charge.step = String(1 / 10 ** row.digits);
+            charge.max = String(999999999 / 10 ** row.digits);
+        }
+        const number = field(form, 'invoiceNumber', 'text', true);
+        number.maxLength = 100;
+        number.value = 'INV-' + Date.now() + '-' + operationId.slice(0, 6);
+        const issue = field(form, 'issueDay', 'date', true);
+        const due = field(form, 'dueDay', 'date', true);
+        const now = new Date();
+        issue.min = '';
+        issue.value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        due.min = issue.value;
+        issue.onchange = () => {
+            due.min = issue.value;
+        };
+        add(form, 'button', tr('billVisit'), 'mc-button mc-button--primary').type = 'submit';
+    }
+
     function jobControls(card, row) {
         const {id, revision, boatId, scopeKey, taskDocId} = row;
         const description = [row.boatName, row.service.name, renewalDate(row.quote.proposed, language), row.job ? null : seriesSummary(row)].filter(Boolean).join(' · ');
@@ -245,6 +352,7 @@ export function serviceQuotes(options) {
             return;
         }
         if (row.assignedName) add(card, 'p', row.assignedName);
+        if (row.job === 'COMPLETED' && row.invoiceNumber !== undefined) visitBilling(card, row, description);
         if (row.job === 'AWAITING_REVIEW' && row.workId) {
             const review = control(card, tr('reviewWork'), () => {
                 if (current()) location.hash = '#/staff-work?workId=' + encodeURIComponent(row.workId);
@@ -327,6 +435,9 @@ export function serviceQuotes(options) {
         if (quote) {
             const description = [service.name, renewalDate(quote.proposed, language), money(service, quote.total), seriesSummary(row), quote.terms].filter(Boolean);
             add(card, 'strong', tr(row.series ? 'perVisit' : 'total') + ' · ' + money(service, quote.total));
+            if (staff && row.status === 'accepted') {
+                financialLine(card, row.job === 'COMPLETED' ? row.financialStatus || 'review' : 'unfinished');
+            }
             add(card, 'p', (row.job ? tr('SCHEDULED') : tr('proposed')) + ' · ' + renewalDate(quote.proposed, language));
             if (quote.terms) add(card, 'p', quote.terms);
             if (!staff && row.status === 'quoted') {
@@ -397,7 +508,8 @@ export function serviceQuotes(options) {
             }
             if (!staff && !options.cleaning && !rows.length) add(next, 'p', tr(key === 'orders' ? 'none' : 'empty'));
             for (const row of rows) {
-                const context = staff ? JSON.stringify([row.boatName, row.owner, row.berth, row.scopeKey]) : '';
+                const context = staff ? JSON.stringify([row.boatName, row.owner, row.berth, row.scopeKey,
+                    row.invoiceNumber, row.financialStatus, row.job]) : '';
                 const stamp = key + ':' + row.id + ':' + row.revision + context + (row.canCancel?.join(',') || '');
                 const card = old.get(stamp) || build(next, row);
                 if (!old.has(stamp) && key === 'title' && drafts.has(row.id)) {
@@ -468,5 +580,5 @@ export function serviceQuotes(options) {
         }
     }
 
-    return {refresh, clear, render, title: tr('title')};
+    return {refresh, clear, render, cleaningBilling, title: tr('title')};
 }

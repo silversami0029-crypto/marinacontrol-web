@@ -5180,6 +5180,17 @@ body {
   gap: 8px;
   margin: 8px 0 4px;
 }
+@media (max-width: 600px) {
+    .rp-revenue-summary .rp-filters {
+        flex-direction: column;
+    }
+    .rp-revenue-summary .rp-filter-select {
+        flex: none;
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+    }
+}
 .rp-filter-select {
   flex: 1;
   padding: 10px 12px;

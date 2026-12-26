@@ -140,8 +140,8 @@ function openServices(boat, reference, mode, notification = null) {
       sheet.querySelector('.sheet-title').textContent = serviceText(language, 'catalogue');
       sheet.setAttribute('aria-label', serviceText(language, 'catalogue'));
       sheet.querySelector('.mc-work-tools').remove();
-  } else if (!reference) {
-      if (!boat && !notification) sheet.querySelector('.sheet-title').textContent += ' · ' + serviceText(language, 'all');
+  } else {
+      if (!reference && !boat && !notification) sheet.querySelector('.sheet-title').textContent += ' · ' + serviceText(language, 'all');
       const host = document.createElement('div');
       host.className = 'private-records service-desk';
       sheet.querySelector('[data-body]').before(host);
@@ -290,7 +290,14 @@ function openServices(boat, reference, mode, notification = null) {
         const old = saved.get(row.reference);
         const stamp = JSON.stringify(row);
         if (card && old?.serviceStamp === stamp) card.replaceWith(old);
-        else if (card) card.serviceStamp = stamp;
+        else if (card) {
+            card.serviceStamp = stamp;
+            const billing = append(card, 'div');
+            billing.className = 'private-records service-desk';
+            card.querySelector('[data-mismatch]').before(billing);
+            inbox?.cleaningBilling(billing, row);
+            if (!billing.childElementCount) billing.remove();
+        }
         displayAssignment(row);
     }
     if (saved.has('log') && !resetLog) {
@@ -437,7 +444,7 @@ function openServices(boat, reference, mode, notification = null) {
     const target = event.target.closest('[data-action]');
     if (!target) return;
     const action = target.dataset.action;
-    if (action === 'close' || action === 'work') return close();
+    if (action === 'close' || action === 'work' || action === 'invoice') return close();
     if (busy || !current()) return;
     if (action === 'refresh') return run(null);
     if (action === 'keys') {

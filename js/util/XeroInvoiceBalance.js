@@ -3,13 +3,22 @@ import {db} from '../firebase.js';
 import {money, savedCurrency} from './BillingCurrency.js';
 import {t, getLocale} from '../i18n.js';
 
-export function watchXeroInvoiceBalances(clientId, onChange) {
+export function watchXeroInvoiceBalances(clientId, onChange, onFailure) {
   return onSnapshot(query(collection(db, 'xero_invoice_balances'), where('clientId', '==', clientId)),
-    snapshot => onChange(new Map(snapshot.docs.map(doc => {
-      const balance = doc.data();
-      return [balance.invoiceDocId, balance];
-    }))),
-    error => console.warn('Could not load Xero invoice balances', error.code));
+    snapshot => {
+        const balances = new Map();
+        const live = new Map();
+        for (const doc of snapshot.docs) {
+            const balance = doc.data();
+            balances.set(balance.invoiceDocId, balance);
+            if (balance.mode === 'LIVE') live.set(balance.invoiceDocId, balance);
+        }
+        onChange(balances, live);
+    },
+    error => {
+        console.warn('Could not load Xero invoice balances', error.code);
+        onFailure?.();
+    });
 }
 
 export function matchingXeroBalance(invoice, balance, mode) {

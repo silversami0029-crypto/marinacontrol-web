@@ -13,7 +13,9 @@ import { showReportsHelp } from './ReportsHelp.js';
 import {
   collection, query, where, getDocs, onSnapshot
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
-import { db } from '../firebase.js';
+import {app, db} from '../firebase.js';
+import {getFunctions, httpsCallable} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
+import {memberRevenue, revenueLabel} from './MemberRevenue.js';
 
 const TABS = ['Unpaid', 'Expiring', 'Occupancy', 'Revenue', 'Inspections', 'Daily Report'];
 let dailyRows = [];
@@ -22,7 +24,21 @@ let stopDocumentReports = null;
 let stopXeroReports = null;
 let stopInvoiceReports = null;
 let xeroBalances = new Map();
+let memberDesk = null;
+let memberSnapshot = null;
+let memberLoad = 0;
+let invoiceReady = false;
+let liveServiceBalances = null;
+const canReadServices = () => ['admin', 'manager'].includes(store.activeRole) &&
+    store.activeMarina?.clientType !== 'yacht_operator' && !store.marinaSwitching && Boolean(store.authUser?.uid);
+
 export function unmountReportsScreen() {
+    memberLoad++;
+    memberDesk = null;
+    memberSnapshot = null;
+    invoiceReady = false;
+    liveServiceBalances = null;
+    if (revenueFilters.category === 'MEMBER') revenueFilters.category = 'ALL';
   reportGeneration++;
   stopDocumentReports?.();
   stopDocumentReports = null;
@@ -207,10 +223,16 @@ async function loadAll(generation) {
 
   const matchingContext = () => generation === reportGeneration
     && clientId === Number(store.activeClientId) && uid === store.authUser?.uid;
-  stopXeroReports = watchXeroInvoiceBalances(clientId, balances => {
+  stopXeroReports = watchXeroInvoiceBalances(clientId, (balances, live) => {
     if (!matchingContext()) return;
     xeroBalances = balances;
+    liveServiceBalances = live;
+    if (currentTab === 3 && memberDesk) renderRevenue();
     if (currentTab === 0 && invoicesCache.length) renderUnpaid();
+  }, () => {
+      if (!matchingContext()) return;
+      liveServiceBalances = false;
+      if (currentTab === 3 && memberDesk) renderRevenue();
   });
   const boats = getDocs(query(collection(db, 'boats'), where('clientId', '==', clientId)));
   const occupancyLoad = loadOccupancy(clientId, boats, matchingContext);
@@ -222,7 +244,8 @@ async function loadAll(generation) {
     ]);
 
     if (!matchingContext()) return;
-    invoicesCache = invSnap.docs.map(d => ({ _docId: d.id, ...d.data() }));
+    invoicesCache = invSnap.docs.map(d => ({...d.data(), _docId: d.id}));
+    invoiceReady = !invSnap.metadata?.fromCache;
     documentsCache = docSnap.docs.map(d => ({ _docId: d.id, ...d.data() }));
 
     boatsCache = {};
@@ -238,13 +261,20 @@ async function loadAll(generation) {
   if (!matchingContext()) return;
   stopInvoiceReports = onSnapshot(
     query(collection(db, 'invoices'), where('clientId', '==', clientId)),
+    {includeMetadataChanges: true},
     snapshot => {
       if (!matchingContext()) return;
       invoicesCache = snapshot.docs.map(doc => ({...doc.data(), _docId: doc.id}));
+      invoiceReady = !snapshot.metadata?.fromCache && !snapshot.metadata?.hasPendingWrites;
       if (currentTab === 0) renderUnpaid();
       if (currentTab === 3) renderRevenue();
     },
-    error => console.error('[reports] invoice updates failed', error)
+    error => {
+        if (!matchingContext()) return;
+        invoiceReady = false;
+        if (currentTab === 3 && memberDesk) renderRevenue();
+        console.error('[reports] invoice updates failed', error);
+    }
   );
   stopDocumentReports = onSnapshot(
     query(collection(db, 'documents'), where('clientId', '==', clientId)),
@@ -557,6 +587,14 @@ function revenueRows() {
     ? paid
     : paid.filter(inv => String(inv.category || 'GENERAL').toUpperCase() === revenueFilters.category);
 
+  const [from, to] = revenueRange();
+  return afterCategory.filter(inv => {
+    const d = Number(inv.dueDate || inv.issueDate || 0);
+    return d >= from && d <= to;
+  });
+}
+
+function revenueRange() {
   const now = Date.now();
   const ranges = {
     ALL:         [0, now],
@@ -565,21 +603,92 @@ function revenueRows() {
     THIS_YEAR:   [startOfYear(now), now],
     LAST_30:     [now - 30 * 24 * 60 * 60 * 1000, now]
   };
-  const [from, to] = ranges[revenueFilters.dateRange] || ranges.ALL;
+  return ranges[revenueFilters.dateRange] || ranges.ALL;
+}
 
-  const filtered = afterCategory.filter(inv => {
-    const d = Number(inv.dueDate || inv.issueDate || 0);
-    return d >= from && d <= to;
-  });
+async function loadMemberRevenue() {
+    const clientId = Number(store.activeClientId);
+    const uid = store.authUser?.uid;
+    const version = ++memberLoad;
+    if (!canReadServices() || !clientId) return;
+    const current = () => version === memberLoad && currentTab === 3 &&
+        revenueFilters.category === 'MEMBER' && canReadServices() &&
+        uid === store.authUser?.uid && clientId === Number(store.activeClientId);
+    try {
+        const request = httpsCallable(getFunctions(app, 'us-central1'), 'boatServiceStaff');
+        const {data} = await request({clientId, action: 'SERVICE_DESK'});
+        if (!current()) return;
+        if (data.clientId !== clientId || data.limited) throw Error('Incomplete service report');
+        memberDesk = {clientId, uid, data};
+    } catch {
+        if (!current()) return;
+        memberDesk = {clientId, uid, error: true};
+    }
+    renderRevenue();
+}
 
-  return filtered;
+function renderMemberRevenue(body) {
+    const output = body.querySelector('#rpMemberRevenue');
+    const button = document.getElementById('rpExport');
+    button.disabled = true;
+    if (!memberDesk || liveServiceBalances === null) {
+        output.textContent = tr('Loading…');
+        return;
+    }
+    const {clientId, uid, data} = memberDesk;
+    if (!canReadServices() || uid !== store.authUser?.uid || clientId !== Number(store.activeClientId)) return;
+    try {
+        if (!invoiceReady || !data || !liveServiceBalances) throw Error('Missing report data');
+        const [from, to] = revenueRange();
+        const inRange = value => {
+            if (revenueFilters.dateRange === 'ALL') return true;
+            const date = new Date(toMs(value));
+            const local = new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()).getTime();
+            return local >= new Date(from).setHours(0, 0, 0, 0) && local <= to;
+        };
+        const result = memberRevenue(clientId, invoicesCache, liveServiceBalances, data, inRange);
+        const text = (parent, tag, style, value) => {
+            const node = document.createElement(tag);
+            node.className = style;
+            node.textContent = value;
+            parent.append(node);
+            return node;
+        };
+        text(output, 'p', 'rp-summary-label', revenueLabel('basis'));
+        for (const [label, amount] of result.summary) {
+            const row = text(output, 'div', 'rp-boat-row', '');
+            text(row, 'div', 'rp-boat-name', label);
+            text(row, 'div', 'rp-boat-summary', amount);
+        }
+        for (const [title, rows] of result.groups) {
+            text(output, 'div', 'rp-section-title', title);
+            if (!rows.length) text(output, 'div', 'rp-empty', tr('No revenue for this filter'));
+            for (const [name, ...values] of rows) {
+                const row = text(output, 'div', 'rp-boat-row', '');
+                text(row, 'div', 'rp-boat-name', name);
+                values.forEach((value, index) => {
+                    if (value !== '—') text(row, 'div', 'rp-boat-summary', result.columns[index] + ' · ' + value);
+                });
+            }
+        }
+        memberSnapshot = {
+            ...result, clientId, uid, marina: store.activeMarina?.name || String(clientId),
+            viewedAt: Date.now(), period: body.querySelector('#rpDateFilter').selectedOptions[0].textContent
+        };
+        button.disabled = false;
+    } catch {
+        output.textContent = revenueLabel('unavailable');
+    }
 }
 
 function renderRevenue() {
   const body = document.getElementById('rpBody');
   if (!body) return;
 
-  const filtered = revenueRows();
+  memberSnapshot = null;
+  const members = revenueFilters.category === 'MEMBER';
+  document.getElementById('rpExport').disabled = members;
+  const filtered = members ? [] : revenueRows();
   const total = filtered;
   const avg = currencyTotals(filtered).map(group => money(group.amount / filtered.filter(inv => savedCurrency(inv.currency) === group.currency).length, group.currency)).join(' · ') || '—';
 
@@ -603,6 +712,7 @@ function renderRevenue() {
         <option value="CREW"${revenueFilters.category === 'CREW' ? ' selected' : ''}>${tr("Crew")}</option>
         <option value="UTILITIES"${revenueFilters.category === 'UTILITIES' ? ' selected' : ''}>${tr("Utilities")}</option>
         <option value="GENERAL" ${revenueFilters.category === 'GENERAL' ? ' selected' : ''}>${tr("General")}</option>
+        ${canReadServices() ? `<option value="MEMBER" ${members ? 'selected' : ''}>${revenueLabel('title')}</option>` : ''}
       </select>
       <select class="rp-filter-select" id="rpDateFilter">
         <option value="ALL"${revenueFilters.dateRange === 'ALL' ? ' selected' : ''}>${tr("All Time")}</option>
@@ -613,6 +723,7 @@ function renderRevenue() {
       </select>
     </div>
 
+    ${members ? '</div><section id="rpMemberRevenue" aria-live="polite"></section>' : `
     <div class="rp-summary">
       <div class="rp-summary-row">
         <div class="rp-summary-label">${tr("Total Revenue")}</div>
@@ -649,14 +760,19 @@ function renderRevenue() {
         </div>
       `).join('')}
     ` : `<div class="rp-empty">${tr("No revenue for this filter")}</div>`}
+    `}
   `;
 
+  if (members) renderMemberRevenue(body);
   const helpIcon = body.querySelector('#rpHelpIcon');
   if (helpIcon) helpIcon.addEventListener('click', showReportsHelp);
 
   body.querySelector('#rpCatFilter')?.addEventListener('change', (e) => {
     revenueFilters.category = e.target.value;
+    memberDesk = null;
+    memberLoad++;
     renderRevenue();
+    if (revenueFilters.category === 'MEMBER') loadMemberRevenue();
   });
   body.querySelector('#rpDateFilter')?.addEventListener('change', (e) => {
     revenueFilters.dateRange = e.target.value;
@@ -716,6 +832,10 @@ function escapeHtml(s) {
 async function exportReport(tab) {
   const generation = reportGeneration;
   let snapshot = occupancy;
+  if (tab === 3 && revenueFilters.category === 'MEMBER') {
+      if (!canReadServices() || !memberSnapshot) return;
+      snapshot = memberSnapshot;
+  }
   if (tab === 1) {
     const viewedAt = Date.now();
     snapshot = {
@@ -758,6 +878,20 @@ async function downloadReport(tab, generation, snapshot) {
   }
   const { jsPDF } = window.jspdf;
   if (generation !== reportGeneration) return;
+  if (tab === 3 && snapshot?.groups) {
+      const report = await createTableReport(jsPDF, snapshot, generation,
+          [tr('Details'), ...snapshot.columns], [47, 45, 45, 45]);
+      if (!report || !canReadServices()) return;
+      report.heading(revenueLabel('title'));
+      report.paragraph(snapshot.period);
+      report.paragraph(revenueLabel('basis'));
+      for (const [label, amount] of snapshot.summary) report.paragraph(label + ' · ' + amount);
+      for (const [title, rows] of snapshot.groups) {
+          if (rows.length) report.table(title, rows);
+      }
+      report.save('member-services-' + snapshot.viewedAt + '.pdf');
+      return;
+  }
   if (tab === 1) {
     await downloadExpiringDocuments(jsPDF, snapshot, generation);
     return;

@@ -165,6 +165,11 @@ const server = http.createServer(async (request, response) => {
         if (name === 'staff-work.js') return send('text/javascript', read('.ui/staff-work.js'));
         if (name === 'member-portal.js') return send('text/javascript', read('.ui/member-portal.js'));
         if (name === 'run.js') return send('text/javascript', read('.ui/run.js'));
+        if (name === 'revenue.js') return send('text/javascript', read('.ui/revenue.js'));
+        if (name === 'assets/fonts/DejaVuSans.ttf') return send('font/ttf', fs.readFileSync(path.join(root, name)));
+        if (name === 'js/screens/InspectionReportView.js') {
+            return send('text/javascript', 'export function unmountInspectionReport(){} export function mountInspectionReport(){throw Error("Unexpected inspection tab")}');
+        }
         if (name === 'js/components/Drawer.js') {
             return send('text/javascript', read(name).replace(
                 "import { pedestalLabel } from '../screens/PedestalFoundationScreen.js';",
@@ -175,11 +180,21 @@ const server = http.createServer(async (request, response) => {
         if (name === 'js/db.js') return send('text/javascript', 'export const getMyMarinas=async()=>[];');
         if (name === 'js/firebase.js') return send('text/javascript', 'export const app={},auth={app},db={};');
         if (name === 'notification-store.js') {
-            return send('text/javascript', 'export const doc=(db,name,id)=>id,updateDoc=async(id,data)=>window.notificationUpdate(id,data),deleteDoc=()=>{throw Error("Unexpected deletion")};');
+            return send('text/javascript', `
+                export const doc=(db,name,id)=>id,updateDoc=async(id,data)=>window.notificationUpdate(id,data),deleteDoc=()=>{throw Error("Unexpected deletion")};
+                export const collection=(db,name)=>name,where=(field,op,value)=>value,query=(name,client)=>({name,client});
+                export const getDocs=async query=>window.reportDocs(query);
+                export function onSnapshot(query, options, callback) {
+                    const next = typeof options === 'function' ? options : callback;
+                    if (query.name === 'invoices') window.reportUpdate = next;
+                    if (window.reportDocs) next(window.reportDocs(query));
+                    return () => {};
+                }
+            `);
         }
         if (name === 'mock.js') return send('text/javascript', 'export const getFunctions=()=>({}),httpsCallable=(app,name)=>args=>window.mock(args,name);');
         if (/^css\/[a-zA-Z0-9.-]+\.css$/.test(name)) return send('text/css',read(name));
-        if (/^js\/((screens|ui|util)\/)?[a-zA-Z0-9.-]+\.js$/.test(name)) {
+        if (/^js\/((screens|ui|util|models)\/)?[a-zA-Z0-9.-]+\.js$/.test(name)) {
             const code = read(name).replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-functions\.js/g, prefix + 'mock.js')
                 .replace('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js', prefix + 'notification-store.js');
             return send('text/javascript', code);

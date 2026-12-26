@@ -353,6 +353,30 @@ dialog.private-records::backdrop,
 .marina-services .service-desk .bs-card {
     padding-inline: 16px;
 }
+.marina-services [data-financial] {
+    --finance-grey: #b2bcc9;
+    --finance-orange: #ffb568;
+    --finance-blue: #76cfff;
+    --finance-amber: #ffd185;
+    --finance-green: #3dd68c;
+    --finance-red: #ff9090;
+}
+:root:is([data-appearance="light"], [data-appearance="ocean"]) .marina-services [data-financial] {
+    --finance-grey: #475569;
+    --finance-orange: #984000;
+    --finance-blue: #005eab;
+    --finance-amber: #795000;
+    --finance-green: #116441;
+    --finance-red: #b42332;
+}
+.marina-services [data-financial="unfinished"] strong { color: var(--finance-grey); }
+.marina-services [data-financial="awaiting"] strong { color: var(--finance-orange); }
+.marina-services [data-financial="invoiced"] strong { color: var(--finance-blue); }
+.marina-services [data-financial="partial"] strong { color: var(--finance-amber); }
+.marina-services [data-financial="paid"] strong,
+.marina-services [data-financial="settled"] strong { color: var(--finance-green); }
+.marina-services [data-financial="review"] strong,
+.marina-services [data-financial="overdue"] strong { color: var(--finance-red); }
 .general-cleaning {
     padding-block: 10px;
 }

@@ -1,4 +1,5 @@
 import { italianUI as itUI } from '../i18n.js';
+import {revenueLabel} from './MemberRevenue.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/screens/ReportsHelp.js
 
@@ -20,7 +21,7 @@ export function showReportsHelp() {
       ${step('1', itUI('Unpaid Invoices'), itUI('See all outstanding invoices, overdue amounts, and what each boat owes.'))}
       ${step('2', itUI('Expiring Documents'), itUI('Track certificates, insurance, and registrations before they expire.'))}
       ${step('3', itUI('Berth Occupancy'), itUI('View current berth usage, occupancy rates, and average stay duration.'))}
-      ${step('4', itUI('Revenue'), itUI('Filter by category and date range. Tap the chart button for visual breakdown.'))}
+      ${step('4', itUI('Revenue'), revenueLabel('help') + ' ' + revenueLabel('basis'))}
 
       ${step('5',itUI('Inspections'),itUI('Managers and administrators can filter inspection records, review failed checks and export CSV/PDF. Approval does not mean failed equipment was repaired. Open an inspection for its full notes and photos.'))}
       <div class="help-divider"></div>

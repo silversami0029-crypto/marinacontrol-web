@@ -9,10 +9,24 @@ Last reviewed 23 December 2026. See [existing features](FEATURES.md) and [verifi
 | Phase 6A | Member Portal signed off by the user. Retain staff code fallback and optional marina-owned sender domains. |
 | Phase 6B | Fixed-price recurring services implemented. Staff retain control of scheduling and Finance retains control of invoicing. See TESTING.md for release evidence and limits. |
 | MDL commercial review | Next priority. Resolve the three questions below before proposing development. |
-| Phase 6C | Not started. Await MDL answers and confirm a commercial need beyond existing functionality. |
+| Phase 6C.1 | Member Service Revenue Tracking in Service Requests deployed. Hosted files verified. Live billing and payment flows remain untested. See TESTING.md for coverage. |
+| Phase 6C.2 | Member Services implemented locally in the existing Revenue category dropdown. Hosting release and live verification pending. Packages and contractors remain open questions. |
 | D-Marin customer experience | Review after MDL. Compare bookings, renewals, check-in and payments with existing features. |
 | D-Marin smart utilities | Defer sensor readings, real-time monitoring and remote pedestal control until the relevant API documentation is available. Keep existing utility billing in place. |
 | Deferred | Automatic berth renewals, recurring variable-price quotations and Android changes. |
+
+## Phase 6C.2 acceptance criteria
+
+- Both Revenue entry points use one category option. Keep All Categories as default and preserve General, accounting classifications and existing reporting.
+- Report member service receipts, outstanding balances, completed visits awaiting invoice, recurring and one-off receipts, plus category and boat breakdowns. Separate currencies and count unpriced work without assigning an amount.
+- Apply the selected period to invoice issue dates and unbilled scheduled dates. Explain the basis in Help and include it in the matching PDF. Support all seven languages and existing access boundaries.
+
+## Phase 6C.1 acceptance criteria
+
+- Keep the operational badge. Show financial status immediately below the price for each applicable visit independently, including all seven scheduled washes.
+- Show Pending completion, Awaiting invoice, Invoiced, Partially paid, Paid and Overdue from verified service and Finance records. Refresh after changes. Flag broken links for review.
+- Require staff approval and confirmation before invoicing. Preserve quoted totals and support reviewed manual pricing for completed General cleaning. Prevent duplicates and cross-owner or cross-marina billing.
+- Keep View invoice linked to the corresponding Finance record. Preserve member privacy, themes and seven languages. Verify in automated tests and record release limits separately.
 
 ## MDL commercial questions
 

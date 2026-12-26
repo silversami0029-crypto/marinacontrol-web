@@ -81,7 +81,8 @@ export async function showAddInvoiceSheet(opts = {}) {
     checkBillingClient(clientId);
     if (opts.clientId && Number(opts.clientId) !== clientId) throw new Error('Marina changed. Reopen the invoice.');
     if (isEdit && Number(item.clientId) !== clientId) throw new Error('Invoice belongs to another marina');
-    if (isEdit && (item.berthingBookingUuid || item.utilityChargeKeys?.length || item.utilityChargeDocIds?.length || item.yardPackageId || item.bookingServiceId))
+    if (isEdit && (item.berthingBookingUuid || item.utilityChargeKeys?.length || item.utilityChargeDocIds?.length ||
+        item.yardPackageId || item.bookingServiceId || item.ownerServiceQuoteId || item.boatServiceRequestId))
       throw new Error('This generated invoice has linked charges. Open its details to record payment.');
     currency = isEdit ? savedCurrency(item.currency)
       : opts.currency ? currencyCode(opts.currency) : await marinaCurrency(clientId);
@@ -494,7 +495,8 @@ sheet.querySelector('#iv-close').addEventListener('click', close);
             throw new Error('Invoice no longer exists at this marina');
           const current = live.data();
           if (current.berthingBookingUuid || current.utilityChargeKeys?.length
-              || current.utilityChargeDocIds?.length || current.yardPackageId || current.bookingServiceId)
+              || current.utilityChargeDocIds?.length || current.yardPackageId || current.bookingServiceId ||
+              current.ownerServiceQuoteId || current.boatServiceRequestId)
             throw new Error('This generated invoice has linked charges. Open its details to record payment.');
           checkBillingClient(clientId);
           transaction.update(ref, {

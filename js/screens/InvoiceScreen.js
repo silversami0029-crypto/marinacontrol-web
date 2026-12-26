@@ -178,7 +178,15 @@ export function mountInvoiceScreen() {
     m.showAddInvoiceSheet({ customerId: urlCustomerId || 0 });
   });
 
-  subscribeToInvoices(urlCustomerId);
+  const cleaning = params.has('cleaning');
+  const visitId = params.get(cleaning ? 'cleaning' : 'visit');
+  if (visitId) {
+      document.getElementById('ivList').dataset.visit = visitId;
+      document.getElementById('ivFabAdd').style.display = 'none';
+      document.getElementById('ivSearchToggle').style.display = 'none';
+      document.querySelector('#ivHeader .eq-pill').textContent = tr('Invoice Details');
+  }
+  subscribeToInvoices(urlCustomerId, visitId, cleaning);
 }
 
 async function showMonthPicker() {
@@ -254,7 +262,7 @@ async function showMonthPicker() {
   sheet.querySelector('#ivMonthClose').addEventListener('click', close);
 }
 
-function subscribeToInvoices(urlCustomerId) {
+function subscribeToInvoices(urlCustomerId, visitId, cleaning) {
   const clientId = Number(store.activeClientId);
   if (!clientId) {
     document.getElementById('ivList').innerHTML =
@@ -306,6 +314,8 @@ function subscribeToInvoices(urlCustomerId) {
           currency: savedCurrency(data.currency),
           berthingBookingUuid: data.berthingBookingUuid || null,
           bookingServiceId: data.bookingServiceId || null,
+          ownerServiceQuoteId: data.ownerServiceQuoteId || null,
+          boatServiceRequestId: data.boatServiceRequestId || null,
           yardPackageId:data.yardPackageId||null,
           yardPackageName:data.yardPackageName||'',
           yardEstimateId:data.yardEstimateId||null,
@@ -316,6 +326,7 @@ function subscribeToInvoices(urlCustomerId) {
         };
       })
       .filter(inv => !urlCustomerId || inv.customerId === urlCustomerId)
+      .filter(inv => !visitId || (cleaning ? inv.boatServiceRequestId : inv.ownerServiceQuoteId) === visitId)
       .sort((a, b) => (b.createdAt || b.issueDate) - (a.createdAt || a.issueDate) || b.id - a.id);
 
     paintSummary();
@@ -408,6 +419,11 @@ function renderList() {
   const items = getVisible();
 
   if (!items.length) {
+    if (listEl.dataset.visit) {
+        listEl.innerHTML = '<div class="boats-empty"><h2></h2></div>';
+        listEl.querySelector('h2').textContent = tr('No matches');
+        return;
+    }
     const q = (document.getElementById('ivSearchInput')?.value || '').trim();
     listEl.innerHTML = q
       ? `<div class="boats-empty"><h2>${tr("No matches")}</h2><p>${escapeHtml(tr("ui.noMatches", {query:q}))}</p></div>`
