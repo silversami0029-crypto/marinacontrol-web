@@ -1,10 +1,12 @@
 # MarinaControl feature register
 
-## WhatsApp attachment review and filing (7B.2b–c, local only)
+## WhatsApp attachment review and filing (7B.2b–d, deployed)
+
+Booking Requests → All / Attachments / Dismissed. Admins and managers can dismiss pending or unavailable files after confirmation, optionally indicating why. The Dismissed card shows reason, action time and operator. A private review event records every transition. Dismissed files remain available until the original 30-day expiry. A unique eligible unchanged phone match records the first dismissal in Communication History. Otherwise the message remains in the marina queue without assigning it. Restoring returns a valid file to pending or an unavailable file to its previous failure state. Each restore creates a fresh unread alert for eligible reviewers. No outbound message or booking change. See TESTING.md for release evidence.
 
 The member and boat comboboxes display matches directly below the field while typing. Click a result or select with arrows and Enter. Escape closes the results. Unconfirmed text cannot be filed.
 
-Local picker update. Search members and boats by name or ID. Both lists follow the interface locale. Active members with a valid unique ID and name remain visible even without an eligible boat. Filing requires an active linked boat at the same marina. A translated explanation appears when none is available. Changing member clears the previous boat.
+Search members and boats by name or ID. Both lists follow the interface locale. Active members with a valid unique ID and name remain visible even without an eligible boat. Filing requires an active linked boat at the same marina. A translated explanation appears when none is available. Changing member clears the previous boat.
 
 Admins and managers can open a pending file in Booking Requests, see its safe filename and size, preview images or PDF pages and download the original. Save to documents requires selecting an active member and one of their boats, confirming a name and existing document type, with optional expiry. A transaction creates a new boat document and incoming WhatsApp entry in the member's Communication History. Filed files can be opened from Documents and leave the pending list on reload. Earlier certificates stay intact. No automatic portal sharing.
 

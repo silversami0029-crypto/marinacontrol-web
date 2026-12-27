@@ -466,6 +466,15 @@ if (page === 'owner') {
         throw Error('Attachment alert routed to ' + location.hash);
     }
     window.attachmentRoute = location.hash;
+    store.notifications = [{...alert,_docId:'booking_restored',type:'WHATSAPP_ATTACHMENT',
+        title:'WhatsApp attachment restored',message:'Open Booking Requests to review the message.'}];
+    host.querySelector('[data-filter=ALL]').click();
+    host.querySelector('.nt-card').click();
+    await delay();
+    if (marked !== 'booking_restored' || location.hash !== '#/booking-requests?attachmentAlert=booking_restored') {
+        throw Error('Restored attachment alert route');
+    }
+    window.restoreRoute = location.hash;
     location.hash = previousHash;
     window.mock = original;
     host.remove();
@@ -915,6 +924,79 @@ if (page === 'staff') {
     (await waitFor('.md-body [data-file=PREVIEW]')).click();
     await waitFor('.md-body [data-preview] img[src]');
     verifyInbound(modal.querySelector('.md-body [data-file=DOWNLOAD]') && !modal.querySelector('.md-body [data-file=CHOICES]'),'filed document');
+    modal.replaceChildren();
+    const sampleFile = {...attachment,id:'attachment_'+fileKey,messageId:'pdf',fileName,size:82935,
+        status:'pending',revision:0,alertId:'booking_fixture',expiresAt:time+2592000000};
+    let reviewCalls = 0;
+    window.mock = async (args,name) => {
+        if (name === 'listWhatsAppAttachments') return {data:{rows:[{...sampleFile}]}};
+        if (name !== 'manageWhatsAppAttachment') return {data:{rows:[]}};
+        verifyInbound(args.key === fileKey && args.clientId === 5 && args.revision === reviewCalls,'review isolation');
+        if (args.action === 'DISMISS') {
+            verifyInbound(args.reason === 'DUPLICATE','reason submitted');
+            sampleFile.dismissal = {staff:'Sami <i>',at:time,reason:args.reason};
+            sampleFile.status = 'dismissed';
+        } else {
+            verifyInbound(args.action === 'RESTORE','restore action');
+            sampleFile.dismissal = null;
+            sampleFile.status = 'pending';
+            sampleFile.restore = 'booking_restored';
+        }
+        sampleFile.revision = ++reviewCalls;
+        return {data:{revision:reviewCalls,status:sampleFile.status}};
+    };
+    mountBookingRequestsScreen();
+    const dismissFile = await waitFor('[data-review-file=DISMISS]');
+    const chip = mode => root.querySelector('[data-file-filter="'+mode+'"]');
+    const reviewCard = '[data-request-doc-id="attachment_'+fileKey+'"]';
+    verifyInbound(chip(0).getAttribute('aria-pressed') === 'true','default queue');
+    dismissFile.click();
+    (await waitFor('.confirm-sheet .confirm-btn--cancel')).click();
+    await waitFor('[data-review-file=DISMISS]:enabled');
+    verifyInbound(!reviewCalls,'cancel dismissal');
+    await waitFor('body:not(:has(.confirm-sheet))');
+    dismissFile.click();
+    const reasonPicker = await waitFor('.confirm-sheet select');
+    reasonPicker.value = 'DUPLICATE';
+    const reasonText = reasonPicker.selectedOptions[0].text;
+    modal.append(referenceSheet);
+    for (const theme of ['dark','light','ocean']) {
+        document.documentElement.dataset.appearance = theme;
+        for (const property of ['backgroundColor','color','fontSize','fontWeight','fontFamily','padding','border','borderRadius','textAlign','whiteSpace']) {
+            verifyInbound(getComputedStyle(reasonPicker)[property] === getComputedStyle(reason)[property],theme+' review select '+property);
+            verifyInbound(getComputedStyle(dismissFile)[property] === getComputedStyle(dismissFile.parentElement.querySelector('[data-file=DOWNLOAD]'))[property],theme+' dismiss '+property);
+        }
+    }
+    referenceSheet.remove();
+    if (priorTheme === undefined) delete document.documentElement.dataset.appearance;
+    else document.documentElement.dataset.appearance = priorTheme;
+    reasonPicker.closest('.confirm-sheet').querySelector('[data-confirm-action]').click();
+    await waitFor('#bkrList:has([data-request-doc-id="normal"]):not(:has([data-request-doc-id^="attachment_"]))');
+    chip(1).click();
+    verifyInbound(root.querySelector('#bkrList .boats-empty'),'empty active attachments');
+    chip(2).click();
+    const dismissedCard = await waitFor(reviewCard);
+    const audit = dismissedCard.querySelector('.bkr-status');
+    const {getLocale:reviewLocale} = await import('./js/i18n.js');
+    verifyInbound(audit.textContent.includes(reasonText) && audit.textContent.includes('Sami <i>') && !audit.querySelector('i') &&
+        audit.textContent.includes(new Date(time).toLocaleString(reviewLocale(),{dateStyle:'medium',timeStyle:'short'})) &&
+        audit.scrollWidth <= audit.clientWidth+1,'dismissal reason staff date and fit');
+    await new Promise(resolve=>setTimeout(resolve,250));
+    dismissedCard.click();
+    const restoreFile = await waitFor('[data-review-file=RESTORE]');
+    verifyInbound(!restoreFile.parentElement.querySelector('[data-file=CHOICES]') &&
+        restoreFile.parentElement.querySelector('[data-file=PREVIEW]'),'dismissed file retained');
+    restoreFile.click();
+    (await waitFor('[data-confirm-action]')).click();
+    await waitFor(reviewCard+' [data-wa-state=pending]');
+    verifyInbound(reviewCalls === 2 && root.querySelector('[data-request-doc-id="normal"]'),'restore preserves booking');
+    chip(1).click();
+    verifyInbound(root.querySelector(reviewCard) && !root.querySelector('[data-request-doc-id="normal"]'),'active filter');
+    modal.replaceChildren();
+    location.hash = window.restoreRoute;
+    mountBookingRequestsScreen();
+    await waitFor('[data-review-file=DISMISS]');
+    verifyInbound(root.querySelector(reviewCard+'.is-selected'),'restore bell target');
     modal.replaceChildren();
     location.hash = priorHash;
 }

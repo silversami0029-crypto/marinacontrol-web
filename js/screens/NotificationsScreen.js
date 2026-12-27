@@ -53,7 +53,23 @@ export function mountNotificationsScreen() {
   render();
 }
 
+const restoredFileText = {
+    en:['WhatsApp attachment restored','Open Booking Requests to review the message.'],
+    fr:['Pièce jointe WhatsApp restaurée','Ouvrez les demandes de réservation pour consulter le message.'],
+    es:['Adjunto de WhatsApp restaurado','Abra las solicitudes de reserva para revisar el mensaje.'],
+    it:['Allegato WhatsApp ripristinato','Apri le richieste di prenotazione per leggere il messaggio.'],
+    tr:['WhatsApp eki geri yüklendi','Mesajı incelemek için rezervasyon taleplerini açın.'],
+    el:['Επαναφορά συνημμένου WhatsApp','Ανοίξτε τα αιτήματα κράτησης για να δείτε το μήνυμα.'],
+    ar:['تمت استعادة مرفق واتساب','افتح طلبات الحجز لمراجعة الرسالة.']
+};
+
+function restoredFile(item) {
+    if (item.type !== 'WHATSAPP_ATTACHMENT' || item.title !== restoredFileText.en[0]) return null;
+    return restoredFileText[getLanguage()] || restoredFileText.en;
+}
+
 function notificationTitle(item) {
+    if (restoredFile(item)) return restoredFile(item)[0];
     const title = item.title || '';
     if (item.type === 'BOOKING_SERVICE_REQUEST') return serviceText(title);
     if (item.type === 'BOAT_SERVICE_REQUEST' && [
@@ -163,7 +179,7 @@ function formatType(type) {
 }
 
 function notificationMessage(item) {
-  const raw = String(item.message || '');
+  const raw = restoredFile(item)?.[1] || String(item.message || '');
   if (['DOCK_WALK_REVIEW', 'STAFF_WORK'].includes(item.type)) {
     return `<bdi dir="auto">${escapeHtml(dockWalkRecordLabel(raw, item.type === 'DOCK_WALK_REVIEW'))}</bdi>`;
   }
@@ -206,33 +222,6 @@ function ensureStyles() {
     .nt-title{font-size:20px;font-weight:700;flex:1}.nt-action,.nt-clear{color:var(--color-accent);font-size:13px}
 
 
-.nt-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 8px 18px 14px;
-}
-
-.nt-chip {
-  flex: none;
-  border: 1px solid var(--color-divider);
-  border-radius: 15px;
-  padding: 5px 8px;
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.nt-chip.is-active {
-  background: var(--color-accent, #2f9cf4);
-  border-color: var(--color-accent, #2f9cf4);
-  color: #fff;
-  font-weight: 700;
-}
-
-.nt-chip:active {
-  transform: scale(.96);
-}
 
 .nt-list { padding: 0 18px 10px; }
 

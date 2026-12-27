@@ -1,3 +1,4 @@
+import {reviewButton} from './WhatsAppFileReview.js';
 import {getFunctions, httpsCallable} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
 import {store} from '../store.js';
 import {getLanguage, getLocale, t} from '../i18n.js';
@@ -32,11 +33,13 @@ export function mountAttachment(host, file, clientId, saved = false) {
         Number(store.activeClientId) === Number(clientId) && ['admin','manager'].includes(store.activeRole);
     if (!valid()) return;
     const [preview,download,save,done,empty,error,add,hint] = copy[getLanguage()] || copy.en;
-    if (file.status === 'unsupported') {
-        host.textContent = hint;
+    if (file.status === 'unsupported') host.textContent = hint;
+    if (!/^[a-f0-9]{64}$/.test(key)) return;
+    const review = () => reviewButton(host,file,clientId,manage,valid,error);
+    if (!file.fileName || !file.size) {
+        if (!saved) review();
         return;
     }
-    if (!file.fileName || !/^[a-f0-9]{64}$/.test(key) || !file.size) return;
     host.dataset.fileKey = key;
     const stop = store.subscribe(() => {
         if (!valid()) {
@@ -52,10 +55,10 @@ export function mountAttachment(host, file, clientId, saved = false) {
     observer.observe(document.body,{childList:true,subtree:true});
     host.innerHTML = `
         <p style="overflow-wrap:anywhere"><bdi></bdi></p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <div data-file-actions style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="mc-button mc-button--secondary" data-file="PREVIEW">${preview}</button>
             <button type="button" class="mc-button mc-button--secondary" data-file="DOWNLOAD">${download}</button>
-            ${saved ? '' : `<button type="button" class="mc-button mc-button--primary" data-file="CHOICES">${save}</button>`}
+            ${saved || file.dismissal ? '' : `<button type="button" class="mc-button mc-button--primary" data-file="CHOICES">${save}</button>`}
         </div>
         <p role="status"></p>
         <div data-preview hidden>
@@ -79,6 +82,7 @@ export function mountAttachment(host, file, clientId, saved = false) {
                 <button type="button" class="mc-button mc-button--secondary" data-file="CANCEL">${t('Cancel')}</button>
             </div>
         </form>`;
+    if (!saved) review();
     const find = selector => host.querySelector(selector);
     const size = new Intl.NumberFormat(getLocale(), {maximumFractionDigits:1}).format(file.size / 1024);
     find('bdi').textContent = file.fileName + ' · ' + size + ' KB';
@@ -256,7 +260,7 @@ export function mountAttachment(host, file, clientId, saved = false) {
         }
         const requested = action === 'NEXT' ? page + 1 : action === 'PREV' ? page - 1 : 1;
         if (['NEXT','PREV'].includes(action)) action = 'PREVIEW';
-        const args = {action, key, clientId:Number(clientId), page:requested};
+        const args = {action, key, clientId:Number(clientId), page:requested, revision:file.revision || 0};
         busy = true;
         try {
             if (action === 'SAVE') {
@@ -298,6 +302,7 @@ export function mountAttachment(host, file, clientId, saved = false) {
                 if (data.documentId !== 'wa_' + key) throw Error();
                 form.remove();
                 find('[data-file=CHOICES]').remove();
+                find('[data-review-file]')?.remove();
                 status.textContent = done;
                 file.saved = true;
             }

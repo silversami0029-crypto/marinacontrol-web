@@ -75,6 +75,9 @@ export function confirmSheet(opts) {
       </div>
     `;
 
+    if (opts.reasonSelect) {
+        sheet.querySelector('.confirm-actions').before(opts.reasonSelect);
+    }
     document.getElementById('modalRoot').append(backdrop, sheet);
 
     requestAnimationFrame(() => {

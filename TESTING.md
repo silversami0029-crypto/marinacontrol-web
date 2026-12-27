@@ -1,5 +1,13 @@
 # MarinaControl verification history
 
+## Phase 7B.2d — dismissal and recovery
+
+Released 27 December 2026. Firebase confirmed ACTIVE managewhatsappattachment-00003-hec and listwhatsappattachments-00003-hiw. deploy.ps1 repeated the passing UI counts and published Hosting b56eb1466728849a. Verified all seven changed runtime files by SHA-256 from marinacontrol.co.uk. Firebase warned about the installed firebase-functions version. No dependency changes.
+
+- Functions build, whatsappInbound.cjs, whatsappAcknowledgement.cjs and whatsappEmulator.cjs passed twice. Firestore emulator with synthetic users and mocked storage verified access restrictions, invalid reasons, original expiry, retained download, dismissed and stale filing refusal, matched Communication History, duplicate concurrent actions, private audit and two unread alerts for two reviewers with exact target. No change in booking count. No outbound sender in the review path.
+- Early browser tests selected an animating confirmation and a stale card. Updated waits to observe closure and pending state. Isolated missing action failed all 14 cases. Two final npm test runs each passed 10,514 general, 1,764 portal and 140 Staff Work checks. Mocked Chrome at 390 and 1366 px in all seven languages covered chips and empty queue, cancellation, reason, escaped staff name and localised time, preview availability, restore, preserved booking and notification click. Compared Dismiss against Download and reason against the booking selector across three themes.
+- Pre-release revisions managewhatsappattachment-00002-mew and listwhatsappattachments-00002-tiz. Hosting c9790887678389a7. No production message mutation in tests. Signed-in live dismissal, restoration and bell delivery remain unverified.
+
 ## Phase 7B.2b–c — local only
 
 Combobox update. Chrome detected white-space normal versus pre against Decline reason. Corrected the inputs and retained the comparison in dark, light and ocean. Isolated hidden-results copy failed all 14 staff cases. Two final npm test runs each passed 9,506 general, 1,764 portal and 140 Staff Work checks. Mocked seven languages at 390 and 1366 px covered visible matches during typing, empty results, Escape, arrow and Enter, click selection, boat reset and submission. No live test or release.

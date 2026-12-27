@@ -1,3 +1,4 @@
+import {dismissalLabel} from './WhatsAppFileReview.js';
 import {getFunctions, httpsCallable} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
 import {store} from '../store.js';
 import {getLanguage, getLocale, t} from '../i18n.js';
@@ -29,7 +30,7 @@ export function mergeAttachments(requests, rows, clientId) {
     const byMessage = new Map(requests.filter(r => r.externalMessageId).map(r => [r.externalMessageId, r]));
     for (const row of rows) {
         const booking = byMessage.get(row.messageId);
-        if (booking) {
+        if (booking && !row.dismissal) {
             booking.attachmentAlert = row.alertId;
             booking.attachmentFile = row;
             continue;
@@ -58,7 +59,8 @@ export function messageLabels(r) {
     const date = new Date(r.receivedAt).toLocaleString(getLocale(), {dateStyle:'medium', timeStyle:'short'});
     if (r.general.attachment) {
         const index = ['unsupported','failed','pending','queued'].indexOf(r.general.attachment);
-        const status = (attachmentStatus[getLanguage()] || attachmentStatus.en)[index] || pending;
+        const status = r.attachmentFile?.dismissal ? dismissalLabel(r.attachmentFile) :
+            (attachmentStatus[getLanguage()] || attachmentStatus.en)[index] || pending;
         return {title, status, time:received + ' · ' + date};
     }
     return {title, status:r.general.recorded ? saved : pending, time:received + ' · ' + date, assign, booking, dismiss, retry};
@@ -101,7 +103,7 @@ export function messageBody(r, esc) {
             <div class="bkr-detail-row"><span>${t('From')}</span><bdi>${esc(r.senderPhone)}</bdi></div>
             <p>${l.time}</p>
             <div class="bkr-detail-message" dir="auto" style="overflow-wrap:anywhere">${esc(r.message || t('No message'))}</div>
-            <p role="status" data-wa-state="${esc(r.general.attachment)}">${l.status}</p>
+            <p role="status" data-wa-state="${esc(r.general.attachment)}">${esc(l.status)}</p>
         </div>`;
     }
     return `<div class="bkr-detail-body" data-wa-message>

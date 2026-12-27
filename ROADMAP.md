@@ -32,13 +32,15 @@ Keep the existing route and four activity rows. Verify the translated sidebar en
 - Require staff approval and confirmation before invoicing. Preserve quoted totals and support reviewed manual pricing for completed General cleaning. Prevent duplicates and cross-owner or cross-marina billing.
 - Keep View invoice linked to the corresponding Finance record. Preserve member privacy, themes and seven languages. Verify in automated tests and record release limits separately.
 
-## Phase 7B.2b–c — local implementation
+## Phase 7B.2d — attachment dismissal and recovery
 
-Live filtering in the attachment member and boat controls is local WebApp work. No additional backend changes for the comboboxes. The earlier backend picker update is still required to include members without active boats.
+Released 27 December 2026. Both attachment callables active and seven published runtime files verified. Signed-in production actions remain untested. See TESTING.md.
 
-Local picker refinement requires manageWhatsAppAttachment and the WebApp release. Keep boat ownership and active vessel checks on save. No member data changes or historic boat filing.
+In Booking Requests provide All, Attachments and Dismissed filters. Confirm dismissal with optional reason, retain the original message and file until the existing expiry, show staff, time and reason and preserve the audit on restore. Record safely matched messages in Communication History and retain unassigned items without guessing. Restore to pending before expiry with one fresh internal alert per recipient. Preserve bookings and existing documents. No outbound reply. Verify roles, isolation, retries, competing saves, expiry, filters, translations and navigation before deploying affected functions and WebApp.
 
-Implemented locally. Release pending explicit approval. Update listWhatsAppAttachments and manageWhatsAppAttachment, include the pending captureWhatsAppAttachment success alert correction and release the WebApp through deploy.ps1. Verify signed-in live access and the alert destination after release. The previous PDF test proved intake only. No historic alert backfill.
+## Phase 7B.2b–c — included in the released WebApp
+
+The picker and filing changes are in the deployed manager and WebApp. The 16:19 PDF received an approved one-file repair, verified by the user. Fresh automatic PDF alerts remain to be verified separately. The intake worker was unchanged by 7B.2d.
 
 Display original safe filename and size, authenticated preview and download, active member and linked boat selection, existing Documents categories and optional expiry. After explicit confirmation create a new Documents record and linked incoming WhatsApp Communication History entry atomically. Keep filed files accessible from Documents, preserve older documents, protect against duplicate saves, role or ownership changes and cross-marina access. No automatic replacement, member sharing or deployment.
 

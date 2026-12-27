@@ -1,4 +1,5 @@
 import { toast } from '../ui/toast.js';
+import {fileFilters,emptyFiles} from './WhatsAppFileReview.js';
 import {mountAttachment} from './WhatsAppFile.js';
 import { mountBookingRequestMember } from './BookingRequestMember.js';
 import {showBookingServices, canManageBookingServices, bookingServicesTitle} from './BookingServices.js';
@@ -33,7 +34,7 @@ let detailVersion = 0;
 let reviewObserver = null;
 
 
-export function mountBookingRequestsScreen() {
+export function mountBookingRequestsScreen(afterReview = false) {
   if (!store.activeClientId) {
     document.getElementById('screen').innerHTML =
       `<div class="boats-empty">
@@ -82,6 +83,9 @@ export function mountBookingRequestsScreen() {
     </div>
 
     <details class="bkr-review-summary" id="bkrReviewDisclosure"><summary><span id="bkrReviewCount">${t("Replies needing review")}</span></summary><div id="bkrReplyReview"></div></details>
+    ${['admin','manager'].includes(store.activeRole) ? `<div class="nt-filters" id="attachmentFilters">
+        ${fileFilters().map((label,i) => `<button type="button" class="nt-chip filter-chip" data-file-filter="${i}">${esc(label)}</button>`).join('')}
+    </div>` : ''}
     <div class="bkr-workspace">
     <div class="bkr-list" id="bkrList">
       <div class="boats-loading"><div class="spinner-ring"></div></div>
@@ -93,6 +97,20 @@ export function mountBookingRequestsScreen() {
   setupSearch();
   let linkedRequestId = new URLSearchParams(location.hash.split('?')[1]).get('requestId');
   let attachmentAlert = new URLSearchParams(location.hash.split('?')[1]).get('attachmentAlert');
+  if (afterReview === true) {
+      attachmentAlert = null;
+      linkedRequestId = null;
+  }
+  screen.querySelectorAll('[data-file-filter]').forEach(button => {
+      button.onclick = () => {
+          detailVersion++;
+          openRequestDocId = null;
+          screen.querySelector('#bkrWorkspaceDetail').textContent = t('Select a request to view its details');
+          screen.querySelector('#bkrList').dataset.mode = button.dataset.fileFilter;
+          screen.querySelector('#bkrList').scrollTop = 0;
+          renderList();
+      };
+  });
   const refreshReplyReview = mountWhatsAppReplyReview(screen.querySelector("#bkrReplyReview"));
 
   const reviewRoot = screen.querySelector('#bkrReplyReview');
@@ -128,9 +146,10 @@ export function mountBookingRequestsScreen() {
     renderList();
     refreshReplyReview();
     if (attachmentAlert) {
-        const linked = requests.find(r => r.attachmentAlert === attachmentAlert);
+        const linked = requests.find(r => r.attachmentAlert === attachmentAlert || r.attachmentFile?.restore === attachmentAlert);
         attachmentAlert = null;
         if (linked) {
+            if (linked.attachmentFile?.dismissal) screen.querySelector('#bkrList').dataset.mode = '2';
             showDetail(linked);
             return;
         }
@@ -145,7 +164,7 @@ export function mountBookingRequestsScreen() {
       }
       toast(t('Booking request unavailable'), { kind: 'error' });
     }
-    const selected = requests.find(r => String(r._docId) === String(openRequestDocId));
+    const selected = filterFiles(requests).find(r => String(r._docId) === String(openRequestDocId));
     const editing = document.querySelector('#bkrWorkspaceDetail [data-file-key]:has(form:not([hidden]), [data-preview]:not([hidden]))');
     if (selected?.general?.attachment && editing && selected.attachmentFile.id === 'attachment_' + editing.dataset.fileKey) return;
     if (selected && window.matchMedia("(min-width: 1100px)").matches) showDetail(selected);
@@ -202,17 +221,36 @@ function applySearch(requests) {
 }
 
 /* ---------- Render ---------- */
+function filterFiles(requests) {
+    const mode = document.getElementById('bkrList')?.dataset.mode || '0';
+    return requests.filter(row => {
+        if (mode === '2') return !!row.attachmentFile?.dismissal;
+        if (row.attachmentFile?.dismissal) return false;
+        return mode === '0' || !!row.attachmentFile;
+    });
+}
+
 function renderList() {
   const listEl = document.getElementById('bkrList');
   const countEl = document.getElementById('bkrCount');
   const all = store.bookingRequests || [];
-  const filtered = applySearch(all);
+  const filtered = applySearch(filterFiles(all));
+  const mode = listEl.dataset.mode || '0';
+  document.querySelectorAll('[data-file-filter]').forEach(button => {
+      const active = button.dataset.fileFilter === mode;
+      button.classList.toggle('is-active',active);
+      button.setAttribute('aria-pressed',String(active));
+  });
 
   if (countEl) {
     countEl.textContent = t('requestsCount', {count: filtered.length});
   }
 
   if (!filtered.length) {
+    if (mode !== '0') {
+        listEl.innerHTML = `<div class="boats-empty"><h2>${esc(searchQuery ? t('No matches') : emptyFiles())}</h2></div>`;
+        return;
+    }
     listEl.innerHTML = `
       <div class="boats-empty">
         <h2>${searchQuery ? t("No matches") : t("No booking requests")}</h2>
@@ -272,7 +310,7 @@ function renderRequestCard(r) {
       const labels = messageLabels(r);
       return `<div class="bkr-card${isSelected ? ' is-selected' : ''}" data-request-doc-id="${esc(r._docId)}"
           role="button" tabindex="0" aria-pressed="${isSelected}">
-          <div class="bkr-status" data-wa-state="${esc(r.general.attachment || '')}">${r.general.failed ? t('Could not review reply') : labels.status}</div>
+          <div class="bkr-status" data-wa-state="${esc(r.general.attachment || '')}">${r.general.failed ? t('Could not review reply') : esc(labels.status)}</div>
           <div class="bkr-vessel">${labels.title}</div>
           <div class="bkr-sender"><bdi>${esc(r.senderPhone)}</bdi></div>
           <div class="bkr-dates">${labels.time}</div>
@@ -385,6 +423,10 @@ async function showDetail(r) {
       host.dataset.waFile = '';
       sheet.querySelector('.bkr-detail-body').append(host);
       mountAttachment(host, r.attachmentFile, clientId, r.attachmentFile.saved);
+      host.addEventListener('attachment-reviewed', () => {
+          close();
+          mountBookingRequestsScreen(true);
+      });
   }
   requestAnimationFrame(() => {
     backdrop.classList.add('is-open');
