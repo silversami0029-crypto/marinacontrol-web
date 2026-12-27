@@ -1,4 +1,5 @@
 import { toast } from '../ui/toast.js';
+import {mountAttachment} from './WhatsAppFile.js';
 import { mountBookingRequestMember } from './BookingRequestMember.js';
 import {showBookingServices, canManageBookingServices, bookingServicesTitle} from './BookingServices.js';
 import { showArrivalInformation, canManageArrival, arrivalInformationTitle } from './ArrivalInformation.js';
@@ -6,6 +7,7 @@ import { italianUI as itUI } from '../i18n.js';
 import { renderBookingTimeline } from './BookingRequestTimeline.js';
 import { DECLINE_REASONS } from '../analytics/bookingDemand.js';
 import { mountWhatsAppReplyReview } from './WhatsAppReplyReview.js';
+import {sortMessages, messageLabels, messageBody, bindMessage, loadAttachments, mergeAttachments} from './WhatsAppMessage.js';
 import { collection, query, where, getDocs } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { db } from '../firebase.js';
 import { getLanguage } from '../i18n.js';
@@ -20,6 +22,8 @@ import { showBookingRequestsHelp } from './BookingRequestsHelp.js';
 let unsubscribe = null;
 
 export function unmountBookingRequestsScreen() {
+  detailVersion++;
+  reviewObserver?.disconnect();
   unsubscribe?.();
   unsubscribe = null;
 }
@@ -88,6 +92,7 @@ export function mountBookingRequestsScreen() {
 
   setupSearch();
   let linkedRequestId = new URLSearchParams(location.hash.split('?')[1]).get('requestId');
+  let attachmentAlert = new URLSearchParams(location.hash.split('?')[1]).get('attachmentAlert');
   const refreshReplyReview = mountWhatsAppReplyReview(screen.querySelector("#bkrReplyReview"));
 
   const reviewRoot = screen.querySelector('#bkrReplyReview');
@@ -97,7 +102,13 @@ export function mountBookingRequestsScreen() {
   });
   reviewObserver.observe(reviewRoot, {childList:true, subtree:true, characterData:true});
   if (unsubscribe) unsubscribe();
-  unsubscribe = listenForBookingRequests(store.activeClientId, (requests, err) => {
+  const clientId = Number(store.activeClientId);
+  let revision = 0;
+  const messageCache = new Map();
+  const viewer = store.authUser?.uid;
+  const role = store.activeRole;
+  const stop = listenForBookingRequests(store.activeClientId, async (raw, err) => {
+    const current = ++revision;
     if (err) {
       document.getElementById('bkrList').innerHTML =
         `<div class="boats-empty">
@@ -107,9 +118,24 @@ export function mountBookingRequestsScreen() {
       return;
     }
 
+    const [requests, attachments] = await Promise.all([
+        sortMessages(raw, clientId, messageCache), loadAttachments(clientId)
+    ]);
+    if (current !== revision || Number(store.activeClientId) !== clientId || !reviewRoot.isConnected) return;
+    if (store.authUser?.uid !== viewer || role !== store.activeRole || store.marinaSwitching) return;
+    if (attachments) mergeAttachments(requests, attachments, clientId);
     store.bookingRequests = requests;
     renderList();
     refreshReplyReview();
+    if (attachmentAlert) {
+        const linked = requests.find(r => r.attachmentAlert === attachmentAlert);
+        attachmentAlert = null;
+        if (linked) {
+            showDetail(linked);
+            return;
+        }
+        toast(t('Could not review reply'), {kind:'error'});
+    }
     if (linkedRequestId) {
       const linked = requests.find(request => String(request._docId) === linkedRequestId);
       linkedRequestId = null;
@@ -120,9 +146,16 @@ export function mountBookingRequestsScreen() {
       toast(t('Booking request unavailable'), { kind: 'error' });
     }
     const selected = requests.find(r => String(r._docId) === String(openRequestDocId));
+    const editing = document.querySelector('#bkrWorkspaceDetail [data-file-key]:has(form:not([hidden]), [data-preview]:not([hidden]))');
+    if (selected?.general?.attachment && editing && selected.attachmentFile.id === 'attachment_' + editing.dataset.fileKey) return;
     if (selected && window.matchMedia("(min-width: 1100px)").matches) showDetail(selected);
     else if (!selected) { openRequestDocId = null; const panel = document.getElementById("bkrWorkspaceDetail"); if (panel) panel.innerHTML = `<p>${t("Select a request to view its details")}</p>`; }
   });
+  unsubscribe = () => {
+      revision++;
+      stop();
+      document.querySelector('[data-wa-message]')?.closest('.sheet')?.querySelector('#bkrClose')?.click();
+  };
 }
 
 /* ---------- Search ---------- */
@@ -235,6 +268,18 @@ function renderRequestCard(r) {
   const isSelected =
     String(r._docId) === String(openRequestDocId);
 
+  if (r.general) {
+      const labels = messageLabels(r);
+      return `<div class="bkr-card${isSelected ? ' is-selected' : ''}" data-request-doc-id="${esc(r._docId)}"
+          role="button" tabindex="0" aria-pressed="${isSelected}">
+          <div class="bkr-status" data-wa-state="${esc(r.general.attachment || '')}">${r.general.failed ? t('Could not review reply') : labels.status}</div>
+          <div class="bkr-vessel">${labels.title}</div>
+          <div class="bkr-sender"><bdi>${esc(r.senderPhone)}</bdi></div>
+          <div class="bkr-dates">${labels.time}</div>
+          <div dir="auto" style="overflow-wrap:anywhere">${esc(r.message.slice(0,120))}</div>
+      </div>`;
+  }
+
   return `
     <div class="bkr-card${isSelected ? ' is-selected' : ''}"
          data-request-doc-id="${esc(r._docId)}" role="button" tabindex="0" aria-pressed="${isSelected}">
@@ -253,7 +298,7 @@ function renderRequestCard(r) {
 async function showDetail(r) {
   const version = ++detailVersion;
   const clientId = Number(store.activeClientId);
-  const resolvedBerth = await resolveRequestBerth(r, clientId);
+  const resolvedBerth = r.general ? '' : await resolveRequestBerth(r, clientId);
   if (version !== detailVersion || Number(store.activeClientId) !== clientId || !document.getElementById('bkrList')) return;
 
  openRequestDocId = r._docId;
@@ -280,13 +325,14 @@ async function showDetail(r) {
 
   sheet.innerHTML = `
     <div style="position:sticky;top:0;z-index:2;flex-shrink:0;display:flex;align-items:center;min-height:48px;background:var(--color-surface,#1C222A);">
-      <div class="sheet-title" style="flex:1;margin:0;padding:12px 48px;text-align:center;">${t("Booking Request")}</div>
+      <div class="sheet-title" style="flex:1;margin:0;padding:12px 48px;text-align:center;">${r.general ? messageLabels(r).title : t("Booking Request")}</div>
       <button type="button" data-sheet-close aria-label="${t('Close')}" style="position:absolute;inset-inline-end:0;top:2px;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:8px;background:transparent;color:#F5F7F9;cursor:pointer;">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
     <div class="assign-divider"></div>
 
+    ${r.general ? messageBody(r, esc) : `
     <div class="bkr-detail-body">
       <div class="bkr-detail-row"><span>${t("Vessel")}</span><b>${esc(vessel)}</b></div>
       <div class="bkr-detail-row"><span>${t("Enquiry reference")}</span><b dir="ltr" style="font-size:12px;overflow-wrap:anywhere;max-width:70%;">${esc(r.requestUuid || r._docId)}</b></div>
@@ -324,15 +370,22 @@ async function showDetail(r) {
 
     ${isActionable && status !== 'AWAITING_OWNER' ? `<button type="button" class="add-save" id="bkrApprove" style="margin-top:12px;">${t("Approve")}</button>` : ''}
 
+    `}
     <div class="ao-actions" style="margin-top:8px;">
       <button type="button" class="csv-btn csv-btn--cancel" id="bkrClose">${t("Close")}</button>
-      ${isActionable ? `<button type="button" class="csv-btn csv-btn--cancel" id="bkrMore">${t("More")}</button>` : ''}
+      ${!r.general && isActionable ? `<button type="button" class="csv-btn csv-btn--cancel" id="bkrMore">${t("More")}</button>` : ''}
     </div>
   `;
 
   if (inline) document.getElementById('bkrWorkspaceDetail').replaceChildren(sheet);
   else document.getElementById('modalRoot').append(backdrop, sheet);
   mountBookingRequestMember(sheet.querySelector('[data-booking-member]'), r);
+  if (r.attachmentFile) {
+      const host = document.createElement('div');
+      host.dataset.waFile = '';
+      sheet.querySelector('.bkr-detail-body').append(host);
+      mountAttachment(host, r.attachmentFile, clientId, r.attachmentFile.saved);
+  }
   requestAnimationFrame(() => {
     backdrop.classList.add('is-open');
     sheet.classList.add('is-open');
@@ -349,6 +402,25 @@ async function showDetail(r) {
   backdrop.addEventListener('click', close);
   sheet.querySelector('[data-sheet-close]').addEventListener('click', close);
   sheet.querySelector('#bkrClose').addEventListener('click', close);
+  if (r.general) {
+      bindMessage(sheet, r, action => {
+          close();
+          if (!action) {
+              mountBookingRequestsScreen();
+              return;
+          }
+          r.messageResolution = action;
+          delete r.general;
+          if (action === 'BOOKING') showDetail(r);
+          else {
+              store.bookingRequests = store.bookingRequests.filter(row => row !== r);
+              openRequestDocId = null;
+              document.getElementById('bkrWorkspaceDetail')?.replaceChildren();
+              renderList();
+          }
+      });
+      return;
+  }
 
   sheet.querySelector('#bkrArrivalInformation')?.addEventListener('click', () => {
     showArrivalInformation({

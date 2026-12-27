@@ -227,6 +227,7 @@ function subscribeToDocuments(clientId, boatId, current) {
           expiryDate: data.expiryDate != null ? Number(data.expiryDate) : null,
           filePath: data.filePath || '',
           fileName: data.fileName || '',
+          fileSize: Number(data.fileSize || 0),
           assignedTo: data.assignedTo || '',
           lastModified: Number(data.lastModified || 0)
         };

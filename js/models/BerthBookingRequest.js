@@ -45,6 +45,7 @@ export class BerthBookingRequest {
     this.message            = raw.message       || '';
     this.status             = (raw.status || 'NEW').toUpperCase();
     this.externalMessageId  = raw.externalMessageId || '';
+    this.messageResolution = raw.messageResolution || '';
     this.receivedAt         = Number(raw.receivedAt ?? 0);
   }
 }

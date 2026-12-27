@@ -1343,6 +1343,23 @@ body {
   line-height: 1.4;
 }
 
+.booking-editor-select {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px;
+    background: var(--booking-editor-bg, #17212c);
+    color: var(--booking-editor-text, #f5f7f9);
+    border: 1px solid var(--booking-editor-border, #657587);
+    border-radius: 8px;
+    font: inherit;
+}
+
+.booking-editor-select option {
+    background-color: var(--booking-editor-bg, #17212c);
+    color: var(--booking-editor-text, #f5f7f9);
+}
+
 .bkr-detail-body {
   padding: 6px 20px 12px;
   max-height: 60vh;
@@ -6244,4 +6261,41 @@ body:not(.drawer-page-hidden) .bottomnav {
 
 #screen.rp-screen .rp-body .sheet-item {
   color: var(--color-text-primary);
+}
+
+[data-wa-file] [role=combobox] {
+    white-space: pre;
+}
+[data-wa-file] [role=listbox] {
+    max-height: 12rem;
+    overflow-y: auto;
+    background: var(--booking-editor-bg, #17212c);
+    color: var(--booking-editor-text, #f5f7f9);
+    border: 1px solid var(--booking-editor-border, #657587);
+    border-radius: 8px;
+}
+[data-wa-file] [role=option] {
+    padding: 10px;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+[data-wa-file] [role=option]:is(:hover,[aria-selected=true]):not([aria-disabled]) {
+    background: var(--color-primary, #2196f3);
+    color: #08121c;
+}
+[data-wa-file] form:not([hidden]), [data-wa-file] label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+}
+[data-wa-file] :is(input, select, button) {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+[data-wa-state="unsupported"], [data-wa-state="failed"] {
+    color: var(--color-error-red, #ff8080);
+}
+[data-wa-state="pending"] {
+    color: var(--color-success);
 }

@@ -96,6 +96,14 @@ async function openNotification(item) {
   const type = String(item.type || '');
   const clientId = Number(store.activeClientId);
   const uid = store.authUser?.uid;
+  if (type === 'WHATSAPP_ATTACHMENT') {
+      const allowed = () => uid && store.authUser?.uid === uid && item.recipientUid === uid &&
+          Number(item.clientId) === clientId && Number(store.activeClientId) === clientId && !store.marinaSwitching;
+      if (!allowed()) return;
+      if (!item.read) await updateDoc(doc(db, 'notifications', item._docId), {read:true});
+      if (allowed()) location.hash = '#/booking-requests?attachmentAlert=' + encodeURIComponent(item._docId);
+      return;
+  }
   if (type === 'BOAT_SERVICE_REQUEST') {
       if (!uid || store.marinaSwitching || Number(item.clientId) !== clientId) return;
       if (item.recipientUid && item.recipientUid !== uid) return;

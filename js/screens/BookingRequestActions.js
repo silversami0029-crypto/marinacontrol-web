@@ -566,7 +566,7 @@ function showDeclineReason(request) {
     <form class="add-form"><div class="add-scroll">
     <p>${escapeHtml(request.vesselName||tr('Unknown vessel'))}</p>
     <label class="add-label" for="declineReason">${tr('Decline reason')}</label>
-    <select id="declineReason" required style="width:100%;min-height:44px;padding:10px;background:var(--booking-editor-bg,#17212c);color:var(--booking-editor-text,#f5f7f9);border:1px solid var(--booking-editor-border,#657587);border-radius:8px;font:inherit;">
+    <select id="declineReason" class="booking-editor-select" required>
       <option value="">${tr('Choose a reason')}</option>
       ${Object.entries(DECLINE_REASONS).map(([key,label])=>`<option value="${key}">${escapeHtml(tr(label))}</option>`).join('')}
     </select>

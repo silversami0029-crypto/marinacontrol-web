@@ -1,0 +1,20 @@
+export const DOCUMENT_TYPES = [
+  'Title/Registration', 'Bill of Sale', 'Insurance Policy', 'Warranty',
+  'Lease Agreement', 'Owners Manual', 'Service Manual', 'Parts Manual',
+  'Wiring Diagram', 'Technical Drawing', 'Inventory Log', 'Service Records',
+  'Inspection Report', 'Repair Receipt', 'Inventory Schedule',
+  'Safety Certificate', 'Survey Report', 'Radio License', 'MMSI Registration',
+  'Chart', 'Cruising Guide', 'Travel Log', 'Checklist', 'Photos', 'Brochure',
+  'Contact List', 'Correspondence', 'Other Document',
+  'Vessel Registration', 'MMSI Certificate', 'Safety Equipment Certificate',
+  'Commercial Compliance Certificate', 'Charter License',
+  'Port / Marina Permit', 'Navigation Permit',
+  'Environmental Compliance Certificate', 'Classification Certificate',
+  'Survey Certificate', 'Flag State Certificate', 'Work Permit',
+  'Crew Contract', 'Charter Contract', 'Berthing / Mooring Contract',
+  'Warranty (Manufacturer / Extended)', 'Temporary Import Permit',
+  'Customs Clearance', 'Visas (Crew / Vessel)', 'Inventory Contract',
+  'Service Agreement', 'Purchase Agreement', 'Loan / Finance Agreement',
+  'Guarantee', 'Fuel Contract', 'Towing Agreement', 'Docking Agreement',
+  'Training Certificate', 'Crew Medical Certificate', 'Fishing Permit'
+];

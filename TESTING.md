@@ -1,5 +1,83 @@
 # MarinaControl verification history
 
+## Phase 7B.2b–c — local only
+
+Combobox update. Chrome detected white-space normal versus pre against Decline reason. Corrected the inputs and retained the comparison in dark, light and ocean. Isolated hidden-results copy failed all 14 staff cases. Two final npm test runs each passed 9,506 general, 1,764 portal and 140 Staff Work checks. Mocked seven languages at 390 and 1366 px covered visible matches during typing, empty results, Escape, arrow and Enter, click selection, boat reset and submission. No live test or release.
+
+Picker follow-up. Two npm test runs each passed 8,442 general, 1,764 portal and 140 Staff Work checks. Mocked browser data across seven languages at 390 and 1366 pixels covered alphabetical order, both filters, no-boat guidance, clearing stale boat choices and submit gating. An isolated copy restoring the prior exclusion failed all 14 staff cases. Functions npm run build, whatsappInbound.cjs, whatsappAcknowledgement.cjs and whatsappEmulator.cjs passed. Firestore emulator returned the member with an empty boat list and rejected filing against archived and unrelated boats. No live member lookup or deployment.
+
+- Functions npm run build, node test/whatsappInbound.cjs, node test/whatsappAcknowledgement.cjs and node test/whatsappEmulator.cjs with the local Firestore emulator passed. Injected storage bytes, real PDF rasterisation, image preview, download, role and tenant rejection, invalid selections, concurrent filing, document and communication linkage, expiry and rollback checks. No production writes.
+- First npm test caught a font weight discrepancy against Decline reason. Moved label styling onto the text. A temporary status-only copy failed all 14 new staff cases on missing Preview. Two final npm test runs each passed 8,344 general, 1,764 portal and 140 Staff Work checks. Chrome with mocked callables, seven languages, 390 and 1366 px. Compared all three selectors with Decline reason across dark, light and ocean. Exercised filename, size, offline retry, pagination, download link interception, confirmation payload, restricted role and reopening a saved fixture in Document Details.
+- No signed-in production test, real Storage download, OS file save, automatic open-screen refresh or live success alert verified. Browser and backend tested separately. Prior live evidence below applies to intake and routing only.
+
+## Phase 7B.2a — deployed for client 5 only
+
+- 16:19 live PDF stored, user saw it in Booking Requests, no notification created. Local worker correction only. Functions build, signed mocks, classification and emulator passed. Two successful attachments and two failure cases produced four unread success alerts and four failure alerts across two recipients. Successful alert IDs matched the lookup. No live success notification verified. Mixed booking and attachment duplication and open-screen refresh remain unverified.
+
+- Alert correction before release. User reported live Fleet Maintenance redirect and confirmed localhost opens Booking Requests. Unfixed isolated copy routed to maintenance in all 14 staff cases. Two npm test runs passed (6,734 general, 1,764 portal, 140 Staff Work). Mocked alert click and target selection, escaped caption, unsupported status, pending attachment and booking deduplication. Functions build, webhook and acknowledgement tests passed. Firestore emulator verified recipient-specific mapping, caption, metadata limits, manager/admin access and staff, anonymous and other marina denial. Initial checks were local only.
+- After approval Firebase confirmed listWhatsAppAttachments (us-central1) and the deploy.ps1 Hosting release. Release checks passed (6,734 general, 1,764 portal, 140 staff). Three hosted scripts matched local hashes. Live unsigned request returned 401 and allowed the site origin. Read-only metadata confirmed the original caption, three matching alerts and zero bookings. Signed-in production click not verified.
+
+- Approved deployment. Firebase confirmed both europe-west2 workers and us-central1 whatsappWebhook active, cleanup enabled hourly. Live rules matched local, no public bucket bindings or public default ACL. Confirmed receiving route, worker bucket and access token binding. No flags before, only 5 enabled after readback. Firebase required explicit retry acknowledgement and granted runtime access to the token. Live supported media transfer, alert display and expiry pending evidence.
+- 27 December 2026 15:13 UTC, client 5 signed text/plain attachment recorded as unsupported with zero transfer attempts, zero matching staging objects, zero matching booking requests and three matching staff notification records. No file contents accessed.
+
+- Final repeat passed with added checks for concurrent workers, recovery after a simulated expired URL, a file without a caption and preservation of saved records during expiry.
+
+- Functions build, test/whatsappInbound.cjs, test/whatsappAcknowledgement.cjs and test/whatsappEmulator.cjs with test/whatsappAttachments.cjs. Initial attachment fixture failed to resolve the Firebase test library. Corrected to use firestore-tests, then passed with the deployment-selected firestore.rules.resilience in an isolated demo project. firebase.emulator.json normally selects firestore.rules.next. No rules changed.
+- Verified signed fixtures, concurrent duplicate intake, existing text and proposal paths, booking caption deduplication, insurance suppression, unsupported media, decoded JPEG/PNG, parsed PDF, invalid content, size and checksum failures, URL origin rejection, three transfer attempts, manager/admin failure alerts, inaccessible staging records for direct clients, disabled queue and expiry. Real Firestore emulator, simulated Meta HTTP and in-memory file writes/removals. Storage rules reviewed for default denial outside inspection paths. No live token, bucket, notification UI, scheduled invocation or production tests. Content checks do not establish malware safety.
+- Rollback with approval via whatsapp_attachment_modes/5. Set enabled false to stop new capture. In-flight transfers may finish privately. Existing staged data remains subject to expiry. Saved documents are excluded. No automatic replay of missed media.
+
+## Phase 7B.1 — function and WebApp deployed
+
+- User confirmed picker appearance locally. Approved deploy.ps1 passed 6,706 general, 1,764 portal and 140 Staff Work checks. Firebase Hosting confirmed website and WebApp release. All six changed runtime files matched local SHA-256 hashes on marinacontrol.co.uk. No signed-in production writes tested.
+
+- Picker correction, local. Isolated unfixed copy failed all 14 staff cases with white versus #17212c. After sharing booking-editor-select, npm test passed twice (6,706 general, 1,764 portal, 140 Staff Work each). Chrome compared the populated picker and option with the actual Decline reason select tag in a reference sheet across dark, light and ocean, seven languages, 390 and 1366 px. Checked computed colours, font, border, radius, padding, alignment, wrapping rules and fit. Mock data, no live writes or OS popup pixel capture.
+
+- Localhost regression reported after the first checks. A failed LIST call hid Fethiye_2 booking controls. The new mixed fixture failed on the prior code in all 14 staff cases in an isolated copy. After the fallback fix npm test passed twice with 5,740 general, 1,764 portal and 140 Staff Work checks each. Verified dated booking title and controls alongside two insurance messages with and without an earlier acknowledgement. Simulated failures only. No deployment.
+
+- Final npm test passed twice in Chrome, each with 5,698 general checks, 1,764 portal checks and 140 Staff Work checks. Mocked Booking Requests at 390 and 1366 across seven languages covered local time, escaped content, shared card typography, fit, single presentation, assignment, booking recovery, retained list size on conversion, dismissal, ordinary controls and connection failure. No separate visual review of every theme or live end-to-end test.
+
+- Functions npm run build, node test/whatsappInbound.cjs and node test/whatsappAcknowledgement.cjs passed. Signed mock fixtures preserve booking intake and proposal replies. No live sends.
+- node test/whatsappEmulator.cjs passed with isolated Firestore and firestore.rules.resilience. Callable tests used simulated identities. Verified manager/admin, rejection for staff, foreign marina and anonymous callers, inactive and foreign member rejection, one history write under concurrent assignment, existing automatic capture protected, booking recovery without an extra request, retained dismissal and Legacy rejection. Decision notification source requires approval or decline, neither of which is written by these actions.
+- Initial browser fixture failures included a duplicate variable and missing Firestore imports. Corrected the fixture and isolated unrelated booking tools. In a temporary copy bypassing message routing, all 14 staff cases failed the single presentation assertion as expected.
+- Firebase confirmed creation of reviewWhatsAppMessage in us-central1. Localhost preflight returned 204 and anonymous LIST returned 401 UNAUTHENTICATED. WebApp released after approval. Mode changes require reopening Booking Requests to clear its view cache. The server rechecks mode on every action. Legacy leaves saved resolutions intact. A previous WebApp build would show retained NEW records again. Live routing, automatic member match, production permissions and multi-device recovery remain unverified.
+
+## Phase 7B.0 — automatic berth acknowledgement
+
+- Firebase confirmed successful update of notifyNewBerthBookingRequest (europe-west2) only. Verified active client 5, created its previously absent mode document and read back protected. No other marina settings changed. User screenshots on 26 December show no immediate acknowledgement for the 23:26 insurance question and a correct acknowledgement for the 23:28 berth request.
+
+- Before the change the user demonstrated a live insurance enquiry in Booking Requests, its berth acknowledgement and the same unmatched message in staff review. This confirms Phase 7A unmatched capture. Unique-member live capture is still unverified.
+- Functions build, test/whatsappInbound.cjs and test/whatsappAcknowledgement.cjs passed twice. Signed webhook fixtures preserved enquiry and proposal paths. Eleven positive and seventeen negative examples covered seven languages, including the original insurance question and an electricity complaint. Pattern matching is conservative and cannot guarantee intent for arbitrary text.
+- test/whatsappEmulator.cjs with isolated Firestore and deployment-selected rules passed. Verified Legacy default, Observation, Protected, invalid mode suppression, independent second marina, concurrent claim, blocked client configuration writes and rollback. A withheld event stayed withheld after rollback. No external message was sent by the tests.
+- Rollback for client 5 only, with production approval: in project firstapp-1bcf1005 → Firestore (default) → whatsapp_ack_modes → document 5, change the string field mode to legacy. Read back the field. No redeployment required. New decisions resume Phase 7A acknowledgements including ordinary messages. Existing decisions and in-flight sends are unaffected. Use observation to keep sending while recording decisions, protected to suppress unclear requests. Do not delete decisions or replay triggers. A code-level rollback would require separately approved redeployment.
+
+## Phase 7A
+
+### Parallel capture — deployment evidence
+
+Firebase confirmed Hosting (624 files) via deploy.ps1 after 5,446 general, 1,764 portal and 140 Staff Work checks. Hosted WhatsAppReplyReview.js matched local source. Route and outbound phone ID matched the approved marina 5 configuration. Firebase required explicit acknowledgement of billable retries on the new trigger. The trigger and review function were deployed before the webhook. All three listed ACTIVE. A credential-free GET returned 403. No live message, confirmation or end-to-end booking tested.
+
+### Parallel capture — local verification
+
+- npm run build and node test/whatsappInbound.cjs passed. Mocked signed delivery covered an explicit berth request, a yacht asking for space without booking keywords, insurance and electricity queries, acceptance, rejection, UUID, quoted proposal and unmatched context. Reply recording left booking approval and pending proposal state unchanged. Capture failure after booking commit followed by retry and duplicate delivery kept one enquiry and one history entry. Cross-marina numbers, shared and inactive members, dismiss permissions and blocked booking linkage passed.
+- node test/whatsappEmulator.cjs passed twice against an isolated Java 21 Firestore emulator with firestore.rules.resilience. Concurrent webhook deliveries with two distinct texts produced two enquiries, one history row and one unassigned review after concurrent manual trigger invocations. Receipt payloads cleared. Client receipt writes and unauthorised reads were denied. Final run also verified delayed capture after reassignment goes to review.
+- Existing booking fallback remains intentional. Ordinary text can create a booking enquiry and trigger its existing outbound acknowledgement. The history trigger sends nothing. All inbound text requires a marina-scoped customer projection scan. Changed member records since intake are conservatively routed to review. No historical backfill or live refresh.
+- Untested here: live Meta signatures and routing, Firebase event delivery and retry scheduling, outbound confirmations, staff decisions in production and load. No UI changes in the parallel revision. Prior WebApp coverage below remains applicable.
+
+### Earlier local version — superseded routing tests
+
+The prior webhook read the first message, used a fixed marina and treated non-reply text as a booking. The revised handler checks signatures on the raw body, processes batches and uses a server-controlled channel mapping.
+
+- Functions — npm run build and node test/whatsappInbound.cjs passed with mock Firestore. Covered verification challenge, missing signature, inactive and unmapped channels, separate marinas sharing a sender, duplicate delivery, failure then retry, timestamps, reception and insurance queries, berth booking, pending reply, ambiguous context, shared numbers, removed and inactive members, role and review action checks. Existing staffWorkList.cjs and memberPortal.cjs suites passed.
+- Local Firestore emulator — node test/whatsappEmulator.cjs with FIRESTORE_EMULATOR_HOST pointing to an isolated loopback instance on Java 21 passed. Uses a unique demo project and deployment-selected firestore.rules.resilience, separate from firebase.emulator.json's firestore.rules.next. Concurrent signed retries produced one history entry and one unmatched review for two different senders, no booking. Admin and manager reads passed. Staff, anonymous and foreign marina reads and direct review writes were denied as expected.
+- WebApp — npm test passed 5,446 general, 1,764 portal and 140 Staff Work checks. Mocked history and review views across seven languages at 390 and 1366 pixels included local dates, escaped text, empty and populated queues, no booking link for unmatched messages, access and marina checks. Restoring the prior review panel in an isolated copy failed all 14 new review routing cases as expected.
+- Limits — separate simulated webhook and browser tests. No live Meta delivery, live role checks, production data changes, load testing or deployment. Matching scans a projection of marina customers per general text. Free text routing is heuristic. References, quoted replies and reply-like prefixes follow legacy reply handling first. Explicit berth phrases use booking intake. Unusual wording or languages may be misclassified. No historical backfill, live push into an open history, general outbound replies or attachment capture.
+
+### Release prerequisites for parallel capture
+
+Before releasing, configure WHATSAPP_APP_SECRET (Meta app secret), WHATSAPP_VERIFY_TOKEN (matching the callback verification value) and WHATSAPP_INBOUND_ROUTES in Firebase Secret Manager. Routes are a JSON object keyed by WhatsApp Business account ID and receiving phone number ID joined with a colon, with positive numeric marina IDs as values. Example with fictitious IDs only: {"100:200":5}. Include the existing booking channel. Unmapped channels are ignored. Confirm existing outbound booking number compatibility before enabling other channels. Do not put secret values in source or chat.
+
+Future releases require approval for reviewWhatsAppReply, captureWhatsAppHistory, whatsappWebhook and WebApp Hosting. Deploy the review support and history trigger before enabling the updated webhook. Verify channel binding first. Unmapped numbers are ignored even for bookings. Verify on an authorised test number with a known member, a non-member and an existing booking reply before calling it live.
+
 ## Daily Operations translations (local)
 
 Chrome regression checks in `npm test` verified the sidebar, Export Data entry, active report tab and four daily row labels in English, Italian, Spanish, French, Turkish, Greek and Arabic at 390 and 1366 pixels with fixture data. Restoring the old sidebar key in an isolated copy failed all 14 staff cases. Hosted behaviour and rendered Daily Operations PDFs were not tested.
@@ -39,6 +117,9 @@ Use this evidence with [FEATURES.md](FEATURES.md) and [ROADMAP.md](ROADMAP.md). 
 
 ## Prior evidence from the user
 
+- WhatsApp booking screenshot — a booking timeline shows an inbound enquiry, sent proposal, owner reply for review, date acceptance and separate booking approval. A deleted member label appears on the historic record. No inference about current member identity or automatic general message capture.
+- User confirmed manual member communication logging and member email tools before Phase 7A. See the [local automation checks](#phase-7a) for subsequent evidence.
+
 - Phase 6A signed off. Two marinas received codes and unlocked the portal. Manual locking, rejection of a previously used code, standard delivery, reply address and branding fallback were demonstrated.
 - The user previously verified staff assignment and completion. The supplied staff and portal views showed matching invoice numbers and amounts and the portal PDF action. Reuse this evidence for existing functionality. Screenshots alone do not prove that a payment or download succeeded.
 - Phase 6B live backend with local WebApp. A fortnightly wash from 4 January through 29 March 2027 produced seven visits at AED 150 each, AED 1,050 total. The user saw new request, cancellation and quote acceptance alerts, confirmed scheduling and saw individual crew assignment controls. The initial out-of-order display was corrected and the user reported it looked good.
@@ -70,3 +151,9 @@ After release, eight public WebApp files returned HTTP 200 and matched local sou
 ## Phase 6C.1 — Member Service Revenue Tracking release
 
 The user supplied successful deployment output for boatServiceStaff and Hosting. A separate Firebase listing showed ACTIVE in us-central1. The five hosted WebApp files matched local source after normalising line endings and trimming outer whitespace (ServiceQuotes.js, BoatServiceRequests.js, InvoiceScreen.js, AddInvoiceSheet.js and owner-records.css). No authenticated production invoice or payment was exercised.
+
+## Subsequent Hosting release and evidence boundaries
+
+- The WebApp deploy.ps1 run passed 5,348 button and accessibility checks, 1,764 member portal checks and 140 Staff Work checks. Firebase confirmed Hosting release with 617 files. Live English and Arabic partner pages returned HTTP 200 and matched local HTML. The translated brochure files were added afterwards and tested locally only.
+- The user showed a local Member Services report and matching PDF with one unpriced Shark cleaning awaiting invoice. This supplements the simulated PDF checks. Live authenticated reporting, payment and invoice creation were not exercised by this release check.
+- Earlier MDL review findings in FEATURES.md are historical capability evidence, not new regression results.

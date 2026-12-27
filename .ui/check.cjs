@@ -177,13 +177,26 @@ const server = http.createServer(async (request, response) => {
             ));
         }
         if (name === 'js/store.js') return send('text/javascript', "export const store={marinas:[],activeRole:'admin',activeClientId:5,activeMarina:{},authUser:{uid:'demo'},subscribe:()=>()=>{}}");
-        if (name === 'js/db.js') return send('text/javascript', 'export const getMyMarinas=async()=>[];');
+        if (name === 'js/db.js') return send('text/javascript', 'export const getMyMarinas=async()=>[],listenForBookingRequests=(id,next)=>window.listenBookings(id,next);');
+        if (name === 'js/screens/BookingServices.js') return send('text/javascript','export const showBookingServices=()=>{},canManageBookingServices=()=>false,bookingServicesTitle=()=>"";');
+        if (name === 'js/screens/BookingRequestMember.js') return send('text/javascript','export function mountBookingRequestMember(){}');
+        if (name === 'js/screens/BookingRequestActions.js') {
+            const tag = read(name).match(/<select id="declineReason"[^>]*>/)?.[0];
+            if (!tag) throw Error('Missing decline reason reference');
+            return send('text/javascript','export const declineTag=' + JSON.stringify(tag) +
+                ';export function approveBookingRequest(){throw Error()} export function showRequestMoreMenu(){throw Error()}');
+        }
+        if (name === 'js/screens/BookingRequestsHelp.js') return send('text/javascript','export function showBookingRequestsHelp(){}');
+        if (name === 'js/analytics/bookingDemand.js') return send('text/javascript','export const DECLINE_REASONS={}');
         if (name === 'js/firebase.js') return send('text/javascript', 'export const app={},auth={app},db={};');
         if (name === 'notification-store.js') {
             return send('text/javascript', `
                 export const doc=(db,name,id)=>id,updateDoc=async(id,data)=>window.notificationUpdate(id,data),deleteDoc=()=>{throw Error("Unexpected deletion")};
                 export const collection=(db,name)=>name,where=(field,op,value)=>value,query=(name,client)=>({name,client});
-                export const getDocs=async query=>window.reportDocs(query);
+                export function getDoc(){throw Error("Unexpected read")}; export const getDocs=async query=>window.reportDocs(query);
+                export const orderBy=field=>field,limit=n=>n;
+                export function runTransaction(){throw Error("Unexpected write");}
+                export function serverTimestamp(){throw Error("Unexpected timestamp");}
                 export function onSnapshot(query, options, callback) {
                     const next = typeof options === 'function' ? options : callback;
                     if (query.name === 'invoices') window.reportUpdate = next;

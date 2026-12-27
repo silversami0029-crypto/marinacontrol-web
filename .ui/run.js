@@ -456,6 +456,17 @@ if (page === 'owner') {
     const cleaningCard = await waitFor('.marina-services [data-reference=sample]');
     if (requested.action !== 'REQUEST' || requested.reference !== 'sample') throw Error('Cleaning route changed');
     cleaningCard.closest('.marina-services').querySelector('[data-action=close]').click();
+    const previousHash = location.hash;
+    store.notifications = [{...alert, _docId:'booking_fixture', type:'WHATSAPP_ATTACHMENT',
+        title:'WhatsApp attachment unavailable', message:'Please resend'}];
+    host.querySelector('[data-filter=ALL]').click();
+    host.querySelector('.nt-card').click();
+    await delay();
+    if (marked !== 'booking_fixture' || location.hash !== '#/booking-requests?attachmentAlert=booking_fixture') {
+        throw Error('Attachment alert routed to ' + location.hash);
+    }
+    window.attachmentRoute = location.hash;
+    location.hash = previousHash;
     window.mock = original;
     host.remove();
 }
@@ -607,5 +618,304 @@ if (page === 'staff') {
     document.querySelector('.mc-consent-actions [data-act="reject"]').click();
     const {checkRevenue} = await import('./revenue.js');
     count += await checkRevenue(waitFor);
+    const {mountWhatsAppReplyReview} = await import('./js/screens/WhatsAppReplyReview.js');
+    const {mountClientCommunicationHistory} = await import('./js/screens/ClientCommunicationHistory.js');
+    const {store: viewer} = await import('./js/store.js');
+    const {getLocale} = await import('./js/i18n.js');
+    const review = document.createElement('div');
+    const history = document.createElement('div');
+    const root = document.createElement('main');
+    root.id = 'screen';
+    root.append(review, history);
+    document.body.replaceChildren(root);
+    viewer.activeClientId = 5;
+    viewer.activeRole = 'manager';
+    viewer.authUser = {uid:'demo'};
+    const time = Date.UTC(2027, 0, 2, 12);
+    const message = 'What time does reception open? <em>test</em>';
+    const sample = {clientId:5, status:'UNASSIGNED', senderPhone:'12345678901', receivedAt:time, message};
+    const incoming = {channel:'whatsapp', direction:'incoming', occurredAt:time, summary:message};
+    const customer = {_docId:'member', clientId:5};
+    let rows = [];
+    window.reportDocs = query => ({
+        docs: (query.name === 'communications' ? [incoming] : rows).map((row,i) => ({id:String(i),data:()=>row}))
+    });
+    function verifyInbound(condition, name) {
+        if (!condition) throw Error('WhatsApp ' + name);
+        count++;
+    }
+    mountClientCommunicationHistory(history, customer, []);
+    const entry = await waitFor('[data-entries] .c360-line');
+    const date = new Intl.DateTimeFormat(getLocale(), {dateStyle:'medium',timeStyle:'short'}).format(time);
+    verifyInbound(entry.textContent.includes(date) && entry.textContent.includes(message) && !entry.querySelector('em'), 'history');
+    mountWhatsAppReplyReview(review);
+    verifyInbound(!review.querySelector('article'), 'empty');
+    rows = [sample, {...sample, clientId:9}, {...sample, status:'NEEDS_REVIEW'}];
+    mountWhatsAppReplyReview(review);
+    const item = review.querySelector('[data-unassigned]');
+    verifyInbound(item && review.querySelectorAll('article').length === 2, 'review routing');
+    verifyInbound(item.querySelector('pre').textContent === message && !item.querySelector('em'), 'escaped text');
+    verifyInbound(!item.querySelector('select,[data-action=LINK]') && review.querySelector('select'), 'booking isolation');
+    const dismiss = item.querySelector('button.mc-button--secondary');
+    verifyInbound(dismiss?.textContent && dismiss.tabIndex === 0 && item.scrollWidth <= item.clientWidth + 1, 'dismiss');
+    viewer.activeRole = 'staff';
+    history.replaceChildren();
+    mountClientCommunicationHistory(history, customer, []);
+    mountWhatsAppReplyReview(review);
+    verifyInbound(!history.children.length && !review.querySelector('[data-unassigned]'), 'restricted access');
+    viewer.activeRole = 'manager';
+    const {mountBookingRequestsScreen} = await import('./js/screens/BookingRequestsScreen.js');
+    const {BerthBookingRequest} = await import('./js/models/BerthBookingRequest.js');
+    const modal = document.createElement('div');
+    modal.id = 'modalRoot';
+    document.body.append(modal);
+    rows = [{...sample, externalMessageId:'external'}];
+    const raw = {clientId:5, source:'WHATSAPP', status:'NEW', receivedAt:time, senderPhone:'12345678'};
+    window.listenBookings = (id,next) => {
+        next([
+            new BerthBookingRequest({...raw,_docId:'general',externalMessageId:'external',message}),
+            new BerthBookingRequest({...raw,_docId:'normal',externalMessageId:'other',vesselName:'Fethiye'})
+        ]);
+        return () => {};
+    };
+    const decisions = [];
+    window.mock = async (args,name) => {
+        if (name === 'listWhatsAppAttachments') return {data:{rows:[]}};
+        if (args.action === 'LIST') return {data:{rows:[{id:'general',ready:true}]}};
+        if (args.action === 'MEMBERS') return {data:{members:[{name:'Demo',id:'member'}]}};
+        decisions.push(args);
+        return {data:{ok:true}};
+    };
+    mountBookingRequestsScreen();
+    const card = await waitFor('[data-request-doc-id="general"]');
+    const normal = root.querySelector('[data-request-doc-id="normal"]');
+    verifyInbound(!root.querySelector('[data-unassigned]') && !card.querySelector('em'), 'single presentation');
+    const cardStyle = el => getComputedStyle(el.querySelector('.bkr-vessel'));
+    for (const key of ['fontFamily','fontWeight','color','margin','textAlign','fontSize']) {
+        verifyInbound(cardStyle(card)[key] === cardStyle(normal)[key], key);
+    }
+    verifyInbound(card.textContent.includes(new Date(time).toLocaleString(getLocale(),{dateStyle:'medium',timeStyle:'short'})), 'local time');
+    card.click();
+    const detail = await waitFor('[data-wa-message]');
+    verifyInbound(!document.querySelector('#bkrApprove,#bkrMore') && detail.querySelectorAll('[data-wa]').length === 3, 'message controls');
+    verifyInbound(detail.scrollWidth <= detail.clientWidth + 1 && detail.querySelector('.bkr-detail-message').textContent === message, 'text and fit');
+    detail.querySelector('[data-wa=ASSIGN]').click();
+    await waitFor('[data-wa-message] select:not([hidden])');
+    verifyInbound(detail.querySelector('select').options[1].value === 'member','member picker');
+    const {declineTag} = await import('./js/screens/BookingRequestActions.js');
+    const referenceSheet = document.createElement('div');
+    referenceSheet.className = 'sheet';
+    referenceSheet.style.visibility = 'hidden';
+    referenceSheet.innerHTML = '<form class="add-form"><div class="add-scroll">' + declineTag +
+        '<option>Reason</option></select></div></form>';
+    modal.append(referenceSheet);
+    const picker = detail.querySelector('select');
+    const reason = referenceSheet.querySelector('select');
+    const priorTheme = document.documentElement.dataset.appearance;
+    picker.blur();
+    for (const theme of ['dark','light','ocean']) {
+        document.documentElement.dataset.appearance = theme;
+        for (const [actual,expected] of [[picker,reason],[picker.options[1],reason.options[0]]]) {
+            const left = getComputedStyle(actual);
+            const right = getComputedStyle(expected);
+            for (const property of ['backgroundColor','color','border','borderRadius','padding','fontFamily',
+                'fontSize','fontWeight','textAlign','minHeight','whiteSpace']) {
+                verifyInbound(left[property] === right[property], theme + ' member picker ' + property +
+                    ' ' + left[property] + ' vs ' + right[property]);
+            }
+        }
+        verifyInbound(picker.offsetWidth > 0 && picker.offsetWidth <= detail.clientWidth + 1 &&
+            getComputedStyle(picker).borderRadius === '8px', theme + ' picker fit and corners');
+    }
+    if (priorTheme === undefined) delete document.documentElement.dataset.appearance;
+    else document.documentElement.dataset.appearance = priorTheme;
+    referenceSheet.remove();
+    detail.querySelector('select').value = 'member';
+    detail.querySelector('[data-wa=ASSIGN]').click();
+    (await waitFor('[data-confirm-action]')).click();
+    await delay();
+    verifyInbound(decisions[0]?.customerId === 'member' && decisions[0].requestId === 'general'
+        && !root.querySelector('[data-request-doc-id="general"]'), 'assignment');
+    root.querySelector('[data-request-doc-id="normal"]').click();
+    await waitFor('#bkrApprove');
+    verifyInbound(document.querySelector('#bkrMore'), 'normal controls');
+    for (const action of ['BOOKING','DISMISS']) {
+        modal.replaceChildren();
+        mountBookingRequestsScreen();
+        (await waitFor('[data-request-doc-id="general"]')).click();
+        (await waitFor('[data-wa="'+action+'"]')).click();
+        (await waitFor('[data-confirm-action]')).click();
+        await delay();
+        verifyInbound(decisions.at(-1).action === action && decisions.at(-1).requestId === 'general', action);
+        if (action === 'BOOKING') {
+            await waitFor('#bkrApprove');
+            verifyInbound(root.querySelectorAll('.bkr-card').length === 2 && document.querySelector('#bkrMore'), 'same booking');
+        } else verifyInbound(!root.querySelector('[data-request-doc-id="general"]'), 'dismissed');
+    }
+    modal.replaceChildren();
+    window.mock = async () => {throw Error('Offline')};
+    window.listenBookings = (id,next) => {
+        next([
+            new BerthBookingRequest({...raw,_docId:'normal',externalMessageId:'other',
+                vesselName:'Fethiye_2',arrivalDate:time,departureDate:time + 86400000,
+                message:'I would like to book a berth for Fethiye_2'}),
+            new BerthBookingRequest({...raw,_docId:'general',externalMessageId:'external',
+                message:'Have you received my insurance certificate #2?'}),
+            new BerthBookingRequest({...raw,_docId:'older',externalMessageId:'first',
+                message:'Have you received my insurance certificate?',whatsappConfirmationStatus:'SENT'})
+        ]);
+        return () => {};
+    };
+    mountBookingRequestsScreen();
+    (await waitFor('[data-request-doc-id="general"]')).click();
+    await waitFor('[data-wa=RETRY]');
+    verifyInbound(!document.querySelector('#bkrApprove,#bkrMore,[data-wa=ASSIGN]'), 'offline');
+    verifyInbound(root.querySelector('[data-request-doc-id="older"]').querySelector('.bkr-vessel').textContent ===
+        root.querySelector('[data-request-doc-id="general"]').querySelector('.bkr-vessel').textContent, 'ack alone cannot establish intent');
+    const booking = root.querySelector('[data-request-doc-id="normal"]');
+    verifyInbound(booking.querySelector('.bkr-vessel').textContent === 'Fethiye_2', 'offline booking preserved');
+    modal.replaceChildren();
+    booking.click();
+    await waitFor('#bkrApprove');
+    verifyInbound(document.querySelector('#bkrMore') && !document.querySelector('[data-wa-message]'), 'offline booking controls');
+    modal.replaceChildren();
+    const priorHash = location.hash;
+    location.hash = window.attachmentRoute;
+    const attachment = {id:'attachment_test',messageId:'media',senderPhone:'12345678',receivedAt:time,
+        caption:'Insurance <em>certificate</em>',status:'unsupported',alertId:'booking_fixture'};
+    window.mock = async (args,name) => name === 'listWhatsAppAttachments' ? {data:{rows:[
+        {...attachment,id:'attachment_' + 'a'.repeat(64),fileName:'Certificate <b>2026.pdf',size:82935,messageId:'pdf',status:'pending',alertId:'valid'},
+        {...attachment,id:'attachment_duplicate',messageId:'other',alertId:'duplicate'},
+        attachment
+    ]}} : {data:{rows:[]}};
+    mountBookingRequestsScreen();
+    const target = await waitFor('[data-wa-attachment]');
+    verifyInbound(target.querySelector('.bkr-detail-message').textContent === attachment.caption &&
+        !target.querySelector('em') && !document.querySelector('#bkrApprove,#bkrMore,[data-wa=RETRY]'), 'attachment caption');
+    const selected = root.querySelector('[data-request-doc-id="attachment_test"].is-selected');
+    verifyInbound(selected && target.textContent.includes(selected.querySelector('.bkr-status').textContent) &&
+        root.querySelector('[data-request-doc-id="attachment_' + 'a'.repeat(64) + '"]') &&
+        !root.querySelector('[data-request-doc-id="attachment_duplicate"]'), 'exact attachment and duplicate prevention');
+    modal.replaceChildren();
+    const fileKey = 'a'.repeat(64);
+    const fileName = 'Certificate <b>2026.pdf';
+    let filed;
+    let downloaded;
+    const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    window.mock = async (args,name) => {
+        if (name !== 'manageWhatsAppAttachment') return {data:{rows:[]}};
+        verifyInbound(args.clientId === 5 && args.key === fileKey,'attachment scope');
+        if (args.action === 'CHOICES') return {data:{members:[
+            {key:'m',name:'Test',id:4,boats:[{key:'b',id:9,name:'Shark'},{key:'x',id:11,name:'Bay'}]},
+            {key:'empty',name:'Alice',id:5,boats:[]}
+        ]}};
+        if (args.action === 'SAVE') {
+            filed = args;
+            return {data:{documentId:'wa_' + fileKey}};
+        }
+        return {data:{content:pixel,mime:'image/png',pages:2,fileName}};
+    };
+    root.querySelector('[data-request-doc-id="attachment_' + fileKey + '"]').click();
+    const fileHost = await waitFor('[data-wa-file] [data-file=PREVIEW]');
+    const area = fileHost.closest('[data-wa-file]');
+    const control = action => area.querySelector('[data-file=' + action + ']');
+    verifyInbound(area.querySelector('bdi').textContent.includes(fileName) && area.textContent.includes(' KB'),'name and size');
+    const workingApi = window.mock;
+    window.mock = async () => {throw Error('Offline')};
+    fileHost.click();
+    await waitFor('[data-file=PREVIEW]:enabled');
+    verifyInbound(area.querySelector('[role=status]').textContent && area.querySelector('[data-preview]').hidden,'offline preview');
+    window.mock = workingApi;
+    fileHost.click();
+    await waitFor('[data-preview]:not([hidden]) img[src]');
+    control('NEXT').click();
+    await waitFor('[data-file=PREV]:enabled');
+    verifyInbound(area.querySelector('[data-preview] span').textContent === '2 / 2','preview page');
+    control('CLOSE').click();
+    const originalClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function() { downloaded = this.href.startsWith('blob:') && this.download; };
+    try {
+        control('DOWNLOAD').click();
+        await waitFor('[data-file=DOWNLOAD]:enabled');
+        verifyInbound(downloaded === fileName,'download');
+    } finally {
+        HTMLAnchorElement.prototype.click = originalClick;
+    }
+    control('CHOICES').click();
+    const select = await waitFor('[data-wa-file] form:not([hidden]) select');
+    const filing = select.form;
+    const [memberSearch,boatSearch] = filing.querySelectorAll('[role=combobox]');
+    const submitFile = filing.querySelector('[type=submit]');
+    const notice = area.querySelector('[data-no-boat]');
+    const results = input => document.getElementById(input.getAttribute('aria-controls'));
+    const filterFile = (input,value) => {
+        input.focus();
+        input.value = value;
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+        verifyInbound(input.getAttribute('aria-expanded') === 'true' &&
+            results(input).firstElementChild.getBoundingClientRect().height > 0,'live visible matches');
+        return results(input);
+    };
+    const press = (input,key) => input.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+    verifyInbound(memberSearch && boatSearch && select.hidden && filing.elements.boatKey.hidden &&
+        select.options[1].value === 'empty' && submitFile.disabled,'active members sorted and filing blocked');
+    filterFile(memberSearch,'ali').firstElementChild.click();
+    verifyInbound(!notice.hidden && notice.textContent && filing.elements.boatKey.options.length === 1 &&
+        submitFile.disabled && notice.scrollWidth <= notice.clientWidth + 1,'no linked boat guidance');
+    verifyInbound(filterFile(memberSearch,'xyz').firstElementChild.getAttribute('aria-disabled') === 'true','no matches');
+    press(memberSearch,'Escape');
+    verifyInbound(results(memberSearch).hidden,'close matches');
+    const matches = filterFile(memberSearch,'tes');
+    verifyInbound(matches.children.length === 1 && matches.textContent === 'Test · 4' && !select.value && notice.hidden,'member filtering');
+    press(memberSearch,'ArrowDown');
+    press(memberSearch,'Enter');
+    verifyInbound(select.value === 'm' && matches.hidden,'keyboard selection');
+    const boats = filterFile(boatSearch,'sha');
+    verifyInbound(boats.children.length === 1 && boats.textContent === 'Shark · 9','boat filtering');
+    boats.firstElementChild.click();
+    verifyInbound(submitFile.disabled,'category required');
+    filing.elements.category.value = 'Insurance Policy';
+    filing.elements.category.dispatchEvent(new Event('change',{bubbles:true}));
+    verifyInbound(!submitFile.disabled,'complete filing enabled');
+    filterFile(memberSearch,'5').firstElementChild.click();
+    verifyInbound(!filing.elements.boatKey.value && !boatSearch.value && submitFile.disabled,'stale ownership cleared');
+    filterFile(memberSearch,'4').firstElementChild.click();
+    filterFile(boatSearch,'9').firstElementChild.click();
+    boatSearch.blur();
+    modal.append(referenceSheet);
+    for (const theme of ['dark','light','ocean']) {
+        document.documentElement.dataset.appearance = theme;
+        for (const field of filing.querySelectorAll('select,[role=combobox]')) {
+            for (const prop of ['backgroundColor','color','border','borderRadius','padding','fontFamily','fontWeight','fontSize','textAlign','minHeight','whiteSpace']) {
+                verifyInbound(getComputedStyle(field)[prop] === getComputedStyle(reason)[prop], theme + ' attachment selector ' + prop +
+                    ' ' + getComputedStyle(field)[prop] + ' vs ' + getComputedStyle(reason)[prop]);
+            }
+        }
+        verifyInbound(area.clientWidth > 0 && area.scrollWidth <= area.clientWidth + 1,theme + ' attachment fit');
+    }
+    referenceSheet.remove();
+    if (priorTheme === undefined) delete document.documentElement.dataset.appearance;
+    else document.documentElement.dataset.appearance = priorTheme;
+    filing.requestSubmit();
+    (await waitFor('[data-confirm-action]')).click();
+    await waitFor('[data-wa-file]:not(:has(form)) [data-file=DOWNLOAD]:enabled');
+    verifyInbound(filed?.memberKey === 'm' && filed.boatKey === 'b' && filed.type === 'Insurance Policy' &&
+        !control('CHOICES') && !area.querySelector('form'),'filing');
+    modal.replaceChildren();
+    const {showDocumentDetail} = await import('./js/screens/DocumentDetailSheet.js');
+    const savedItem = {clientId:5,_docId:'wa_' + fileKey,filePath:'wa_' + fileKey,fileName,fileSize:82935,name:'Test'};
+    const fileSession = (await import('./js/store.js')).store;
+    const previousRole = fileSession.activeRole;
+    fileSession.activeRole = 'staff';
+    showDocumentDetail(savedItem);
+    verifyInbound(!modal.querySelector('.md-body [data-file]'),'restricted document');
+    modal.replaceChildren();
+    fileSession.activeRole = previousRole;
+    showDocumentDetail(savedItem);
+    (await waitFor('.md-body [data-file=PREVIEW]')).click();
+    await waitFor('.md-body [data-preview] img[src]');
+    verifyInbound(modal.querySelector('.md-body [data-file=DOWNLOAD]') && !modal.querySelector('.md-body [data-file=CHOICES]'),'filed document');
+    modal.replaceChildren();
+    location.hash = priorHash;
 }
 parent.postMessage({count,portalChecks,staffWorkChecks,errors:[...issues]},location.origin);

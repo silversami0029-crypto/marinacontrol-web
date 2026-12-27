@@ -16,7 +16,9 @@ These rules apply throughout the repository.
 
 - Before implementation record the agreed outcome and acceptance criteria in ROADMAP.md. Preserve them unless the user approves a change. Match each criterion to evidence in TESTING.md and keep unmet criteria open even when regression tests pass.
 
-- Read FEATURES.md, TESTING.md and ROADMAP.md before proposing or implementing work. Check the relevant source and working tree for changes since the last entry.
+- For capability and progress questions, start with FEATURES.md. Use the relevant ROADMAP.md and TESTING.md entries for decisions and evidence. Answer settled questions from those records without a fresh code survey or asking the user to repeat tests.
+- Before proposing or implementing work, read FEATURES.md, TESTING.md and ROADMAP.md. Check Git status and inspect only the relevant implementation and changes. For a specific conflict or unknown, check the smallest relevant source when needed and record the result once. Never infer absence from an unlisted feature, an old proposal or a hidden control.
+- When a capability changes or a gap is resolved, update its existing register entry with scope, navigation or source, limitations and evidence. Remove obsolete open questions from the roadmap. Keep implementation, testing and release claims distinct. Do not reopen parked research without a new requirement or user request.
 - Keep those records current as features, verification evidence, decisions and release status change. Preserve prior evidence and distinguish local work from deployed behaviour.
 - Own regression testing. Reuse prior evidence and automate checks for changed paths. Do not ask the user to repeat verified workflows. Request user input only for genuinely new product decisions or verification that requires user access, and explain the specific gap.
 - Inspect existing functionality before proposing changes.

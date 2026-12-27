@@ -1,3 +1,4 @@
+import {mountAttachment} from './WhatsAppFile.js';
 import {showDocumentWork} from './DocumentWorkSheet.js';
 import {canManageWork} from '../util/StaffWorkApi.js';
 import { italianUI as itUI } from '../i18n.js';
@@ -46,6 +47,16 @@ export function showDocumentDetail(item) {
     current = document;
     sheet.querySelector('.sheet-title').textContent = current.name || tr('Document');
     sheet.querySelector('.md-body').innerHTML = documentDetails(current);
+    if (current.filePath === current._docId && /^wa_[a-f0-9]{64}$/.test(current._docId)) {
+        const host = sheet.ownerDocument.createElement('div');
+        host.dataset.waFile = '';
+        sheet.querySelector('.md-body').append(host);
+        mountAttachment(host, {
+            id:'attachment_' + current._docId.slice(3),
+            fileName:current.fileName,
+            size:current.fileSize
+        }, current.clientId, true);
+    }
   }
 
   document.getElementById('modalRoot').append(backdrop, sheet);

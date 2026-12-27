@@ -1,11 +1,65 @@
 # MarinaControl feature register
 
-Reviewed 23 December 2026. This is a working inventory of the areas reviewed so far. Check the relevant source before treating an unlisted feature as missing. [Testing evidence](TESTING.md) and [roadmap](ROADMAP.md) track verification and release status separately.
+## WhatsApp attachment review and filing (7B.2b–c, local only)
+
+The member and boat comboboxes display matches directly below the field while typing. Click a result or select with arrows and Enter. Escape closes the results. Unconfirmed text cannot be filed.
+
+Local picker update. Search members and boats by name or ID. Both lists follow the interface locale. Active members with a valid unique ID and name remain visible even without an eligible boat. Filing requires an active linked boat at the same marina. A translated explanation appears when none is available. Changing member clears the previous boat.
+
+Admins and managers can open a pending file in Booking Requests, see its safe filename and size, preview images or PDF pages and download the original. Save to documents requires selecting an active member and one of their boats, confirming a name and existing document type, with optional expiry. A transaction creates a new boat document and incoming WhatsApp entry in the member's Communication History. Filed files can be opened from Documents and leave the pending list on reload. Earlier certificates stay intact. No automatic portal sharing.
+
+The WebApp uses WhatsAppFile.js in BookingRequestsScreen.js and DocumentDetailSheet.js. DocumentScreen.js reads saved sizes. DocumentTypes.js supplies both filing forms. The Functions endpoints are listWhatsAppAttachments and manageWhatsAppAttachment. Only the server reads private objects. Saved records retain the original object without staging expiry. Deleting a document prevents access through this endpoint but does not erase the object.
+
+Use this register first. Search by capability rather than historical phase number. The earlier MDL proposal used different numbering. Its suggested phases were not commitments. [Testing evidence](TESTING.md) and [roadmap](ROADMAP.md) distinguish delivery, verification and priorities.
+
+## Commercial decisions at a glance
+
+| Capability | Available now | Limit or open point |
+| --- | --- | --- |
+| Member invoicing | Service Requests → financial status and approved visit billing. Finance → Invoices. Member Portal → My Invoices. | The old MDL billing gap is superseded by 6C.1. Finance retains control. Live payment not verified. |
+| Member service reporting | Finance → Revenue Summary → Member Services or Reports → Export Data → Revenue. Includes unbilled, outstanding, paid, recurring, one-off, boat and category breakdowns. | 6C.2 covers the earlier breakdown question. Quote conversion, customer profitability and gross margin reporting remain unconfirmed. |
+| Packages | Winter and spring yard work packages, estimates, labour and material costing and package invoices were identified in the earlier MDL review. Fixed-price repeat visits are also available. | A member-facing offer bundling different services is unconfirmed. Repeat visits alone do not establish this. |
+| Storage and launch | Earlier MDL review identified yard storage reservations and hoist, crane and trailer scheduling. | Member launch self-booking, parking permits, locker rental, trailer rental charges and paid slipway access are unconfirmed. |
+| Pricing | Catalogue fixed, from-price and quote options. Visitor service invoicing and yard costing were recorded in the MDL review. | Variable-price repeat quotes are deferred. Length, duration and seasonal pricing for additional services are unconfirmed. |
+| Partners | Public Careers and Industry Partners enquiries exist. | Sales Partner Portal deferred. External contractor onboarding and commission tracking unconfirmed. |
+| Renewals and utilities | Staff-managed renewals, owner responses, meter readings, tariffs and utility invoicing. | Automatic renewal deferred. Sensor integration and remote control parked pending API documentation. |
+| Platform scope | WebApp is primary. Android remains an operational companion with Firebase compatibility. | User reports Android lacks Service Requests and Service Catalogue. Parity is not planned. |
+
+Unconfirmed means the available evidence does not settle the question. It is neither a confirmed gap nor a task. Deferred describes a decision. Prior MDL findings come from the user's saved commercial review, without a new source audit.
+
+## Other existing areas
+
+Use these shortcuts for previously identified areas. Screen filenames locate modules and do not prove individual workflows or live availability.
+
+| Area | Starting points under js/screens |
+| --- | --- |
+| Berths, boats, fleet and bookings | BerthsScreen.js, BoatsScreen.js, FleetScreen.js, BookingRequestsScreen.js |
+| Dock Walks, inspections, checklists and procedures | DockWalkScreen.js, DockWalkReviewScreen.js, InspectionWorkScreen.js, ChecklistScreen.js, ProceduresScreen.js |
+| Maintenance, safety, equipment and stock | MaintenanceScreen.js, SafetyScreen.js, EquipmentScreen.js, InventoryScreen.js |
+| Staff, crew, shifts and tasks | StaffWorkScreen.js, CrewManagementScreen.js, ShiftScheduleScreen.js, TaskScreen.js |
+| Accounts, permissions and user management | AccountScreen.js, PermissionsScreen.js, UserManagementScreen.js |
+| Yard, pedestals, accounting and trends | YardStorageScreen.js, PedestalFoundationScreen.js, AccountingIntegrationsScreen.js, OperationsTrendsScreen.js |
+| Documents, customers and notifications | DocumentScreen.js, CustomerDirectoryScreen.js, Client360Screen.js, NotificationsScreen.js |
+
+## Member communications
+
+- Booking Requests uses the same themed booking-editor-select control for Assign to member and Decline reason.
+- If WhatsApp review is unavailable, the WebApp retains booking controls for a dated stay or requested/assigned berth. Other unresolved WhatsApp texts require Retry, including incomplete enquiries. An earlier automatic reply alone cannot establish intent.
+- Alert correction deployed. WhatsApp attachment alerts link to Booking Requests via the recipient-specific alert ID. The new listWhatsAppAttachments callable provides read-only caption and status for managers/admins. Hosting and the callable are deployed.
+- Phase 7B.2a deployed for client 5 only — signed WhatsApp media intake and private staging. Disabled unless whatsapp_attachment_modes/{clientId}.enabled is boolean true. Existing active non-demo route required. Up to 10,000,000 bytes per PDF, JPEG or PNG. No file-only booking. Clear booking captions use existing intake. Server-only whatsapp_attachments uses opaque per-marina message keys, original sender and time, safe names, status, retries and nullable filing references. Failure alerts use the existing notification store. No preview, filing or replacement yet.
+- Phase 7B.1 function and WebApp deployed — Booking Requests shows protected general WhatsApp texts to managers and admins. Assign to member files an unmatched text in Members → 360° Client View → Communication History. Automatic matches show saved status. Treat as booking opens the original request. Dismiss retains the record. A matching unassigned review is hidden while the request is presented. Proposal reviews remain separate. Uses the deployed reviewWhatsAppMessage callable. No attachment filing or change to intake, notifications, other counters or Android.
+- Phase 7B.0 deployed — Protected enabled for Bandar Al Rowdha (5). Only the automatic berth template is gated. Ordinary messages can still create booking enquiries and alerts. Other marinas default to Legacy. See functions/src/whatsappAcknowledgement.ts and TESTING.md for rollback.
+
+- Existing WhatsApp booking flow — Booking Requests records berth enquiries and owner replies against a booking. Staff review proposed date acceptance separately from booking approval.
+- Existing member tools — the user confirmed manual phone, WhatsApp and email entries in 360° Client View → Communication History. Member Directory supports filtered email selection, saved groups, BCC and outgoing email logs.
+- Phase 7A (deployed, live message verification pending) — signed inbound text keeps its booking destination. After intake, captureWhatsAppHistory independently records the message under the unique active member's 360° Client View → Communication History. Open or reload the history to see the latest 50 entries. Only international numbers match, ignoring common separators, + or 00. There is no inferred country code. Admins and managers review unmatched messages in Booking Requests → Replies needing review. They can dismiss them without attaching them to bookings. See [scope](ROADMAP.md#phase-7a). Source files include functions/src/whatsappWebhook.ts, functions/src/captureWhatsAppHistory.ts, functions/src/reviewWhatsAppReply.ts, js/screens/WhatsAppReplyReview.js and js/screens/ClientCommunicationHistory.js.
+
+## Detailed feature records
 
 | Area | Existing behaviour | Starting points |
 | --- | --- | --- |
-| Daily Operations (local) | Reports tab 5 shows arrivals, departures, inspected today and remaining. Occupancy retains berth totals. The sidebar and Export Data use the same translated title. | js/screens/ReportsScreen.js, js/components/Drawer.js |
-| Member service revenue (6C.2, local) | Administrators and managers select Member Services in Revenue Summary or Export Data → Revenue. Shows current receipts, outstanding and unbilled totals by currency, service category and boat, plus recurring and one-off receipts. Periods use invoice issue dates and unbilled scheduled dates. General accounting categories remain unchanged. The PDF uses the displayed breakdown. | js/screens/ReportsScreen.js, js/screens/MemberRevenue.js, js/screens/ReportsHelp.js |
+| Daily Operations | Reports tab 5 shows arrivals, departures, inspected today and remaining. Occupancy retains berth totals. The sidebar and Export Data use the same translated title. | js/screens/ReportsScreen.js, js/components/Drawer.js |
+| Member service revenue (6C.2) | Administrators and managers select Member Services in Revenue Summary or Export Data → Revenue. Shows current receipts, outstanding and unbilled totals by currency, service category and boat, plus recurring and one-off receipts. Periods use invoice issue dates and unbilled scheduled dates. General accounting categories remain unchanged. The PDF uses the displayed breakdown. | js/screens/ReportsScreen.js, js/screens/MemberRevenue.js, js/screens/ReportsHelp.js |
 | Member Service Revenue Tracking (6C.1, deployed) | Staff see financial status under the visit price in Service Requests. Administrators and managers can confirm an approved catalogue visit at its agreed total or enter a reviewed amount for approved General cleaning with charge confirmation. Check for older manual billing before confirming. View invoice opens the linked Finance record. | js/ServiceQuotes.js, js/screens/BoatServiceRequests.js, js/screens/InvoiceScreen.js, functions/src/visitInvoice.ts, functions/src/serviceInvoice.ts |
 | Members | Member Directory, 360° Client View and Member Portal. Administrators and managers can search member boats by owner, boat or berth and open Manage or Private link. The original boat route remains available. | js/components/Drawer.js, js/screens/BoatServiceRequests.js |
 | Portal access | Marina branding with fallback, private links valid for 30 days, single-use emailed or staff-issued codes valid for up to 10 minutes, manual lock and 30-minute inactivity lock. Standard sender with marina reply address or optional authorised domain. | js/OwnerRecords.js, js/PortalEmailStatus.js, functions/src/ownerRecords.ts, functions/src/memberPortal.ts |
