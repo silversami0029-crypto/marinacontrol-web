@@ -457,6 +457,45 @@ if (page === 'owner') {
     if (requested.action !== 'REQUEST' || requested.reference !== 'sample') throw Error('Cleaning route changed');
     cleaningCard.closest('.marina-services').querySelector('[data-action=close]').click();
     const previousHash = location.hash;
+    const messageTitles = {
+        en: 'New WhatsApp message', fr: 'Nouveau message WhatsApp',
+        es: 'Nuevo mensaje de WhatsApp', it: 'Nuovo messaggio WhatsApp',
+        tr: 'Yeni WhatsApp mesajı', el: 'Νέο μήνυμα WhatsApp', ar: 'رسالة واتساب جديدة'
+    };
+    const textAlert = {
+        ...alert, _docId: 'booking_text', requestId: 'text-id', type: 'BOOKING_WHATSAPP_MESSAGE',
+        title: messageTitles.en, message: 'Open Booking Requests to review the message.', createdAt: Date.now()
+    };
+    store.notifications = [
+        textAlert,
+        {...textAlert, _docId: 'booking_real', type: 'BOOKING_REQUEST', title: 'New berth booking request'}
+    ];
+    host.querySelector('[data-filter=ALL]').click();
+    const [messageCard, bookingCard] = host.querySelectorAll('.nt-card');
+    if (messageCard.querySelector('.nt-card-title').textContent !== messageTitles[lang] ||
+        messageCard.querySelector('.nt-type').textContent !== (lang === 'ar' ? 'واتساب' : 'WhatsApp') ||
+        bookingCard.querySelector('.nt-card-title').textContent === messageTitles[lang] ||
+        (lang !== 'en' && messageCard.querySelector('.nt-message').textContent === textAlert.message)) {
+        throw Error('Incorrect WhatsApp text alert in bell');
+    }
+    for (const selector of ['.nt-card', '.nt-card-top', '.nt-type', '.nt-card-title', '.nt-time', '.nt-message']) {
+        const element = selector === '.nt-card' ? messageCard : messageCard.querySelector(selector);
+        const reference = selector === '.nt-card' ? bookingCard : bookingCard.querySelector(selector);
+        for (const key of ['fontFamily','fontSize','fontWeight','color','padding','margin','textAlign','whiteSpace','overflowWrap','position']) {
+            if (getComputedStyle(element)[key] !== getComputedStyle(reference)[key]) {
+                throw Error('WhatsApp bell style mismatch ' + selector + ' ' + key);
+            }
+        }
+        if (element.scrollWidth > element.clientWidth + 1) throw Error('WhatsApp bell overflow ' + selector);
+    }
+    if (messageCard.querySelector('.nt-time').textContent !== bookingCard.querySelector('.nt-time').textContent) {
+        throw Error('WhatsApp bell time mismatch');
+    }
+    messageCard.click();
+    await delay();
+    if (marked !== 'booking_text' || location.hash !== '#/booking-requests?requestId=text-id') {
+        throw Error('Incorrect WhatsApp text alert route');
+    }
     store.notifications = [{...alert, _docId:'booking_fixture', type:'WHATSAPP_ATTACHMENT',
         title:'WhatsApp attachment unavailable', message:'Please resend'}];
     host.querySelector('[data-filter=ALL]').click();
@@ -646,8 +685,9 @@ if (page === 'staff') {
     const incoming = {channel:'whatsapp', direction:'incoming', occurredAt:time, summary:message};
     const customer = {_docId:'member', clientId:5};
     let rows = [];
+    const historyRows = [incoming];
     window.reportDocs = query => ({
-        docs: (query.name === 'communications' ? [incoming] : rows).map((row,i) => ({id:String(i),data:()=>row}))
+        docs: (query.name === 'communications' ? historyRows : rows).map((row,i) => ({id:String(i),data:()=>row}))
     });
     function verifyInbound(condition, name) {
         if (!condition) throw Error('WhatsApp ' + name);
@@ -657,6 +697,25 @@ if (page === 'staff') {
     const entry = await waitFor('[data-entries] .c360-line');
     const date = new Intl.DateTimeFormat(getLocale(), {dateStyle:'medium',timeStyle:'short'}).format(time);
     verifyInbound(entry.textContent.includes(date) && entry.textContent.includes(message) && !entry.querySelector('em'), 'history');
+    const attachmentTime = time + 180000;
+    const attachmentDate = new Intl.DateTimeFormat(getLocale(), {dateStyle:'medium', timeStyle:'short'}).format(attachmentTime);
+    historyRows.unshift(
+        {...incoming, occurredAt:attachmentTime, createdAt:{toMillis:()=>time+420000}, summary:'Earlier dismissal'},
+        {...incoming, occurredAt:attachmentTime, createdAt:{toMillis:()=>time+540000}, summary:'Later filing'}
+    );
+    const historyFilter = history.querySelector('select[data-filter]');
+    historyFilter.value = 'whatsapp';
+    historyFilter.dispatchEvent(new Event('change'));
+    await waitFor('[data-entries] .c360-line:nth-child(3)');
+    const [latest, priorAction, earlier] = history.querySelectorAll('[data-entries] .c360-line');
+    verifyInbound(latest.textContent.includes('Later filing') && priorAction.textContent.includes('Earlier dismissal') &&
+        earlier.textContent.includes(message), 'newest action first for same received time');
+    for (const row of [latest, priorAction]) {
+        verifyInbound(row.querySelector('strong').textContent.includes(attachmentDate), 'original local receipt date');
+        for (const prop of ['fontFamily','fontWeight','fontSize','color','padding','margin','textAlign','whiteSpace','overflowWrap','position']) {
+            verifyInbound(getComputedStyle(row)[prop] === getComputedStyle(earlier)[prop], 'history row ' + prop);
+        }
+    }
     mountWhatsAppReplyReview(review);
     verifyInbound(!review.querySelector('article'), 'empty');
     rows = [sample, {...sample, clientId:9}, {...sample, status:'NEEDS_REVIEW'}];
@@ -810,6 +869,8 @@ if (page === 'staff') {
     const fileName = 'Certificate <b>2026.pdf';
     let filed;
     let downloaded;
+    let pendingFiling;
+    let filingAttempts = 0;
     const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
     window.mock = async (args,name) => {
         if (name !== 'manageWhatsAppAttachment') return {data:{rows:[]}};
@@ -820,7 +881,10 @@ if (page === 'staff') {
         ]}};
         if (args.action === 'SAVE') {
             filed = args;
-            return {data:{documentId:'wa_' + fileKey}};
+            filingAttempts++;
+            return new Promise((resolve, reject) => {
+                pendingFiling = {resolve, reject};
+            });
         }
         return {data:{content:pixel,mime:'image/png',pages:2,fileName}};
     };
@@ -905,9 +969,181 @@ if (page === 'staff') {
     referenceSheet.remove();
     if (priorTheme === undefined) delete document.documentElement.dataset.appearance;
     else document.documentElement.dataset.appearance = priorTheme;
-    filing.requestSubmit();
-    (await waitFor('[data-confirm-action]')).click();
+    const {t: filingLabel} = await import('./js/i18n.js');
+    const savingText = filingLabel('Saving…');
+    const fileStatus = area.querySelector('[role=status]');
+    const idleText = submitFile.textContent;
+    for (const attempt of [1, 2]) {
+        filing.requestSubmit();
+        const confirmFiling = await waitFor('.is-open [data-confirm-action]');
+        verifyInbound(submitFile.textContent === idleText, 'no saving before confirmation');
+        confirmFiling.click();
+        await delay();
+        const referenceButton = control('CHOICES');
+        verifyInbound(pendingFiling && submitFile.disabled && submitFile.textContent === savingText &&
+            fileStatus.textContent === savingText && submitFile.getBoundingClientRect().height > 0 &&
+            submitFile.scrollWidth <= submitFile.clientWidth + 1, 'visible WhatsApp Saving feedback');
+        for (const prop of ['fontFamily','fontSize','fontWeight','color','padding','textAlign','whiteSpace','overflowWrap','position']) {
+            verifyInbound(getComputedStyle(submitFile)[prop] === getComputedStyle(referenceButton)[prop],
+                'saving button style ' + prop);
+        }
+        filing.requestSubmit();
+        await delay();
+        verifyInbound(filingAttempts === attempt, 'single save request');
+        verifyInbound(!document.querySelector('.is-open [data-confirm-action]'), 'no second save confirmation');
+        for (let frame = 0; frame < 60 && confirmFiling.isConnected; frame++) await delay();
+        verifyInbound(!confirmFiling.isConnected, 'confirmation closes after save starts');
+        if (attempt === 1) {
+            pendingFiling.reject(new Error('Offline fixture'));
+            await waitFor('[data-wa-file] form [type=submit]:enabled');
+            verifyInbound(submitFile.textContent === idleText && fileStatus.textContent &&
+                fileStatus.textContent !== savingText, 'filing failure restores retry');
+        } else {
+            pendingFiling.resolve({data:{documentId:'wa_' + fileKey}});
+        }
+    }
     await waitFor('[data-wa-file]:not(:has(form)) [data-file=DOWNLOAD]:enabled');
+    verifyInbound(fileStatus.textContent && fileStatus.textContent !== savingText, 'filing finished');
+    const {documentFixture, memberFixture, wireFixture} = await import('./js/screens/Client360Screen.js');
+    const documentsPanel = document.createElement('div');
+    root.append(documentsPanel);
+    const documents = Array.from({length:9}, (_, index) => ({
+        clientId:5, _docId:'doc' + index,
+        name: index === 8 ? 'WhatsApp image test' : 'Certificate ' + index,
+        boatName:'Shark', type:'Docking Agreement', expiryDate:index < 5 ? index + 1 : 0
+    }));
+    Object.assign(documents[8], {_docId:'wa_' + fileKey,filePath:'wa_' + fileKey,fileName,fileSize:82935});
+    for (const length of [0,5,9]) {
+        documentsPanel.innerHTML = documentFixture(documents.slice(0,length));
+        const toggle = documentsPanel.querySelector('summary');
+        const visibleRows = () => [...documentsPanel.querySelectorAll('.c360-activity-row')].filter(row => row.offsetHeight);
+        verifyInbound(visibleRows().length === Math.min(5,length), 'document preview count');
+        if (length <= 5) {
+            verifyInbound(!toggle, 'no unnecessary documents toggle');
+            continue;
+        }
+        verifyInbound(toggle && toggle.tabIndex === 0 && toggle.textContent.includes('4'), 'expand four more documents');
+        toggle.click();
+        const expanded = visibleRows();
+        memberFixture('demo',5,2);
+        const missing = [];
+        if (memberFixture('demo',5) !== 2) missing.push('remember member');
+        if (!expanded[8].querySelector('[data-client-document]')) missing.push('open document');
+        verifyInbound(!missing.length, missing.join(', '));
+        verifyInbound(memberFixture('other',5) === 1 && memberFixture('demo',6) === 1 &&
+            memberFixture('demo',5,null,'customerId=1') === 1 && memberFixture('demo',5,null,'',[1]) === 1 &&
+            memberFixture('',5,2) === 1, 'member isolation and fallback');
+        let unlocked = true;
+        wireFixture(documentsPanel, () => unlocked);
+        modal.replaceChildren();
+        expanded[0].querySelector('[data-client-document]').click();
+        verifyInbound(modal.querySelector('.sheet-title')?.textContent === documents[0].name, 'first document');
+        modal.querySelector('#iv-close').click();
+        modal.replaceChildren();
+        const link = expanded[8].querySelector('[data-client-document]');
+        unlocked = false;
+        link.click();
+        verifyInbound(!modal.querySelector('.sheet-title'), 'stale profile blocked');
+        unlocked = true;
+        link.click();
+        verifyInbound(modal.querySelector('.sheet-title')?.textContent === documents[8].name &&
+            modal.querySelector('[data-file=PREVIEW]') && modal.querySelector('[data-file=DOWNLOAD]'), 'expanded file controls');
+        modal.querySelector('#iv-close').click();
+        modal.replaceChildren();
+        verifyInbound(expanded.length === 9 && expanded[8].textContent.includes('WhatsApp image test') &&
+            expanded[0].querySelector('.c360-dot-err'), 'filed document reachable after expired documents');
+        for (const selector of ['.c360-activity-title','.c360-activity-meta']) {
+            const exposed = expanded[8].querySelector(selector);
+            const reference = expanded[0].querySelector(selector);
+            for (const prop of ['fontSize','fontFamily','fontWeight','color','margin','padding','textAlign','whiteSpace','overflowWrap','position']) {
+                verifyInbound(getComputedStyle(exposed)[prop] === getComputedStyle(reference)[prop], 'more documents ' + prop);
+            }
+        }
+        toggle.click();
+        verifyInbound(visibleRows().length === 5, 'collapse extra documents');
+    }
+    const {cardFixture} = await import('./js/screens/Client360Screen.js');
+    const referenceCard = documentsPanel.cloneNode(true);
+    root.append(referenceCard);
+    for (const kind of ['safety','tasks','equipment','inventory','alerts']) {
+        const limit = kind === 'alerts' ? 6 : 5;
+        const total = kind === 'safety' ? 13 : 11;
+        const selector = kind === 'alerts' ? '.c360-alert-line' : '.c360-activity-row';
+        const rows = Array.from({length:total}, (_, index) => {
+            const title = 'Record ' + index;
+            return {clientId:5,boatId:8,boatName:'Shark',_docId:String(index),title,name:title,
+                manufacturer:title,text:title,category:'Test',quantity:3,status:'OPEN',priority:'MEDIUM',
+                dueDate:'2027-01-04',expiryDate:1,availability:'NOT_ASSESSED',kind:'critical'};
+        });
+        for (const size of [0,limit,total]) {
+            const sampleRows = rows.slice(0,size);
+            if (kind === 'tasks') sampleRows.push({...rows[0],_docId:'closed',status:'CLOSED',title:'Hidden'});
+            documentsPanel.innerHTML = cardFixture(kind,sampleRows);
+            const more = documentsPanel.querySelector('summary');
+            const shown = () => [...documentsPanel.querySelectorAll(selector)].filter(row => row.offsetHeight);
+            verifyInbound(shown().length === Math.min(limit,size) && Boolean(more) === (size > limit),kind + ' expandable count');
+            if (!more) continue;
+            verifyInbound(more.tabIndex === 0 && more.textContent.includes('+' + (size-limit)),kind + ' remaining');
+            more.click();
+            verifyInbound(shown().length === total,kind + ' all visible');
+            if (kind !== 'alerts') {
+                let valid = true;
+                wireFixture(documentsPanel, () => valid);
+                for (const row of [shown()[0],shown().at(-1)]) {
+                    const button = row.querySelector('button');
+                    for (const target of ['summary','button','.c360-activity-meta','.c360-activity-dot']) {
+                        const actual = getComputedStyle(target === 'summary' ? more : row.querySelector(target));
+                        const reference = getComputedStyle(referenceCard.querySelector(target));
+                        for (const prop of ['fontFamily','fontWeight','fontSize','padding','margin','textAlign','whiteSpace','overflowWrap','position',...(target === '.c360-activity-dot' ? [] : ['color'])]) {
+                            verifyInbound(actual[prop] === reference[prop],kind + ' ' + target + ' ' + prop);
+                        }
+                    }
+                    modal.replaceChildren();
+                    valid = false;
+                    button.click();
+                    verifyInbound(!modal.querySelector('.sheet'),kind + ' locked');
+                    valid = true;
+                    button.click();
+                    verifyInbound(modal.querySelector('.sheet-title')?.textContent.trim() === button.textContent.trim(),kind + ' detail');
+                    modal.querySelector('.sheet-backdrop').click();
+                    modal.replaceChildren();
+                }
+            }
+            more.click();
+            verifyInbound(shown().length === limit,kind + ' collapse');
+        }
+    }
+    cardFixture('safety',[]);
+    referenceCard.remove();
+    documentsPanel.remove();
+    const originalUrl = location.href;
+    const clientRoot = document.createElement('div');
+    root.removeAttribute('id');
+    clientRoot.id = 'screen';
+    document.body.append(clientRoot);
+    window.clientRows = {
+        customers:[{id:1,name:'Tom',isActive:1},{id:2,name:'Sarah',isActive:1}],
+        boats:[{id:8,customerId:1,isActive:1,name:'Sample'}]
+    };
+    const {mountClient360Screen} = await import('./js/screens/Client360Screen.js');
+    memberFixture('demo',5,1);
+    window.history.replaceState(null,'','#/client-360');
+    await mountClient360Screen();
+    const choice = clientRoot.querySelector('#memberChoice');
+    verifyInbound(choice.value === '1','initial member');
+    clientRoot.querySelector('#memberToggle').click();
+    choice.value = '2';
+    choice.dispatchEvent(new Event('change'));
+    await Promise.resolve();
+    verifyInbound(location.hash.includes('customerId=2'),'member navigation');
+    clientRoot.replaceChildren();
+    window.history.replaceState(null,'','#/client-360');
+    await mountClient360Screen();
+    verifyInbound(clientRoot.querySelector('#memberName').textContent === 'Sarah','return to selected member');
+    delete window.clientRows;
+    window.history.replaceState(null,'',originalUrl);
+    clientRoot.remove();
+    root.id = 'screen';
     verifyInbound(filed?.memberKey === 'm' && filed.boatKey === 'b' && filed.type === 'Insurance Policy' &&
         !control('CHOICES') && !area.querySelector('form'),'filing');
     modal.replaceChildren();

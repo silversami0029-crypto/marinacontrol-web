@@ -63,12 +63,24 @@ const restoredFileText = {
     ar:['تمت استعادة مرفق واتساب','افتح طلبات الحجز لمراجعة الرسالة.']
 };
 
+const incomingTextType = 'BOOKING_WHATSAPP_MESSAGE';
+const incomingTextTitles = {
+    en: 'New WhatsApp message',
+    fr: 'Nouveau message WhatsApp',
+    es: 'Nuevo mensaje de WhatsApp',
+    it: 'Nuovo messaggio WhatsApp',
+    tr: 'Yeni WhatsApp mesajı',
+    el: 'Νέο μήνυμα WhatsApp',
+    ar: 'رسالة واتساب جديدة'
+};
+
 function restoredFile(item) {
     if (item.type !== 'WHATSAPP_ATTACHMENT' || item.title !== restoredFileText.en[0]) return null;
     return restoredFileText[getLanguage()] || restoredFileText.en;
 }
 
 function notificationTitle(item) {
+    if (item.type === incomingTextType) return incomingTextTitles[getLanguage()] || incomingTextTitles.en;
     if (restoredFile(item)) return restoredFile(item)[0];
     const title = item.title || '';
     if (item.type === 'BOOKING_SERVICE_REQUEST') return serviceText(title);
@@ -112,12 +124,17 @@ async function openNotification(item) {
   const type = String(item.type || '');
   const clientId = Number(store.activeClientId);
   const uid = store.authUser?.uid;
-  if (type === 'WHATSAPP_ATTACHMENT') {
+  if (type === 'WHATSAPP_ATTACHMENT' || type === incomingTextType) {
       const allowed = () => uid && store.authUser?.uid === uid && item.recipientUid === uid &&
           Number(item.clientId) === clientId && Number(store.activeClientId) === clientId && !store.marinaSwitching;
       if (!allowed()) return;
       if (!item.read) await updateDoc(doc(db, 'notifications', item._docId), {read:true});
-      if (allowed()) location.hash = '#/booking-requests?attachmentAlert=' + encodeURIComponent(item._docId);
+      if (!allowed()) return;
+      if (type === incomingTextType) {
+          location.hash = '#/booking-requests?requestId=' + encodeURIComponent(item.requestId);
+          return;
+      }
+      location.hash = '#/booking-requests?attachmentAlert=' + encodeURIComponent(item._docId);
       return;
   }
   if (type === 'BOAT_SERVICE_REQUEST') {
@@ -168,6 +185,7 @@ async function clearRead() {
 }
 
 function formatType(type) {
+  if (type === incomingTextType) return getLanguage() === 'ar' ? 'واتساب' : 'WhatsApp';
   if (type === 'BOAT_SERVICE_REQUEST') return tr('Service Requests');
   if (type === 'BOOKING_SERVICE_REQUEST') return serviceText('Client service request');
   if(type==='DOCK_WALK_REVIEW') return tr('Dock Walk review');
@@ -179,6 +197,9 @@ function formatType(type) {
 }
 
 function notificationMessage(item) {
+  if (item.type === incomingTextType) {
+      return escapeHtml((restoredFileText[getLanguage()] || restoredFileText.en)[1]);
+  }
   const raw = restoredFile(item)?.[1] || String(item.message || '');
   if (['DOCK_WALK_REVIEW', 'STAFF_WORK'].includes(item.type)) {
     return `<bdi dir="auto">${escapeHtml(dockWalkRecordLabel(raw, item.type === 'DOCK_WALK_REVIEW'))}</bdi>`;

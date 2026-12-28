@@ -1,5 +1,41 @@
 # MarinaControl verification history
 
+### 360° expandable records — 28 Dec 2026
+
+The isolated previous screen failed Safety expansion in all 14 Chrome cases. An initial run encountered duplicate mock IDs for open and closed tasks. Corrected the fixture and retained title matching. Two subsequent npm test runs each passed 16,786 general, 1,764 portal and 140 Staff Work checks across seven languages at 390 and 1366 pixels.
+
+- Checked empty, threshold, expanded and collapsed counts for Safety (13), Tasks (11 open plus a closed task), Equipment, Inventory and Alerts. Verified first and last record titles open the matching shared sheets, blocked stale-context clicks and compared record styles with Documents.
+- Local fixtures only. Live permissions, cross-marina switching, offline/concurrent changes and follow-on actions inside detail sheets were not exercised. No deployment.
+
+### 360° member selection and document access — 28 Dec 2026
+
+Local Chrome with mock data, seven languages at 390 and 1366. Isolated prior copy failed both remember member and open document assertions in all 14 cases. Two final npm test runs each passed 11,774 general, 1,764 portal and 140 Staff Work checks.
+
+- Selection — mounted the real picker with mock customer and boat reads, selected Sarah from Tom, removed direct route and remounted. Sarah returned. Preference checks covered other users, marina, absent UID, unavailable choice and explicit link.
+- Documents — empty, five and nine rows, first and expanded title clicks, stale view blocked, matching title and metadata styling, existing detail sheet and WhatsApp preview/download controls. Existing restricted-role check retained.
+- Live authentication, real file retrieval via this route, blocked storage, offline and concurrent tabs untested. No release.
+
+## 28 December 2026 — WhatsApp filing and 360° Client View
+
+Two final npm test runs each passed 11,662 general checks, 1,764 portal checks and 140 Staff Work checks across seven languages at 390 and 1366 px. git diff --check passed.
+
+User screenshots show Saved in Documents, the corresponding Communication History entry and the filed image in Shark’s document detail sheet with attachment controls. Both the dismissal and filing entries showed the original 15:11 receipt time. The 360° Documents preview stopped at five with a static count.
+
+Local Chrome regression coverage in .ui/run.js uses mocked data. Separate isolated copies failed the saving feedback, history tie order and four-more disclosure tests in all 14 staff cases. An initial test clicked before the confirmation sheet opened. The corrected fixture waits for its open state, checks one save request and waits for its closing animation. The first expansion implementation failed the collapsed row count. Explicit closed-state styling corrected it.
+
+- Filing checks exercise a delayed rejection, re-enabled retry, duplicate submission guard, translated pending button and status, shared primary button styling and success.
+- History checks compare receipt dates and row styles, WhatsApp filtering, dismissal before a later filing in input, newest action first in output and restricted staff access.
+- Documents checks use the actual card renderer with synthetic lists of zero, five and nine documents. Verify native disclosure focusability, expansion, collapse, expiry priority, ninth file visibility and matching title and metadata styles. Keyboard activation and signed-in live behaviour of these new UI changes remain untested. No database, permission or backend changes.
+
+## Public website checks
+
+Prior local Chrome checks covered eight languages at 320, 390, 683 and 1366 px. External traffic was blocked. Screenshots are in the local evidence folder `~/.codex/visualizations/2026/12/22/01a29e35-d2cb-7991-b243-1d31fff49b14/`.
+
+- **Why choose MarinaControl?** Checked six cards, overflow, local destinations, keyboard menus, language switching and Arabic direction. The user subsequently confirmed deployment. Screenshots use the prefix `why-`.
+- **Homepage and sidebar** The initial mobile keyboard check failed in every locale. The fallback theme hid navigation links. After excluding the sidebar, both links opened the localised page by keyboard at all four widths. Language switching passed at 390 px. Screenshots use `home` and `nav`. Deployment unconfirmed.
+- **Compare marina software** Checked 14 cells per language against prepared copy, both review dates, disclaimer, supplier links against the source list, local paths and page overflow. Exercised table focus, keyboard menus and mobile language switching. Screenshots use `cmp`. The review date comes from page 3 of the 27 December 2026 Partner Edition. External supplier claims and links were not independently verified. Deployment unconfirmed.
+- **Known limitation** Floating cookie and accessibility controls can obscure text at some scroll positions.
+
 ## Phase 7B.2d — dismissal and recovery
 
 Released 27 December 2026. Firebase confirmed ACTIVE managewhatsappattachment-00003-hec and listwhatsappattachments-00003-hiw. deploy.ps1 repeated the passing UI counts and published Hosting b56eb1466728849a. Verified all seven changed runtime files by SHA-256 from marinacontrol.co.uk. Firebase warned about the installed firebase-functions version. No dependency changes.
@@ -8,7 +44,11 @@ Released 27 December 2026. Firebase confirmed ACTIVE managewhatsappattachment-00
 - Early browser tests selected an animating confirmation and a stale card. Updated waits to observe closure and pending state. Isolated missing action failed all 14 cases. Two final npm test runs each passed 10,514 general, 1,764 portal and 140 Staff Work checks. Mocked Chrome at 390 and 1366 px in all seven languages covered chips and empty queue, cancellation, reason, escaped staff name and localised time, preview availability, restore, preserved booking and notification click. Compared Dismiss against Download and reason against the booking selector across three themes.
 - Pre-release revisions managewhatsappattachment-00002-mew and listwhatsappattachments-00002-tiz. Hosting c9790887678389a7. No production message mutation in tests. Signed-in live dismissal, restoration and bell delivery remain unverified.
 
-## Phase 7B.2b–c — local only
+**Post-release user verification.** The user reported that dismissal, finding the item under Dismissed and restoring it to the actionable list worked. This supersedes the pre-release status for that workflow. On 28 December 2026, the 15:11 photo appeared under Dismissed with reason Other at 15:18. The user confirmed that Restore returned the message and the bell count increased by one. This verifies live delivery for the test account.
+
+## Phase 7B.2b–c — released with the WebApp
+
+The combobox results below describe the earlier local test stage. The later release included the picker and filing changes. The user confirmed the approved repair for the existing 16:19 PDF at client 5. Automatic bell delivery for a newly received supported PDF remains unverified.
 
 Combobox update. Chrome detected white-space normal versus pre against Decline reason. Corrected the inputs and retained the comparison in dark, light and ocean. Isolated hidden-results copy failed all 14 staff cases. Two final npm test runs each passed 9,506 general, 1,764 portal and 140 Staff Work checks. Mocked seven languages at 390 and 1366 px covered visible matches during typing, empty results, Escape, arrow and Enter, click selection, boat reset and submission. No live test or release.
 
@@ -19,6 +59,10 @@ Picker follow-up. Two npm test runs each passed 8,442 general, 1,764 portal and 
 - No signed-in production test, real Storage download, OS file save, automatic open-screen refresh or live success alert verified. Browser and backend tested separately. Prior live evidence below applies to intake and routing only.
 
 ## Phase 7B.2a — deployed for client 5 only
+
+Follow-up to the 15:11 photo test on 28 December 2026. The user confirmed the original was PNG and the alert opened the matching WhatsApp message in Booking Requests. The caption and time matched. The screen showed attachment.jpg (14.1 KB), Preview, Download, Save to documents and Dismiss. The user confirmed Preview worked and showed the original marina logo inline. The user saved the download and confirmed the image opened intact. The actual stored image format remains unverified.
+
+28 December 2026, 15:11. User sent a photo with a caption and showed a fresh unread WhatsApp attachment received alert. File format, click destination, preview and download were not shown. The older text alert displayed BOOKING WHATSAPP MESSAGE above the correct title. The separate booking alert predates the photo.
 
 - 16:19 live PDF stored, user saw it in Booking Requests, no notification created. Local worker correction only. Functions build, signed mocks, classification and emulator passed. Two successful attachments and two failure cases produced four unread success alerts and four failure alerts across two recipients. Successful alert IDs matched the lookup. No live success notification verified. Mixed booking and attachment duplication and open-screen refresh remain unverified.
 
@@ -59,6 +103,16 @@ Picker follow-up. Two npm test runs each passed 8,442 general, 1,764 portal and 
 - Rollback for client 5 only, with production approval: in project firstapp-1bcf1005 → Firestore (default) → whatsapp_ack_modes → document 5, change the string field mode to legacy. Read back the field. No redeployment required. New decisions resume Phase 7A acknowledgements including ordinary messages. Existing decisions and in-flight sends are unaffected. Use observation to keep sending while recording decisions, protected to suppress unclear requests. Do not delete decisions or replay triggers. A code-level rollback would require separately approved redeployment.
 
 ## Phase 7A
+
+**28 December 2026, 15:06 — repeat history check.** The user screenshot shows two distinct incoming WhatsApp entries, the second insurance question marked #2 above the 14:51 original. Each appears once. The screenshot does not show the navigation path from the bell.
+
+**28 December 2026 — user screenshot after deployment instructions.** Bandar Al Rowdha shows one unread alert with WhatsApp, New WhatsApp message and Open Booking Requests to review the message. Wording passed. The screenshot does not establish the clicked destination or deployment version.
+
+**28 December 2026 — text bell correction, local tests.** The prior notification screen failed the new .ui/run.js test in an isolated copy for all 14 staff cases. Two npm test runs passed with 10,514 general checks, 1,764 portal and 140 Staff Work checks each. Mocked Chrome compared the rendered message and booking cards, including styling, overflow and time, at 390 and 1366 px in seven languages. The new test verified local labels, read action and requestId route. The destination selection was reviewed in source, not tested end to end on production.
+
+Functions npm run build and node test/whatsappInbound.cjs passed. Local Firestore emulator run of node test/whatsappEmulator.cjs verified insurance text, clear berth request, web and legacy classifications, concurrent retries, eligible recipients and marina isolation. Existing history, reply, acknowledgement and attachment tests passed. No production sends or data changes. At this stage release and a fresh alert remained open.
+
+**User live check, 28 December 2026 at 14:51, client 5.** After the test sender number was linked to one member, the insurance question appeared once as incoming WhatsApp in the previously empty Communication History for that member. Booking Requests showed Saved to history. The bell increased from 1 to 2 and opened the correct message, but incorrectly labelled it New berth booking request. The user confirmed that the sender received no automatic berth booking acknowledgement. This was a text message, not a PDF or restore test.
 
 ### Parallel capture — deployment evidence
 

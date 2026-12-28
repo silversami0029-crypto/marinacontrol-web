@@ -7,6 +7,37 @@ import { savedCurrency, totalsText } from '../util/BillingCurrency.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/screens/Client360Screen.js
 import { store } from '../store.js';
+import { showDocumentDetail } from './DocumentDetailSheet.js';
+import { showSafetyDetail } from './SafetyDetailSheet.js';
+import { showEquipmentDetail } from './EquipmentDetailSheet.js';
+import { showTaskDetail } from './TaskDetailSheet.js';
+import { showInventoryDetail } from './InventoryDetailSheet.js';
+
+function memberPreference(uid, clientId) {
+    const key = 'client360.member.' + uid + '.' + clientId;
+    return {
+        initial(params, options, fallback) {
+            if (params.has('customerId')) return Number(params.get('customerId'));
+            if (uid) {
+                try {
+                    const id = Number(localStorage.getItem(key));
+                    if (id && options.some(option => option.id === id)) return id;
+                } catch {
+                    // Browser storage is optional.
+                }
+            }
+            return Number(fallback);
+        },
+        save(id) {
+            if (!uid) return;
+            try {
+                localStorage.setItem(key, String(id));
+            } catch {
+                // Profile access must still work with storage disabled.
+            }
+        }
+    };
+}
 import { toast } from '../ui/toast.js';
 import {
   collection, query, where, getDocs
@@ -92,6 +123,7 @@ export async function mountClient360Screen() {
     const version = ++generation;
     const clientId = Number(store.activeClientId);
     const uid = store.authUser?.uid;
+    const preference = memberPreference(uid, clientId);
     const role = store.activeRole;
     let route = location.hash;
     const params = new URLSearchParams(route.split('?')[1] || '');
@@ -151,7 +183,7 @@ export async function mountClient360Screen() {
         onSearch: query => {
             if (!current() || activity.disabled) return;
             currentSearchQuery = query;
-            render();
+            render(current);
         }
     });
 
@@ -260,12 +292,13 @@ export async function mountClient360Screen() {
                 await loadAll(clientId, id, valid);
                 if (!valid()) return;
                 if (currentCustomer) {
+                    if (updateRoute) preference.save(id);
                     heading.textContent = currentCustomer.name || tr('Unnamed');
                     details.innerHTML = renderClientCard(currentCustomer);
                 } else {
                     heading.textContent = prompt;
                 }
-                render();
+                render(valid);
                 activity.disabled = !currentCustomer;
             } catch (error) {
                 if (!valid()) return;
@@ -290,7 +323,7 @@ export async function mountClient360Screen() {
         const active = boats.find(boat => availableBoat(boat) && boat.id === Number(store.activeBoatId))
             || boats.find(boat => availableBoat(boat) && (boat.isActive === true || boat.isActive === 1));
         const explicit = params.has('customerId');
-        const initial = Number(explicit ? params.get('customerId') : active?.customerId);
+        const initial = preference.initial(params, options, active?.customerId);
         if (options.some(option => option.id === initial)) {
             await openProfile(initial, false);
             return;
@@ -445,6 +478,8 @@ async function loadAll(clientId, customerId, current) {
       const data = d.data();
       if (data.status === 'DELETED') return;
       currentSafety.push({
+        ...data,
+        clientId,
         _docId: d.id,
         boatId: boat.id,
         boatName: boat.name || '',
@@ -470,6 +505,8 @@ async function loadAll(clientId, customerId, current) {
     docsSnap.forEach(d => {
       const data = d.data();
       currentDocuments.push({
+        ...data,
+        clientId,
         _docId: d.id,
         boatId: boat.id,
         boatName: boat.name || '',
@@ -493,6 +530,8 @@ async function loadAll(clientId, customerId, current) {
     eqSnap.forEach(d => {
       const data = d.data();
       currentEquipment.push({
+        ...data,
+        clientId,
         _docId: d.id,
         boatId: boat.id,
         boatName: boat.name || '',
@@ -517,6 +556,8 @@ async function loadAll(clientId, customerId, current) {
     invSnap.forEach(d => {
       const data = d.data();
       currentInventory.push({
+        ...data,
+        clientId,
         _docId: d.id,
         boatId: boat.id,
         boatName: boat.name || '',
@@ -543,6 +584,8 @@ async function loadAll(clientId, customerId, current) {
       const data = d.data();
       if (data.status === 'DELETED') return;
       currentTasks.push({
+        ...data,
+        clientId,
         _docId: d.id,
         boatId: boat.id,
         boatName: boat.name || '',
@@ -616,7 +659,28 @@ async function loadAll(clientId, customerId, current) {
 /* ============================================================
    RENDER
    ============================================================ */
-function render() {
+function bindRecordDetails(root, current) {
+    const groups = [
+        ['document', currentDocuments, showDocumentDetail],
+        ['safety', currentSafety, showSafetyDetail],
+        ['equipment', currentEquipment, showEquipmentDetail],
+        ['task', currentTasks, showTaskDetail],
+        ['inventory', currentInventory, showInventoryDetail]
+    ];
+    for (const [kind, records, open] of groups) {
+        const items = new Map(records.map(item => [item._docId, item]));
+        for (const button of root.querySelectorAll('[data-client-' + kind + ']')) {
+            const item = items.get(button.getAttribute('data-client-' + kind));
+            button.addEventListener('click', () => {
+                if (!current() || !button.isConnected || !item) return;
+                if (Number(item.clientId) !== Number(store.activeClientId)) return;
+                open(item);
+            });
+        }
+    }
+}
+
+function render(current) {
   const body = document.getElementById('c360Body');
   if (!body) return;
 
@@ -648,6 +712,7 @@ function render() {
     ${renderTasksCard()}
   `;
 
+  bindRecordDetails(body, current);
   mountClientCommunicationHistory(body.querySelector('[data-communication-history]'), c, currentBoats);
 
   body.querySelectorAll('[data-action]').forEach(el => {
@@ -1300,7 +1365,7 @@ function renderSafetyCard() {
   return `
     <div class="c360-card">
       <div class="c360-card-title">${tr("🛟 Safety")}</div>
-      ${sorted.slice(0, 5).map(s => {
+      ${expandRows(sorted.map(s => {
         const cls = s.availability === 'OUT_OF_SERVICE' || s.expiryDate > 0 && s.expiryDate < now ? 'err' : s.availability !== 'IN_SERVICE' ? 'info' : !s.expiryDate ? 'info'
           : s.expiryDate < now ? 'err'
           : s.expiryDate <= cutoff ? 'warn'
@@ -1313,13 +1378,12 @@ function renderSafetyCard() {
           <div class="c360-activity-row">
             <div class="c360-activity-dot c360-dot-${cls}"></div>
             <div class="c360-activity-info">
-              <div class="c360-activity-title">${escapeHtml(s.title || itUI('Safety item'))}</div>
+              <button type="button" class="record-toggle c360-activity-title" data-client-safety="${escapeHtml(s._docId)}">${escapeHtml(s.title || itUI('Safety item'))}</button>
               <div class="c360-activity-meta">${escapeHtml(itUI(s.category))} · ${escapeHtml(s.boatName)} · ${escapeHtml(safetyText('Expiry status'))}: ${label} · ${escapeHtml(safetyStateLabel(s.availability))}</div>
             </div>
           </div>
         `;
-      }).join('')}
-      ${currentSafety.length > 5 ? `<div class="c360-alert-more">+${currentSafety.length - 5} ${itUI("more")}</div>` : ''}
+      }))}
     </div>
   `;
 }
@@ -1350,10 +1414,7 @@ function renderDocumentsCard() {
     return (a.expiryDate || Infinity) - (b.expiryDate || Infinity);
   });
 
-  return `
-    <div class="c360-card">
-      <div class="c360-card-title">${tr("📄 Documents")}</div>
-      ${sorted.slice(0, 5).map(d => {
+  const rows = sorted.map(d => {
         const cls = !d.expiryDate ? 'info'
           : d.expiryDate < now ? 'err'
           : d.expiryDate <= cutoff ? 'warn'
@@ -1366,15 +1427,29 @@ function renderDocumentsCard() {
           <div class="c360-activity-row">
             <div class="c360-activity-dot c360-dot-${cls}"></div>
             <div class="c360-activity-info">
-              <div class="c360-activity-title">${escapeHtml(d.name || itUI('Document'))}</div>
+              <button type="button" class="record-toggle c360-activity-title" data-client-document="${escapeHtml(d._docId)}">${escapeHtml(d.name || itUI('Document'))}</button>
               <div class="c360-activity-meta">${escapeHtml(tr(d.type))} · ${escapeHtml(d.boatName)} · ${label}</div>
             </div>
           </div>
         `;
-      }).join('')}
-      ${currentDocuments.length > 5 ? `<div class="c360-alert-more">+${currentDocuments.length - 5} ${itUI("more")}</div>` : ''}
+  });
+  return `
+    <div class="c360-card">
+      <div class="c360-card-title">${tr("📄 Documents")}</div>
+      ${expandRows(rows)}
     </div>
   `;
+}
+function expandRows(rows, limit = 5) {
+    const visible = rows.slice(0, limit).join('');
+    const extra = rows.slice(limit);
+    if (!extra.length) return visible;
+
+    return `${visible}
+        <details class="c360-extra-records">
+            <summary class="c360-alert-more">+${extra.length} ${tr("more")}</summary>
+            ${extra.join('')}
+        </details>`;
 }
 
 
@@ -1386,13 +1461,12 @@ function renderAlerts(alerts) {
     <div class="c360-card c360-alerts ${hasCritical ? 'is-critical' : 'is-warning'}">
       <div class="c360-alert-title">${title}</div>
       <div class="c360-alert-list">
-        ${alerts.slice(0, 6).map(a => `
+        ${expandRows(alerts.map(a => `
           <div class="c360-alert-line">
             <span class="c360-alert-dot"></span>
             <span>${escapeHtml(a.text)}${a.boat ? ` · ${escapeHtml(a.boat)}` : ''}</span>
           </div>
-        `).join('')}
-        ${alerts.length > 6 ? `<div class="c360-alert-more">+${alerts.length - 6} ${itUI("more")}</div>` : ''}
+        `), 6)}
       </div>
     </div>
   `;
@@ -1410,7 +1484,7 @@ function renderEquipmentCard() {
   return `
     <div class="c360-card">
       <div class="c360-card-title">${tr("⚙️ Equipment")}</div>
-      ${currentEquipment.slice(0, 5).map(e => {
+      ${expandRows(currentEquipment.map(e => {
         const v = String(e.status || '').toUpperCase();
         const cls = v.includes('FAULT') || v.includes('BROKEN') || v.includes('OUT') ? 'err'
           : v.includes('SERVICE') || v.includes('MAINT') ? 'warn'
@@ -1419,13 +1493,12 @@ function renderEquipmentCard() {
           <div class="c360-activity-row">
             <div class="c360-activity-dot c360-dot-${cls}"></div>
             <div class="c360-activity-info">
-              <div class="c360-activity-title">${escapeHtml(e.manufacturer || itUI('Equipment'))} ${e.model ? escapeHtml(e.model) : ''}</div>
+              <button type="button" class="record-toggle c360-activity-title" data-client-equipment="${escapeHtml(e._docId)}">${escapeHtml(e.manufacturer || itUI('Equipment'))} ${e.model ? escapeHtml(e.model) : ''}</button>
               <div class="c360-activity-meta">${escapeHtml(tr(e.type))} · ${escapeHtml(e.boatName)}</div>
             </div>
           </div>
         `;
-      }).join('')}
-      ${currentEquipment.length > 5 ? `<div class="c360-alert-more">+${currentEquipment.length - 5} ${itUI("more")}</div>` : ''}
+      }))}
     </div>
   `;
 }
@@ -1466,20 +1539,19 @@ function renderTasksCard() {
   return `
     <div class="c360-card">
       <div class="c360-card-title">${tr("✅ Tasks")}<span style="color:var(--color-text-secondary);font-weight:400;font-size:13px;">(${open.length} ${itUI("open)")}</span></div>
-      ${ranked.slice(0, 5).map(t => {
+      ${expandRows(ranked.map(t => {
         const cls = taskPriorityClass(t.priority);
         const due = t.dueDate ? formatShortDate(t.dueDate) : '';
         return `
           <div class="c360-activity-row">
             <div class="c360-activity-dot c360-dot-${cls}"></div>
             <div class="c360-activity-info">
-              <div class="c360-activity-title">${escapeHtml(t.title)}</div>
+              <button type="button" class="record-toggle c360-activity-title" data-client-task="${escapeHtml(t._docId)}">${escapeHtml(t.title)}</button>
               <div class="c360-activity-meta">${escapeHtml(itUI(t.priority))}${t.category ? ' · ' + escapeHtml(t.category) : ''}${t.boatName ? ' · ' + escapeHtml(t.boatName) : ''}${due ? ' · Due ' + escapeHtml(due) : ''}</div>
             </div>
           </div>
         `;
-      }).join('')}
-      ${ranked.length > 5 ? `<div class="c360-alert-more">+${ranked.length - 5} ${itUI("more")}</div>` : ''}
+      }))}
     </div>
   `;
 }
@@ -1506,7 +1578,7 @@ function renderInventoryCard() {
   }
 
   // Show the most urgent items first (out of stock, then critical, then low),
-  // then anything else, capped at 5 like the Equipment card.
+  // then the remaining stock, with the first five visible initially.
   const ranked = [...currentInventory].sort((a, b) => {
     const order = { OUT_OF_STOCK: 0, CRITICAL: 1, LOW_STOCK: 2, IN_STOCK: 3 };
     const ra = order[computeInvStatus(a.quantity).key] ?? 4;
@@ -1518,19 +1590,18 @@ function renderInventoryCard() {
   return `
     <div class="c360-card">
       <div class="c360-card-title">${tr("📦 Inventory")}</div>
-      ${ranked.slice(0, 5).map(e => {
+      ${expandRows(ranked.map(e => {
         const st = computeInvStatus(e.quantity);
         return `
           <div class="c360-activity-row">
             <div class="c360-activity-dot c360-dot-${st.cls}"></div>
             <div class="c360-activity-info">
-              <div class="c360-activity-title">${escapeHtml(e.name || itUI('Item'))}</div>
+              <button type="button" class="record-toggle c360-activity-title" data-client-inventory="${escapeHtml(e._docId)}">${escapeHtml(e.name || itUI('Item'))}</button>
               <div class="c360-activity-meta">${escapeHtml(tr(e.category || '—'))} · ${escapeHtml(e.boatName)} ${itUI("· Qty")} ${e.quantity}${e.unit ? ' ' + escapeHtml(e.unit) : ''} (${st.label})</div>
             </div>
           </div>
         `;
-      }).join('')}
-      ${ranked.length > 5 ? `<div class="c360-alert-more">+${ranked.length - 5} ${itUI("more")}</div>` : ''}
+      }))}
     </div>
   `;
 }

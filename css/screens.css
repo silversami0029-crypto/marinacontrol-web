@@ -3176,6 +3176,18 @@ body {
   margin-top: 2px;
 }
 
+.c360-extra-records:not([open]) > :is(.c360-activity-row, .c360-alert-line) {
+    display: none;
+}
+
+.c360-extra-records > summary.c360-alert-more {
+    display: list-item;
+    cursor: pointer;
+    padding-block: 10px;
+    color: var(--color-text-primary);
+    font-weight: 600;
+}
+
 /* Client */
 .c360-client-head {
   display: flex; align-items: center; gap: 8px;
@@ -3250,6 +3262,21 @@ body {
 .c360-dot-err  { background: #FF4444; }
 .c360-dot-info { background: #2196F3; }
 .c360-activity-info { flex: 1; min-width: 0; }
+.c360-activity-info > .record-toggle.c360-activity-title {
+    display: block;
+    max-width: 100%;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    font-family: inherit;
+    line-height: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+}
+
 .c360-activity-title {
   font-size: 14px;
   font-weight: 700;

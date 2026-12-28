@@ -274,7 +274,8 @@ export function mountAttachment(host, file, clientId, saved = false) {
                     confirmText:t('Confirm'),cancelText:t('Cancel')});
                 if (!ok || !valid()) return;
             }
-            status.textContent = t('Loading…');
+            status.textContent = action === 'SAVE' ? t('Saving…') : t('Loading…');
+            if (action === 'SAVE') submit.textContent = status.textContent;
             host.querySelectorAll('button,input,select').forEach(el => el.disabled = true);
             const {data} = await manage(args);
             if (!valid()) return;
@@ -309,6 +310,7 @@ export function mountAttachment(host, file, clientId, saved = false) {
         } catch {
             if (valid()) status.textContent = error;
         } finally {
+            if (action === 'SAVE') submit.textContent = add;
             busy = false;
             host.querySelectorAll('button,input,select').forEach(el => el.disabled = false);
             if (action === 'CHOICES' && !form.hidden) form.querySelector('[role=combobox]').focus();

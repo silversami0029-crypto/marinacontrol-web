@@ -1,6 +1,25 @@
 # MarinaControl roadmap
 
+### 360° expandable records
+
+Implemented locally. Two browser runs passed with fixtures. Deployment and live verification pending.
+
+Expand and collapse Safety (+8 of 13), Tasks (+6 of 11 open), Equipment, Inventory and Alerts using Documents controls. Preserve five initial records or six alerts, ordering and status. Open existing details from original and expanded record titles, with current profile and marina checks. No new alert actions. Verify empty and boundary counts and both widths in seven languages.
+
+### 360° member selection and document access
+
+Implemented locally. Browser checks passed with fixtures (TESTING.md). Deployment and live verification pending.
+
+Restore the last successful dropdown selection per signed-in user and marina on this browser. Honour explicit member links first and use the existing fallback when storage or the member is unavailable. Open the existing document sheet from both visible and expanded rows, preserving expiry order, permissions and file controls. Verify in browser before release.
+
 Start with [existing features](FEATURES.md) and [verification history](TESTING.md).
+
+## Public website — commercial pages
+
+- **Why choose MarinaControl?** User confirmed deployment of the revised page. Content is frozen.
+- **Homepage and sidebar** Local checks passed for the new link beside Request a demo, the second menu position and the mobile navigation fix. Deployment unconfirmed.
+- **Compare marina software** Local checks passed for the eight translations aligned with the 27 December 2026 Partner Edition. Deployment unconfirmed.
+- **Open** Floating cookie and accessibility controls can cover text at some scroll positions. See [website checks](TESTING.md#public-website-checks).
 
 | Workstream | Decision or status |
 | --- | --- |
@@ -34,11 +53,13 @@ Keep the existing route and four activity rows. Verify the translated sidebar en
 
 ## Phase 7B.2d — attachment dismissal and recovery
 
-Released 27 December 2026. Both attachment callables active and seven published runtime files verified. Signed-in production actions remain untested. See TESTING.md.
+Released 27 December 2026. Both attachment callables active and seven published runtime files verified. The user confirmed Dismiss, Dismissed and Restore worked after release. On 28 December the user confirmed the photo was restored and the bell count increased by one. See TESTING.md.
 
 In Booking Requests provide All, Attachments and Dismissed filters. Confirm dismissal with optional reason, retain the original message and file until the existing expiry, show staff, time and reason and preserve the audit on restore. Record safely matched messages in Communication History and retain unassigned items without guessing. Restore to pending before expiry with one fresh internal alert per recipient. Preserve bookings and existing documents. No outbound reply. Verify roles, isolation, retries, competing saves, expiry, filters, translations and navigation before deploying affected functions and WebApp.
 
 ## Phase 7B.2b–c — included in the released WebApp
+
+**Attachment filing feedback.** After confirmation, show localised “Saving…” on the disabled submit button and announce it in the status region while filing. Ignore repeated submissions. Preserve the existing success message, restore the button on failure and leave other actions unchanged. Verify delayed success and retry at both widths in all seven languages.
 
 The picker and filing changes are in the deployed manager and WebApp. The 16:19 PDF received an approved one-file repair, verified by the user. Fresh automatic PDF alerts remain to be verified separately. The intake worker was unchanged by 7B.2d.
 
@@ -70,7 +91,19 @@ Deployed for acknowledgement control. Protected enabled and read back for client
 
 ## Phase 7A
 
-Parallel capture deployed. Unmatched live text observed. Unique member capture still needs live evidence. Preserve the existing booking destination for every incoming text. After booking intake commits, independently log eligible messages in Members → 360° Client View → Communication History. No keyword gate on bookings. See [test and release notes](TESTING.md#phase-7a).
+**Communication History order.** Show the latest 50 communications newest first by occurrence. For the same received timestamp, show the most recently recorded action first. Preserve localised receipt times, channel filtering and access restrictions. Verify filing above earlier dismissal for the same attachment.
+
+**360° Client View → Documents.** Keep five expiry-prioritised rows visible. Let staff reveal and collapse all remaining documents by mouse or keyboard. Preserve the empty state, show no toggle for five or fewer and check that a ninth, undated image is reachable.
+
+Local implementation of the expandable list, history ordering and filing feedback awaits release. See TESTING.md for browser evidence. Under discussion only — newest filing first in Documents and opening the existing document sheet from 360° Client View.
+
+Text alert correction in notifyWebBookingRequest and NotificationsScreen passed local regression. The title is correct, but the category appeared as WhatsApp in one screenshot and BOOKING WHATSAPP MESSAGE in another. Consistent category display and opening the exact message remain to be verified.
+
+Parallel capture deployed. Unmatched live text observed. User confirmed automatic capture against the matched member on 28 December 2026.
+
+**Text-only WhatsApp alerts — acceptance criteria.** In Protected mode, general text such as the insurance question must generate one localised WhatsApp message alert per eligible recipient, including on retry. Open the exact message in Booking Requests. Preserve genuine berth alerts, other modes, attachment and reply handling, history and acknowledgement logic. See [evidence](TESTING.md#phase-7a).
+
+Preserve the existing booking destination for every incoming text. After booking intake commits, independently log eligible messages in Members → 360° Client View → Communication History. No keyword gate on bookings. See [test and release notes](TESTING.md#phase-7a).
 
 - Demo with a test member asking “What time does reception open?” Show one automatic history entry with the original message and timestamp. Ordinary text may still create a booking enquiry. This supersedes the earlier no-enquiry criterion.
 - Capture failures must not block or replay bookings. Verify retry recovery, duplicate delivery, explicit and unusual enquiries, acceptance and rejection replies, and ambiguous replies requiring review.

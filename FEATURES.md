@@ -1,6 +1,22 @@
 # MarinaControl feature register
 
+**360° Client View → Safety, Tasks, Inventory, Equipment and Alerts** (local WebApp, pending release). Select the remaining count to expand or collapse each list. The first five records or six alerts stay visible. Select a record title to open its existing detail window. Tasks include open records only. Alerts remain informational. See TESTING.md under 360° expandable records.
+
+**360° Client View, local WebApp pending release.** The last successful member choice is remembered on this browser by user and marina. Direct member links take priority. If the choice is unavailable the active boat fallback remains. Under Documents, select a title in the first five or expanded rows to open the shared document details, including Preview and Download for permitted WhatsApp files. Expiry order is unchanged. See TESTING.md under 360° member selection.
+
+## Public website — separate website repository
+
+All eight website languages cover English, Turkish, Arabic, Italian, Spanish, French, Greek and Simplified Chinese. See [release status](ROADMAP.md#public-website--commercial-pages) and [website checks](TESTING.md#public-website-checks).
+
+- `/why-choose-marinacontrol/` explains WhatsApp document filing, shift handover, member services through invoicing, multi-marina oversight and a measurable pilot.
+- The local homepage pairs Request a demo with Why MarinaControl? The sidebar places it between Overview and Platform. The full destination title remains Why choose MarinaControl?
+- `/compare-marina-software/` covers MarinaControl and six alternatives with supplier links, demonstration questions and limits on the comparison. The local copy follows the December 2026 Partner Edition.
+
 ## WhatsApp attachment review and filing (7B.2b–d, deployed)
+
+Local WebApp follow-up, pending release. Confirming a save displays Saving… on the disabled button and in the live status until the request finishes. Communication History orders entries with equal receipt times by recorded time, newest first. In 360° Client View, Documents retains expiry priority and expands after five rows. Opening document details directly from this card and changing document sort order remain proposals.
+
+The user confirmed dismissal and recovery after release and verified that a fresh photo alert opened the correct message on 28 December. The PNG source appeared as attachment.jpg and previewed successfully. The stored format is unverified. The earlier PDF alert repair covered one existing file. The user confirmed one new bell alert after restoring the photo. Automatic alerts for new PDFs still need live confirmation.
 
 Booking Requests → All / Attachments / Dismissed. Admins and managers can dismiss pending or unavailable files after confirmation, optionally indicating why. The Dismissed card shows reason, action time and operator. A private review event records every transition. Dismissed files remain available until the original 30-day expiry. A unique eligible unchanged phone match records the first dismissal in Communication History. Otherwise the message remains in the marina queue without assigning it. Restoring returns a valid file to pending or an unavailable file to its previous failure state. Each restore creates a fresh unread alert for eligible reviewers. No outbound message or booking change. See TESTING.md for release evidence.
 
@@ -45,6 +61,8 @@ Use these shortcuts for previously identified areas. Screen filenames locate mod
 
 ## Member communications
 
+WhatsApp text alerts (corrected wording confirmed by user screenshot). In Protected mode the bell uses the existing berth intent test. General text shows WhatsApp and a localised message title, without disclosing message content. Clicking opens Booking Requests by request ID. Earlier stored alerts retain their old label. See [tests](TESTING.md#phase-7a).
+
 - Booking Requests uses the same themed booking-editor-select control for Assign to member and Decline reason.
 - If WhatsApp review is unavailable, the WebApp retains booking controls for a dated stay or requested/assigned berth. Other unresolved WhatsApp texts require Retry, including incomplete enquiries. An earlier automatic reply alone cannot establish intent.
 - Alert correction deployed. WhatsApp attachment alerts link to Booking Requests via the recipient-specific alert ID. The new listWhatsAppAttachments callable provides read-only caption and status for managers/admins. Hosting and the callable are deployed.
@@ -54,7 +72,7 @@ Use these shortcuts for previously identified areas. Screen filenames locate mod
 
 - Existing WhatsApp booking flow — Booking Requests records berth enquiries and owner replies against a booking. Staff review proposed date acceptance separately from booking approval.
 - Existing member tools — the user confirmed manual phone, WhatsApp and email entries in 360° Client View → Communication History. Member Directory supports filtered email selection, saved groups, BCC and outgoing email logs.
-- Phase 7A (deployed, live message verification pending) — signed inbound text keeps its booking destination. After intake, captureWhatsAppHistory independently records the message under the unique active member's 360° Client View → Communication History. Open or reload the history to see the latest 50 entries. Only international numbers match, ignoring common separators, + or 00. There is no inferred country code. Admins and managers review unmatched messages in Booking Requests → Replies needing review. They can dismiss them without attaching them to bookings. See [scope](ROADMAP.md#phase-7a). Source files include functions/src/whatsappWebhook.ts, functions/src/captureWhatsAppHistory.ts, functions/src/reviewWhatsAppReply.ts, js/screens/WhatsAppReplyReview.js and js/screens/ClientCommunicationHistory.js.
+- Phase 7A (deployed, matched text confirmed live on 28 December 2026, see [evidence](TESTING.md#phase-7a)) — signed inbound text keeps its booking destination. After intake, captureWhatsAppHistory independently records the message under the unique active member's 360° Client View → Communication History. Open or reload the history to see the latest 50 entries. Only international numbers match, ignoring common separators, + or 00. There is no inferred country code. Admins and managers review unmatched messages in Booking Requests → Replies needing review. They can dismiss them without attaching them to bookings. See [scope](ROADMAP.md#phase-7a). Source files include functions/src/whatsappWebhook.ts, functions/src/captureWhatsAppHistory.ts, functions/src/reviewWhatsAppReply.ts, js/screens/WhatsAppReplyReview.js and js/screens/ClientCommunicationHistory.js.
 
 ## Detailed feature records
 

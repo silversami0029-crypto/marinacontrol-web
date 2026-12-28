@@ -250,9 +250,19 @@ export function mountClientCommunicationHistory(root, customer, boats) {
         orderBy('occurredAt', 'desc'), limit(50)));
       if (!current() || version !== loadVersion) return;
       const dateFormat = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
-      const records = snapshot.docs.filter(record => !channel || record.data().channel === channel);
+      const records = snapshot.docs
+        .map(record => ({id: record.id, entry: record.data()}))
+        .filter(({entry}) => !channel || entry.channel === channel)
+        .sort((a, b) => {
+            const byOccurrence = Number(b.entry.occurredAt) - Number(a.entry.occurredAt);
+            if (byOccurrence) return byOccurrence;
+
+            // Filing and dismissal share the original WhatsApp receipt time.
+            const recordedAt = value => value?.toMillis?.() ?? (Number(value) || 0);
+            return recordedAt(b.entry.createdAt) - recordedAt(a.entry.createdAt);
+        });
       entries.innerHTML = records.map(record => {
-        const entry = record.data();
+        const entry = record.entry;
         const date = Number(entry.occurredAt);
         const label = [t(channels[entry.channel] || 'Communication History'),
           t(directions[entry.direction] || ''), Number.isFinite(date) ? dateFormat.format(date) : '',

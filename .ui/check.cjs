@@ -177,7 +177,8 @@ const server = http.createServer(async (request, response) => {
             ));
         }
         if (name === 'js/store.js') return send('text/javascript', "export const store={marinas:[],activeRole:'admin',activeClientId:5,activeMarina:{},authUser:{uid:'demo'},subscribe:()=>()=>{}}");
-        if (name === 'js/db.js') return send('text/javascript', 'export const getMyMarinas=async()=>[],listenForBookingRequests=(id,next)=>window.listenBookings(id,next);');
+        if (name === 'js/db.js') return send('text/javascript', 'export const assignCustomerToBoat=()=>{throw Error()},getMyMarinas=async()=>[],listenForBookingRequests=(id,next)=>window.listenBookings(id,next);');
+        if (name === 'js/components/AssignCustomerSheet.js') return send('text/javascript', read(name));
         if (name === 'js/screens/BookingServices.js') return send('text/javascript','export const showBookingServices=()=>{},canManageBookingServices=()=>false,bookingServicesTitle=()=>"";');
         if (name === 'js/screens/BookingRequestMember.js') return send('text/javascript','export function mountBookingRequestMember(){}');
         if (name === 'js/screens/BookingRequestActions.js') {
@@ -210,6 +211,27 @@ const server = http.createServer(async (request, response) => {
         if (/^js\/((screens|ui|util|models)\/)?[a-zA-Z0-9.-]+\.js$/.test(name)) {
             const code = read(name).replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-functions\.js/g, prefix + 'mock.js')
                 .replace('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js', prefix + 'notification-store.js');
+            if (name === 'js/screens/Client360Screen.js') {
+                const clientScreen = code
+                    .replace('const readRows = async name => {', 'const readRows = async name => { if (window.clientRows) return window.clientRows[name];')
+                    .replace('await loadAll(clientId, id, valid);', 'if (window.clientRows) currentCustomer = window.clientRows.customers.find(row => row.id === id); else await loadAll(clientId, id, valid);');
+                return send('text/javascript', clientScreen + `
+export function documentFixture(rows) { currentDocuments = rows; return renderDocumentsCard(); }
+export function cardFixture(kind, rows) {
+    currentSafety = currentTasks = currentEquipment = currentInventory = rows;
+    if (kind === 'alerts') return renderAlerts(rows);
+    return {safety:renderSafetyCard, tasks:renderTasksCard, equipment:renderEquipmentCard, inventory:renderInventoryCard}[kind]();
+}
+export function memberFixture(uid, marina, save, explicit, ids = [1,2]) {
+    if (typeof memberPreference !== 'function') return 1;
+    const preference = memberPreference(uid, marina);
+    if (save) preference.save(save);
+    return preference.initial(new URLSearchParams(explicit), ids.map(id => ({id})), 1);
+}
+export function wireFixture(root, valid) {
+    bindRecordDetails(root, valid);
+}`);
+            }
             return send('text/javascript', code);
         }
         response.writeHead(404).end();
