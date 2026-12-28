@@ -1,4 +1,5 @@
 import { confirmSheet } from '../ui/confirm.js';
+import { expandRows } from '../ui/expandRows.js';
 import { parseExportedEmail } from '../util/EmailImport.js';
 import { store } from '../store.js';
 import { db } from '../firebase.js';
@@ -261,7 +262,7 @@ export function mountClientCommunicationHistory(root, customer, boats) {
             const recordedAt = value => value?.toMillis?.() ?? (Number(value) || 0);
             return recordedAt(b.entry.createdAt) - recordedAt(a.entry.createdAt);
         });
-      entries.innerHTML = records.map(record => {
+      entries.innerHTML = expandRows(records.map(record => {
         const entry = record.entry;
         const date = Number(entry.occurredAt);
         const label = [t(channels[entry.channel] || 'Communication History'),
@@ -280,10 +281,10 @@ export function mountClientCommunicationHistory(root, customer, boats) {
             </div>
           </details>`;
         }
-        return `<div class="c360-line" style="display:block;overflow-wrap:anywhere;margin-top:10px;">
+        return `<div class="c360-line" style="overflow-wrap:anywhere;margin-top:10px;">
           <strong>${label}</strong><div style="white-space:pre-wrap;">${esc(entry.summary)}</div>
         </div>`;
-      }).join('');
+      }));
       setStatus(message || (!records.length ? 'No communications logged.' : ''));
     } catch {
       if (current() && version === loadVersion) {

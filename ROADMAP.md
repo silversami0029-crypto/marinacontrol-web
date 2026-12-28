@@ -1,5 +1,11 @@
 # MarinaControl roadmap
 
+### 360° Communication History expansion
+
+Implemented locally. Two browser runs passed with fixtures. Deployment and live verification pending.
+
+Show the five newest matching entries within the latest 50. Use the Documents expansion control for remaining entries, hide it at five or fewer and collapse on filter changes. Preserve channel filters, chronological tie ordering, local dates and nested email controls.
+
 ### 360° expandable records
 
 Implemented locally. Two browser runs passed with fixtures. Deployment and live verification pending.

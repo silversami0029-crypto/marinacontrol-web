@@ -1,5 +1,11 @@
 # MarinaControl verification history
 
+### 360° Communication History expansion
+
+Local Chrome fixtures across seven languages at 390 and 1366 pixels. The isolated prior version and initial implementation failed the five-visible check. Moved inline display to CSS and hid collapsed rows explicitly. Two corrected npm test runs each passed 17,052 general, 1,764 portal and 140 Staff Work checks.
+
+Verified 20 mixed entries (+15), nine WhatsApp (+4), five calls, empty filter and six emails (+1). Checked collapse, filter reset, newest-first ties, local dates, nested email controls and computed summary styles against Documents. Existing latest-50 query and session guards unchanged. No live access, email writes, offline or concurrent changes tested.
+
 ### 360° expandable records — 28 Dec 2026
 
 The isolated previous screen failed Safety expansion in all 14 Chrome cases. An initial run encountered duplicate mock IDs for open and closed tasks. Corrected the fixture and retained title matching. Two subsequent npm test runs each passed 16,786 general, 1,764 portal and 140 Staff Work checks across seven languages at 390 and 1366 pixels.

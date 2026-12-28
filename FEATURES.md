@@ -1,5 +1,7 @@
 # MarinaControl feature register
 
+**360° Client View → Communication History** (local WebApp, pending release). The latest 50 communications are filtered by channel, with the five newest matches visible initially. Expand or collapse older matches using the shared count control. Changing the filter collapses the list. Individual emails retain their own controls. See TESTING.md under Communication History expansion.
+
 **360° Client View → Safety, Tasks, Inventory, Equipment and Alerts** (local WebApp, pending release). Select the remaining count to expand or collapse each list. The first five records or six alerts stay visible. Select a record title to open its existing detail window. Tasks include open records only. Alerts remain informational. See TESTING.md under 360° expandable records.
 
 **360° Client View, local WebApp pending release.** The last successful member choice is remembered on this browser by user and marina. Direct member links take priority. If the choice is unavailable the active boat fallback remains. Under Documents, select a title in the first five or expanded rows to open the shared document details, including Preview and Download for permitted WhatsApp files. Expiry order is unchanged. See TESTING.md under 360° member selection.

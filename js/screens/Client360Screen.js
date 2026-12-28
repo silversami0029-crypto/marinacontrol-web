@@ -7,6 +7,7 @@ import { savedCurrency, totalsText } from '../util/BillingCurrency.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/screens/Client360Screen.js
 import { store } from '../store.js';
+import { expandRows } from '../ui/expandRows.js';
 import { showDocumentDetail } from './DocumentDetailSheet.js';
 import { showSafetyDetail } from './SafetyDetailSheet.js';
 import { showEquipmentDetail } from './EquipmentDetailSheet.js';
@@ -1440,19 +1441,6 @@ function renderDocumentsCard() {
     </div>
   `;
 }
-function expandRows(rows, limit = 5) {
-    const visible = rows.slice(0, limit).join('');
-    const extra = rows.slice(limit);
-    if (!extra.length) return visible;
-
-    return `${visible}
-        <details class="c360-extra-records">
-            <summary class="c360-alert-more">+${extra.length} ${tr("more")}</summary>
-            ${extra.join('')}
-        </details>`;
-}
-
-
 function renderAlerts(alerts) {
   const hasCritical = alerts.some(a => a.kind === 'critical');
   const title = hasCritical ? itUI('🔴 Critical Alerts') : itUI('🟡 Attention Alerts');

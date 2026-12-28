@@ -716,6 +716,47 @@ if (page === 'staff') {
             verifyInbound(getComputedStyle(row)[prop] === getComputedStyle(earlier)[prop], 'history row ' + prop);
         }
     }
+    const originalHistory = historyRows.slice();
+    const historyEntries = history.querySelector('[data-entries]');
+    const refreshHistory = async channel => {
+        historyFilter.value = channel;
+        await historyFilter.onchange();
+        return historyEntries.querySelector('.c360-extra-records > summary');
+    };
+    const visibleHistory = () => [...historyEntries.querySelectorAll('.c360-line,.c360-email-entry')]
+        .filter(row => row.offsetHeight);
+    for (const channel of ['phone','whatsapp','email']) {
+        for (let index = 0; index < (channel === 'phone' ? 5 : 6); index++) {
+            historyRows.push({...incoming,channel,occurredAt:time-historyRows.length*60000,summary:channel + index});
+        }
+    }
+    const historyMore = await refreshHistory('');
+    verifyInbound(visibleHistory().length === 5 && historyMore?.textContent.includes('+15') &&
+        visibleHistory()[0].textContent.includes('Later filing'),
+        'five newest communications and remaining count ' + visibleHistory().length + ' ' + historyMore?.textContent);
+    historyMore.click();
+    verifyInbound(visibleHistory().length === 20,'expand communications');
+    const historyReference = getComputedStyle(historyMore);
+    const historyStyles = ['fontFamily','fontWeight','fontSize','color','padding','margin','textAlign','whiteSpace','overflowWrap','position'];
+    const historyAppearance = historyStyles.map(prop => historyReference[prop]);
+    historyMore.click();
+    verifyInbound(visibleHistory().length === 5,'collapse communications');
+    historyMore.click();
+    const whatsappMore = await refreshHistory('whatsapp');
+    verifyInbound(visibleHistory().length === 5 && whatsappMore?.textContent.includes('+4'),'reset on filter');
+    whatsappMore.click();
+    verifyInbound(visibleHistory().length === 9 && visibleHistory().at(-1).textContent.includes('whatsapp5'),'filtered order');
+    verifyInbound(!await refreshHistory('phone') && visibleHistory().length === 5,'exactly five calls');
+    const emailMore = await refreshHistory('email');
+    verifyInbound(emailMore?.textContent.includes('+1') && visibleHistory().length === 5,'six emails');
+    emailMore.click();
+    const olderEmail = visibleHistory()[5];
+    olderEmail.querySelector('summary').click();
+    verifyInbound(olderEmail.open && olderEmail.querySelector('[data-remove-email]').offsetHeight &&
+        olderEmail.querySelector('[data-replace-email]').offsetHeight,'older email actions');
+    historyRows.splice(0,historyRows.length,...originalHistory);
+    verifyInbound(!await refreshHistory('phone') && !visibleHistory().length,'empty channel');
+    await refreshHistory('whatsapp');
     mountWhatsAppReplyReview(review);
     verifyInbound(!review.querySelector('article'), 'empty');
     rows = [sample, {...sample, clientId:9}, {...sample, status:'NEEDS_REVIEW'}];
@@ -1023,6 +1064,8 @@ if (page === 'staff') {
             continue;
         }
         verifyInbound(toggle && toggle.tabIndex === 0 && toggle.textContent.includes('4'), 'expand four more documents');
+        historyStyles.forEach((prop,index) => verifyInbound(getComputedStyle(toggle)[prop] === historyAppearance[index],
+            'communication toggle matches documents ' + prop));
         toggle.click();
         const expanded = visibleRows();
         memberFixture('demo',5,2);

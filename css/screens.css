@@ -3176,7 +3176,11 @@ body {
   margin-top: 2px;
 }
 
-.c360-extra-records:not([open]) > :is(.c360-activity-row, .c360-alert-line) {
+[data-entries] .c360-line {
+    display: block;
+}
+
+.c360-extra-records:not([open]) > :is(.c360-activity-row, .c360-alert-line, .c360-email-entry, .c360-line) {
     display: none;
 }
 
