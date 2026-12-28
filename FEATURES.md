@@ -1,5 +1,9 @@
 # MarinaControl feature register
 
+**Boat dashboard → Tasks** (local WebApp, pending release). The task list scrolls independently like Safety, keeping the title, search and filters above it. Its desktop bottom edge aligns with Safety. See TESTING.md under Boat Tasks nested scrolling.
+
+**360° Client View → Recent Activity** (local WebApp, pending release). Five matching entries appear initially. Expand or collapse the rest, including matches beyond the former eight-entry cutoff. Titles open the corresponding Maintenance, Documents or Safety details. The current assignment focuses Berth & Booking in the same profile. Ordering still uses maintenance dates, expiry dates and the current berth assignment date. See TESTING.md under Recent Activity expansion.
+
 **360° Client View → Communication History** (local WebApp, pending release). The latest 50 communications are filtered by channel, with the five newest matches visible initially. Expand or collapse older matches using the shared count control. Changing the filter collapses the list. Individual emails retain their own controls. See TESTING.md under Communication History expansion.
 
 **360° Client View → Safety, Tasks, Inventory, Equipment and Alerts** (local WebApp, pending release). Select the remaining count to expand or collapse each list. The first five records or six alerts stay visible. Select a record title to open its existing detail window. Tasks include open records only. Alerts remain informational. See TESTING.md under 360° expandable records.

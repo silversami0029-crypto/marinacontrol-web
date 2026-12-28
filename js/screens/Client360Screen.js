@@ -9,6 +9,7 @@ import { t as tr, getLocale as uiLocale } from '../i18n.js';
 import { store } from '../store.js';
 import { expandRows } from '../ui/expandRows.js';
 import { showDocumentDetail } from './DocumentDetailSheet.js';
+import { showMaintenanceDetail } from './MaintenanceDetailSheet.js';
 import { showSafetyDetail } from './SafetyDetailSheet.js';
 import { showEquipmentDetail } from './EquipmentDetailSheet.js';
 import { showTaskDetail } from './TaskDetailSheet.js';
@@ -453,8 +454,9 @@ async function loadAll(clientId, customerId, current) {
     );
     if (!berthSnap.empty) {
       currentBerth = {
-        _docId: berthSnap.docs[0].id,
         ...berthSnap.docs[0].data(),
+        _docId: berthSnap.docs[0].id,
+        clientId,
         boatId: boat.id
       };
       break;
@@ -641,6 +643,8 @@ async function loadAll(clientId, customerId, current) {
     maintSnap.forEach(d => {
       const data = d.data();
       currentMaintenance.push({
+        ...data,
+        clientId,
         _docId: d.id,
         boatId: boat.id,
         boatName: boat.name || '',
@@ -661,7 +665,16 @@ async function loadAll(clientId, customerId, current) {
    RENDER
    ============================================================ */
 function bindRecordDetails(root, current) {
+    function focusBerth() {
+        const card = root.querySelector('[data-current-berth]');
+        if (!card) return;
+        card.focus({preventScroll:true});
+        card.scrollIntoView({block:'center'});
+    }
+
     const groups = [
+        ['berth', currentBerth ? [currentBerth] : [], focusBerth],
+        ['maintenance', currentMaintenance, showMaintenanceDetail],
         ['document', currentDocuments, showDocumentDetail],
         ['safety', currentSafety, showSafetyDetail],
         ['equipment', currentEquipment, showEquipmentDetail],
@@ -1072,7 +1085,7 @@ function renderBerthCard() {
     : null;
 
   return `
-    <div class="c360-card">
+    <div class="c360-card" data-current-berth tabindex="-1">
       <div class="c360-card-title c360-card-title-accent">${tr("📍 Berth & Booking")}</div>
       <div class="c360-line">${itUI("Berth:")} ${escapeHtml((b.dockName || '') + ' ' + (b.berthNumber || ''))}</div>
       ${arrived ? `<div class="c360-line">${itUI("Arrived:")} ${escapeHtml(arrived)}</div>` : ''}
@@ -1138,6 +1151,8 @@ function renderActivityCard() {
     if (isNaN(t)) continue;
     const completed = m.completed || m.status === 'COMPLETED';
     events.push({
+      source: 'maintenance',
+      recordId: m._docId,
       timestamp: t,
       kind: completed ? 'ok' : 'warn',
       title: completed ? tr(`Maintenance completed: ${m.type}`) : tr(`Maintenance outstanding: ${m.type}`),
@@ -1151,6 +1166,8 @@ function renderActivityCard() {
     if (!d.expiryDate) continue;
     const expired = d.expiryDate < now;
     events.push({
+      source: 'document',
+      recordId: d._docId,
       timestamp: d.expiryDate,
       kind: expired ? 'err' : 'info',
       title: tr(`Document: ${d.name}`),
@@ -1164,6 +1181,8 @@ function renderActivityCard() {
     if (!s.expiryDate) continue;
     const expired = s.expiryDate < now;
     events.push({
+      source: 'safety',
+      recordId: s._docId,
       timestamp: s.expiryDate,
       kind: expired ? 'err' : 'info',
       title: tr(`Safety: ${s.title}`),
@@ -1175,6 +1194,8 @@ function renderActivityCard() {
   // Berth assignment (current only)
   if (currentBerth && currentBerth.assignedDate) {
     events.push({
+      source: 'berth',
+      recordId: currentBerth._docId,
       timestamp: Number(currentBerth.assignedDate),
       kind: 'info',
       title: tr(`Assigned to berth ${currentBerth.dockName || ''} ${currentBerth.berthNumber || ''}`).trim(),
@@ -1202,24 +1223,22 @@ function renderActivityCard() {
     `;
   }
 
-  const sorted = [...filtered]
-    .sort((a, b) => b.timestamp - a.timestamp)
-    .slice(0, 8);
+  const sorted = [...filtered].sort((a, b) => b.timestamp - a.timestamp);
 
   return `
     <div class="c360-card">
       <div class="c360-card-title c360-card-title-accent">${tr("📋 Recent Activity")}</div>
-      ${sorted.map(e => `
+      ${expandRows(sorted.map(e => `
         <div class="c360-activity-row">
           <div class="c360-activity-dot c360-dot-${e.kind}"></div>
           <div class="c360-activity-info">
-            <div class="c360-activity-title">${escapeHtml(e.title)}</div>
+            <button type="button" class="record-toggle c360-activity-title" data-client-${e.source}="${escapeHtml(e.recordId)}">${escapeHtml(e.title)}</button>
             <div class="c360-activity-meta">
               ${e.detail ? escapeHtml(e.detail) : ''}${e.detail && e.boat ? ' · ' : ''}${e.boat ? escapeHtml(e.boat) : ''}${!e.detail && !e.boat ? formatShortDate(new Date(e.timestamp).toISOString().slice(0,10)) : ''}
             </div>
           </div>
         </div>
-      `).join('')}
+      `))}
     </div>
   `;
 }

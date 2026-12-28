@@ -1,5 +1,21 @@
 # MarinaControl roadmap
 
+### Boat Tasks nested scrolling
+
+Follow-up — align the desktop Tasks scrolling area's bottom edge with Safety despite the shorter filter header. Keep mobile height, scrolling and filter behaviour intact.
+
+Bottom alignment implemented and checked locally. See TESTING.md.
+
+Implemented locally. Both final Chrome runs passed with fixtures. Live verification and deployment pending.
+
+Match Safety list height, padding and contained scrolling. Keep the Tasks header and filters stationary while scrolling to the last task. Verify empty, populated and filtered states in seven languages at both widths. Preserve other lists and task actions.
+
+### 360° Recent Activity expansion
+
+Implemented locally. Both browser runs passed with fixtures. Deployment and signed-in live verification pending.
+
+Show five matches initially and reveal all remaining matching events beyond the old eight-row limit. Preserve search, dates, order and status. Open the corresponding maintenance, document and safety windows. Focus Berth & Booking for current assignments. Guard stale and cross-marina clicks. Verify boundaries, filtered counts and direct access in seven languages at both widths.
+
 ### 360° Communication History expansion
 
 Implemented locally. Two browser runs passed with fixtures. Deployment and live verification pending.

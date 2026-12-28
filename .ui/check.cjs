@@ -211,12 +211,30 @@ const server = http.createServer(async (request, response) => {
         if (/^js\/((screens|ui|util|models)\/)?[a-zA-Z0-9.-]+\.js$/.test(name)) {
             const code = read(name).replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-functions\.js/g, prefix + 'mock.js')
                 .replace('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js', prefix + 'notification-store.js');
+            if (['js/screens/TaskScreen.js','js/screens/SafetyScreen.js'].includes(name)) {
+                const screen = code
+                    .replace(/^import .* from '.*(?:BoatLifecycle|SafetyAvailability|MenuSheet|DateSheet)\.js';$/gm, '')
+                    .replace(/^  resolveBoatAndSubscribe\(urlBoatId.*$/m, '');
+                return send('text/javascript', screen + `
+export function listFixture(items) {
+    currentItems = items;
+    renderList();
+}`);
+            }
             if (name === 'js/screens/Client360Screen.js') {
                 const clientScreen = code
                     .replace('const readRows = async name => {', 'const readRows = async name => { if (window.clientRows) return window.clientRows[name];')
                     .replace('await loadAll(clientId, id, valid);', 'if (window.clientRows) currentCustomer = window.clientRows.customers.find(row => row.id === id); else await loadAll(clientId, id, valid);');
                 return send('text/javascript', clientScreen + `
 export function documentFixture(rows) { currentDocuments = rows; return renderDocumentsCard(); }
+export function activityFixture(data, search = '') {
+    currentMaintenance = data.work || [];
+    currentDocuments = data.documents || [];
+    currentSafety = data.safety || [];
+    currentBerth = data.berth || null;
+    currentSearchQuery = search;
+    return renderBerthCard() + renderActivityCard();
+}
 export function cardFixture(kind, rows) {
     currentSafety = currentTasks = currentEquipment = currentInventory = rows;
     if (kind === 'alerts') return renderAlerts(rows);

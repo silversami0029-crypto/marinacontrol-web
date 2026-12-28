@@ -1,5 +1,21 @@
 # MarinaControl verification history
 
+### Boat Tasks nested scrolling
+
+Bottom alignment follow-up. Original Chrome fixture showed an 82px gap at 1366 (81px Arabic). The first adjustment overshot Arabic by 1px. After correction two final npm test runs passed 18,725 general, 1,764 portal and 140 Staff Work checks each. Compared actual list bottoms and height difference against header offset on desktop and kept the 390px height checks. Local mock data only, default fonts and zoom.
+
+Corrected a missing Safety help import in the test harness. The isolated original failed to scroll to the last task at 1366 pixels in all seven languages and passed at 390. Two final npm test runs passed with 18,718 general, 1,764 portal and 140 Staff Work checks each.
+
+Mounted TaskScreen and SafetyScreen with mock records. Compared list height, overflow, containment, spacing and typography. Checked empty state, scrolling through 12 tasks, stationary header and filters, local due dates and switching to one completed task. No live session, subscriptions, permissions, task writes or offline changes exercised. CSS-only application change.
+
+### 360° Recent Activity expansion
+
+Local Chrome, seven languages at 390 and 1366 pixels. After correcting a duplicate variable in the test, the isolated previous implementation failed the activity preview check in all 14 cases. Two npm test runs passed with 18,452 general, 1,764 member portal and 140 Staff Work checks each.
+
+- Checked no matches, five entries, 11 expanded entries, collapse, existing date order and eight filtered matches (+3). Compared title and toggle styles with Documents.
+- Verified maintenance, safety and document details with overlapping sample IDs, focus on the assigned berth card, and blocked stale and cross-marina clicks. Mock data only. Live access, offline behaviour and concurrent changes were not tested.
+- A separate task-list CSS edit appeared after the test runs. It was left untouched and is outside this verification.
+
 ### 360° Communication History expansion
 
 Local Chrome fixtures across seven languages at 390 and 1366 pixels. The isolated prior version and initial implementation failed the five-visible check. Moved inline display to CSS and hid collapsed rows explicitly. Two corrected npm test runs each passed 17,052 general, 1,764 portal and 140 Staff Work checks.

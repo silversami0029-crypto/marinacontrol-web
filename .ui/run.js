@@ -1157,6 +1157,61 @@ if (page === 'staff') {
         }
     }
     cardFixture('safety',[]);
+    const {activityFixture} = await import('./js/screens/Client360Screen.js');
+    const events = {
+        documents: Array.from({length:8}, (_, index) => ({
+            clientId:5,_docId:String(index),name:'Certificate ' + index,
+            boatName:'Shark',expiryDate:Date.UTC(2032,0,index+1)
+        })),
+        work:[{clientId:5,_docId:'0',type:'Oil check',date:'2025-01-01',notes:'Engine note',boatName:'Tender'}],
+        safety:[{clientId:5,_docId:'0',title:'Radio',expiryDate:time,boatName:'Tender'}],
+        berth:{clientId:5,_docId:'0',assignedDate:time-50000,dockName:'East',berthNumber:'C3'}
+    };
+    const activityRows = () => [...documentsPanel.querySelectorAll('.c360-activity-row')].filter(row => row.offsetHeight);
+    documentsPanel.innerHTML = activityFixture(events,'missing-record');
+    verifyInbound(!activityRows().length && !documentsPanel.querySelector('summary'),'empty activity search');
+    documentsPanel.innerHTML = activityFixture({documents:events.documents.slice(0,5)});
+    verifyInbound(activityRows().length === 5 && !documentsPanel.querySelector('summary'),'five activities');
+    documentsPanel.innerHTML = activityFixture(events);
+    const activityMore = documentsPanel.querySelector('summary');
+    verifyInbound(activityRows().length === 5 && activityMore?.textContent.includes('+6') &&
+        activityRows()[0].textContent.includes('Certificate 7'),'activity preview and order');
+    let activeProfile = true;
+    wireFixture(documentsPanel, () => activeProfile);
+    activityMore.click();
+    verifyInbound(activityRows().length === 11,'activity beyond eight');
+    for (const [kind,expected] of [['document','Certificate 7'],['safety','Radio'],['maintenance','Engine note'],['berth','C3']]) {
+        const link = documentsPanel.querySelector('[data-client-' + kind + ']');
+        verifyInbound(link?.tabIndex === 0,kind + ' activity keyboard access');
+        for (const prop of historyStyles) {
+            verifyInbound(getComputedStyle(link)[prop] === getComputedStyle(referenceCard.querySelector('button'))[prop],kind + ' activity style ' + prop);
+            verifyInbound(getComputedStyle(activityMore)[prop] === getComputedStyle(referenceCard.querySelector('summary'))[prop],'activity toggle ' + prop);
+        }
+        activeProfile = false;
+        link.click();
+        verifyInbound(!modal.querySelector('.sheet') && !document.activeElement.matches('[data-current-berth]'),'stale activity');
+        activeProfile = true;
+        link.click();
+        if (kind === 'berth') {
+            verifyInbound(document.activeElement.matches('[data-current-berth]') && document.activeElement.textContent.includes(expected),'activity berth focus');
+        } else {
+            verifyInbound(modal.querySelector('.sheet')?.textContent.includes(expected),kind + ' activity record');
+            modal.querySelector('.sheet-backdrop').click();
+            modal.replaceChildren();
+        }
+    }
+    activityMore.click();
+    verifyInbound(activityRows().length === 5,'collapse activity');
+    documentsPanel.innerHTML = activityFixture(events,'shark');
+    const activityMatches = documentsPanel.querySelector('summary');
+    verifyInbound(activityMatches?.textContent.includes('+3'),'activity search count');
+    activityMatches.click();
+    verifyInbound(activityRows().length === 8 && activityRows().every(row => row.textContent.includes('Shark')),'activity matches only');
+    documentsPanel.innerHTML = activityFixture({documents:[{...events.documents[0],clientId:9}]});
+    wireFixture(documentsPanel, () => true);
+    documentsPanel.querySelector('[data-client-document]').click();
+    verifyInbound(!modal.querySelector('.sheet'),'other marina activity blocked');
+    activityFixture({});
     referenceCard.remove();
     documentsPanel.remove();
     const originalUrl = location.href;
@@ -1278,5 +1333,52 @@ if (page === 'staff') {
     verifyInbound(root.querySelector(reviewCard+'.is-selected'),'restore bell target');
     modal.replaceChildren();
     location.hash = priorHash;
+    const safetyScreen = await import('./js/screens/SafetyScreen.js');
+    const taskScreen = await import('./js/screens/TaskScreen.js');
+    const boatRows = Array.from({length:12}, (_,index) => ({
+        id:index+1,_docId:String(index+1),boatId:8,boatName:'Shark',title:'Check ' + index,
+        category:'Test',importance:'HIGH',priority:'MEDIUM',availability:'NOT_ASSESSED',
+        status:index === 11 ? 'COMPLETED' : 'OPEN',dueDate:'2026-10-30',expiryDate:time
+    }));
+    const listProperties = ['height','overflowY','overscrollBehaviorY','padding','margin','fontFamily','fontSize',
+        'fontWeight','color','textAlign','whiteSpace','overflowWrap','position'];
+    safetyScreen.mountSafetyScreen();
+    safetyScreen.listFixture(boatRows);
+    const safetyList = root.querySelector('#sfList');
+    const safetyStyles = listProperties.map(prop => getComputedStyle(safetyList)[prop]);
+    const safetyBounds = safetyList.getBoundingClientRect();
+    verifyInbound(safetyList.scrollHeight > safetyList.clientHeight && safetyList.clientHeight > 0,'Safety scroll reference');
+    taskScreen.mountTaskScreen();
+    taskScreen.listFixture([]);
+    const taskList = root.querySelector('#tkList');
+    verifyInbound(taskList.querySelector('.boats-empty'),'empty task list');
+    taskScreen.listFixture(boatRows);
+    const pinned = ['#tkHeader','#tkFilters'].map(selector => root.querySelector(selector));
+    const positions = pinned.map(element => element.getBoundingClientRect().top);
+    const outerScroll = root.scrollTop;
+    taskList.scrollTop = taskList.scrollHeight;
+    verifyInbound(taskList.scrollTop > 0 && taskList.querySelectorAll('.tk-row').length === 12 &&
+        taskList.lastElementChild.getBoundingClientRect().bottom <= taskList.getBoundingClientRect().bottom + 1,
+        'nested Tasks scroll reaches final task');
+    verifyInbound(root.scrollTop === outerScroll && pinned.every((element,index) =>
+        element.getBoundingClientRect().top === positions[index]),'stationary task header and filters');
+    const taskBounds = taskList.getBoundingClientRect();
+    const desktopLists = window.matchMedia('(min-width: 1024px)').matches;
+    const extraHeight = desktopLists ? safetyBounds.top - taskBounds.top : 0;
+    if (desktopLists) {
+        verifyInbound(Math.abs(taskBounds.bottom - safetyBounds.bottom) < 1,
+            'Tasks and Safety bottom alignment, remaining gap ' + (safetyBounds.bottom - taskBounds.bottom));
+    }
+    listProperties.forEach((prop,index) => {
+        const actual = getComputedStyle(taskList)[prop];
+        const expected = safetyStyles[index];
+        verifyInbound(prop === 'height' && desktopLists
+            ? Math.abs(parseFloat(actual) - parseFloat(expected) - extraHeight) < 1
+            : actual === expected, 'Tasks matches Safety ' + prop);
+    });
+    const localDue = new Date('2026-10-30T00:00:00').toLocaleDateString(getLocale(),{day:'2-digit',month:'short',year:'numeric'});
+    verifyInbound(taskList.querySelector('.tk-due').textContent.includes(localDue),'task local due date');
+    root.querySelector('[data-tk-filter="COMPLETED"]').click();
+    verifyInbound(taskList.querySelectorAll('.tk-row').length === 1 && taskList.scrollTop === 0,'completed task filter');
 }
 parent.postMessage({count,portalChecks,staffWorkChecks,errors:[...issues]},location.origin);

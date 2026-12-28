@@ -4107,6 +4107,7 @@ body {
 /* ============================================================
    TASKS
    ============================================================ */
+
 .tk-row {
   position: relative;
   display: flex;
@@ -4202,6 +4203,26 @@ body {
   margin-left: 4px;
   opacity: .8;
 }
+#tkList {
+  height: calc(100dvh - var(--topbar-h) - var(--bottomnav-h) - 244px + var(--task-filter-space, 0px));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px 8px 16px;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 1024px) {
+    #tkList {
+        /* The compact task filters use less space than Safety's counters and refresh row. */
+        --task-filter-space: 82px;
+    }
+
+    #tkList:lang(ar) {
+        --task-filter-space: 81px;
+    }
+}
+
+
 
 /* ============================================================
    HELP SHEETS
@@ -5779,9 +5800,8 @@ body {
 @media (min-width: 1024px) {
   body:not(.drawer-page-hidden)
   :is(
-    .eq-list:not(#chList):not(#ivList),
-    .tk-list,
-   
+    .eq-list:not(#chList):not(#ivList, #tkList),
+    .tk-list
   ) {
     flex: 1;
     min-height: 0;
