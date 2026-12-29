@@ -42,6 +42,10 @@ These rules apply throughout the repository.
 
 ## Mandatory UI regression checks
 
+- Before editing a screen, list each affected control and state in ROADMAP.md with its canonical shared component and a working reference screen. Include the surrounding sheet, header, close control, footer and populated results even when inherited. A similar workflow can itself contain inconsistent controls. For sheet close controls use js/ui/sheetClose.js and the Tasks menu as the reference.
+- In TESTING.md map each listed item to a direct browser assertion and result for each affected screen. Comparing an editor does not cover its saved view. For estimates include a populated multi-line draft with distinct quantity, unit, unit cost, selling rate and amount, and verify readable separation, wrapping and totals.
+- Before reporting readiness, reconcile the list with the actual diff, including consumers of shared changes. Explicitly mark missing comparisons as unverified and release blocked. A recognised CSS class, a shared implementation or a passing aggregate test count alone cannot establish visual consistency.
+
 - Reuse existing components and the shared design system. Inspect an equivalent working component before changing a UI element. Avoid separate implementations of the same pattern.
 - Add a permanent regression check for every UI defect. Exercise the actual affected screen and data state, including empty, populated and locked states where applicable. A temporary screenshot or test script alone is insufficient.
 - Compare the affected element itself with its reference in a browser. Check font, weight, colour, spacing, alignment, wrapping, status placement and localised dates. Verify all seven languages at 390 and 1366 pixels.

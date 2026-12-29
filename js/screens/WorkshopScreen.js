@@ -8,6 +8,8 @@ import {searchable} from '../ui/SearchableRecord.js';
 import {showAssignmentSheet} from './DocumentWorkSheet.js';
 import {stageLabel} from '../util/StaffWorkApi.js';
 import {workshopText as text} from './WorkshopLabels.js';
+import {yardDialog} from '../ui/YardDialog.js';
+import {showYardEstimates} from './YardEstimates.js';
 import {requestHeading, showRequestHelp, step} from './BookingRequestsHelp.js';
 
 const call = httpsCallable(getFunctions(app, 'us-central1'), 'workshop');
@@ -152,7 +154,55 @@ export function mountWorkshop() {
             <p>${esc(job.memberName)} · ${esc(job.boatName)}</p>
             <p>${esc(category(job.category))} · ${text(job.location)} · ${date(job.createdAt)}</p>
             <div class="ws-description">${esc(job.description)}</div>
-        </article><section class="c360-card" data-plan aria-live="polite">${esc(t('Loading...'))}</section>`,'',null,true);
+              <div class="ws-bar">
+                  ${action('estimate',text('estimate'))}
+                  <span data-approval></span>
+              </div>
+          </article><section class="c360-card" data-plan aria-live="polite">${esc(t('Loading...'))}</section>`,'',null,true);
+        const approval = find('[data-approval]');
+        const update = approved => {
+            job.estimateStatus = approved ? 'APPROVED' : 'PENDING';
+            approval.textContent = approved ? t('Approved') : text('pendingApproval');
+        };
+        update(job.estimateStatus === 'APPROVED');
+        find('[data-ws=estimate]').onclick = () => {
+            if (!current()) return;
+            const href = new URL('../../css/yard-storage.css',import.meta.url).href;
+            if (![...document.styleSheets].some(style => style.href === href)) {
+                const css = document.createElement('link');
+                css.rel = 'stylesheet';
+                css.href = href;
+                document.head.append(css);
+            }
+            let close;
+            let unsubscribe;
+            const active = () => approval.isConnected && current();
+            function cleanup() {
+                unsubscribe?.();
+                window.removeEventListener('hashchange',cleanup);
+                close?.(true);
+            }
+            function dialog(title,body) {
+                close?.(true);
+                return yardDialog(title,body,{},handler => {
+                    close = handler;
+                    if (!handler) cleanup();
+                    else {
+                        window.addEventListener('hashchange',cleanup);
+                        unsubscribe = store.subscribe?.(() => {
+                            if (!active()) cleanup();
+                        });
+                    }
+                });
+            }
+            showYardEstimates({dialog,workshop:async change => {
+                if (!active()) throw Error(text('stale'));
+                const {data} = await call({clientId,version,jobId:job.jobId,action:'ESTIMATE',...(change ? {change} : {})});
+                if (!active()) throw Error(text('stale'));
+                if (!change) update(data.estimates[0]?.versions.at(-1)?.status === 'APPROVED');
+                return data;
+            }});
+        };
         loadPlan(job,find('[data-plan]'));
     }
 

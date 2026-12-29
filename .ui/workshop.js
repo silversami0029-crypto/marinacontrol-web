@@ -161,6 +161,16 @@ export async function checkWorkshop({viewer,root,waitFor,check,filterFile,worksh
     (await waitFor('[data-add-item]')).click();
     const control = key => modal.querySelector('[data-ew-' + key + ']');
     await waitFor('[data-ew-crew]');
+    const {showTaskMenu} = await import('./js/screens/TaskMenuSheet.js');
+    showTaskMenu({title:'Reference',status:'OPEN'});
+    const taskCloseRef = modal.querySelector('#tmView').closest('.sheet').querySelector('[data-sheet-close]');
+    const closeAppearance = element => {
+        const style = getComputedStyle(element);
+        return JSON.stringify(['width','height','backgroundColor','border','borderRadius','color','fontSize','fontWeight','padding','display','placeItems','lineHeight'].map(key => style[key]));
+    };
+    const expectedClose = closeAppearance(taskCloseRef);
+    taskCloseRef.click();
+    const workClose = closeAppearance(control('close'));
     const legacy = control('crew').options[1];
     verify(legacy.value === 'legacy' && !legacy.disabled,'previous linked-only PLAN response');
     control('close').click();
@@ -215,6 +225,121 @@ export async function checkWorkshop({viewer,root,waitFor,check,filterFile,worksh
         item.textContent.includes('Inspect mounts') && item.textContent.includes('Check bolts'),'scheduled details');
     verify(helpStyles(item.querySelector('.ws-description')) === helpStyles(find('article .ws-description')),'instructions style');
     check(board(),'Workshop scheduled');
+    const estimateButton = find('[data-ws=estimate]');
+    verify(estimateButton && find('[data-approval]').textContent,'full-job estimate entry');
+    const {showYardEstimates} = await import('./js/screens/YardEstimates.js');
+    const {yardDialog} = await import('./js/ui/YardDialog.js');
+    const oldMock = window.mock;
+    let saved;
+    const offer = {version:1,id:'WS-0001',updatedAt:Date.now(),versions:[]};
+    const prices = {writable:true,packageName:'WS-0001',boatName:'Shark',customerName:'Sarah',currency:'OMR',estimates:[]};
+    window.mock = async (payload,name) => {
+        if (name === 'getYardEstimates') return {data:{writable:true,packageName:'Yard',boatName:'Shark',estimates:[]}};
+        if (payload.action !== 'ESTIMATE') return oldMock(payload,name);
+        verify(payload.clientId === 5 && payload.jobId === first.requestId,'estimate scope');
+        const change = payload.change;
+        if (!change) return {data:prices};
+        if (change.action === 'CREATE') {
+            saved = change;
+            offer.versions.push({revision:1,status:'DRAFT',content:{...change,totalMinor:1502,costMinor:450}});
+            prices.estimates.push(offer);
+        } else if (change.action === 'ISSUE') {
+            Object.assign(offer.versions[0],{status:'AWAITING_APPROVAL',issuedAt:Date.now()});
+        } else if (change.action === 'SHARE') {
+            offer.versions[0].shared = {...change,at:Date.now()};
+        } else if (change.action === 'APPROVE') {
+            offer.versions[0].status = 'APPROVED';
+        }
+        return {data:{}};
+    };
+    estimateButton.click();
+    (await waitFor('[data-new-estimate]')).click();
+    const draftForm = await waitFor('[data-estimate-form]');
+    const styleKeys = ['[name=title]','[data-kind]','[data-rate]','[name=terms]','[type=submit]'];
+    verify(draftForm.elements.customer.value === 'member' && draftForm.elements.currency.value === 'OMR' &&
+        draftForm.elements.currency.options.length === 1,'fixed member and currency');
+    const input = (selector,value) => {
+        const element = draftForm.querySelector(selector);
+        element.value = value;
+        element.dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    input('[data-description]','Engine');
+    input('[data-quantity]','1.5');
+    input('[data-rate]','1.001');
+    input('[data-cost]','0.300');
+    const rateTotal = new Intl.NumberFormat(getLocale(),{style:'currency',currency:'OMR'}).format(1.502);
+    verify(draftForm.querySelector('[data-total]').textContent.includes(rateTotal),'OMR rounded line total');
+    const estimateStyles = styleKeys.map(selector => helpStyles(draftForm.querySelector(selector)));
+    draftForm.requestSubmit();
+    const issue = await waitFor('[data-action=ISSUE]');
+    const estimateClose = closeAppearance(modal.querySelector('.ys-sheet [data-close]'));
+    const details = modal.querySelector('.ys-sheet [data-estimate-details]');
+    verify(workClose === expectedClose && estimateClose === expectedClose && details &&
+        details.scrollWidth <= details.clientWidth + 1 && details.querySelectorAll('dd').length === 5 && details.textContent.includes(new Intl.NumberFormat(getLocale(),{style:'currency',currency:'OMR'}).format(0.3)),
+        'Task close match and separated estimate fields ' + [workClose === expectedClose,estimateClose === expectedClose,!!details]);
+    issue.click();
+    verify(saved.lines[0].unitCost === '0.300' && saved.customerName === 'Sarah','private cost and member');
+    modal.querySelector('form').requestSubmit();
+    const recordShare = await waitFor('[data-share]');
+    verify(modal.querySelector('[data-copy]') && !modal.querySelector('[data-decision]'),'issue before share');
+    const originalClick = HTMLAnchorElement.prototype.click;
+    const createUrl = URL.createObjectURL;
+    let download;
+    let fileName;
+    try {
+        URL.createObjectURL = blob => {
+            download = blob.text();
+            return createUrl(blob);
+        };
+        HTMLAnchorElement.prototype.click = function () {
+            fileName = this.download;
+        };
+        modal.querySelector('[data-copy]').click();
+        const copyText = await download;
+        verify(fileName === 'WS-0001-r1.txt' && copyText.includes('Sarah') && copyText.includes('Shark') && copyText.includes('WS-0001') &&
+            copyText.includes('Engine') && copyText.includes(rateTotal) && !copyText.includes('0.300') &&
+            !copyText.includes('0.450'),'member copy excludes costs');
+    } finally {
+        HTMLAnchorElement.prototype.click = originalClick;
+        URL.createObjectURL = createUrl;
+    }
+    recordShare.click();
+    modal.querySelector('form').requestSubmit();
+    (await waitFor('[data-decision=APPROVE]')).click();
+    const decision = modal.querySelector('form');
+    verify(!decision.querySelector('[value=PHONE]') && !decision.checkValidity(),'written decision required');
+    decision.elements.notes.value = 'Email 77';
+    decision.requestSubmit();
+    await waitFor('[data-action=REVISE]');
+    modal.querySelector('[data-close]').click();
+    let closeYard;
+    showYardEstimates({packageId:'yard',dialog:(title,body) => {
+        closeYard?.();
+        return yardDialog(title,body,{},close => {closeYard = close;});
+    }});
+    (await waitFor('[data-new-estimate]')).click();
+    const yardForm = await waitFor('[data-estimate-form]');
+    verify(yardForm.elements.currency.options.length === 7 && !yardForm.querySelector('[data-cost]'),'Yard defaults');
+    styleKeys.forEach((selector,index) => verify(estimateStyles[index] === helpStyles(yardForm.querySelector(selector)),'Yard reference ' + selector));
+    closeYard();
+    const previousSubscribe = viewer.subscribe;
+    let onSwitch;
+    viewer.subscribe = callback => {
+        onSwitch = callback;
+        return () => { onSwitch = null; };
+    };
+    estimateButton.click();
+    await waitFor('[data-action=REVISE]');
+    viewer.activeClientId = 9;
+    onSwitch();
+    verify(!modal.textContent.includes('Sarah') && !modal.querySelector('.ys-sheet'),'switch clears estimate');
+    viewer.activeClientId = 5;
+    viewer.subscribe = previousSubscribe;
+    window.mock = oldMock;
+    await mountWorkshop();
+    find('[type=search]').value = 'sarah';
+    find('[type=search]').dispatchEvent(new Event('input'));
+    find('[data-ref]').click();
     find('[data-ws=back]').click();
     verify(find('[data-scheduled]'),'scheduled dashboard');
     find('[data-ref]').click();

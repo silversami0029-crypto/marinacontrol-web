@@ -1,5 +1,27 @@
 # MarinaControl verification history
 
+### 8A.3 Workshop estimates — local verification
+
+- Visual correction, local Chrome with mocked data. After correcting an incomplete fixture copy, duplicate variable and missing Firestore mock exports, the isolated prior screen failed all 14 comparisons. The revised screens passed npm test twice (22,337 general, 1,764 portal and 140 Staff Work checks each). Compared actual Task menu, Add work item and Estimate close button dimensions, styling and alignment. Checked five labelled fields, localised OMR unit cost and horizontal overflow at 390 and 1366 in seven languages. No live draft, signed-in deployment or production changes. Equipment and Inventory use the same control but were not individually compared.
+
+- Both final npm test runs passed with 22,323 button and accessibility checks, 1,764 Member Portal checks and 140 Staff Work checks per run. Workshop fixtures cover seven languages at 390 and 1366 pixels, Yard control comparisons, member copy filename and content, private cost exclusion and clearing the editor on marina switch.
+
+- Functions build initially rejected BigInt literal syntax. Using the existing BigInt constructor resolved it. npm run build, node test/staffWorkList.cjs and the demo Firestore emulator passed. functions/test/workshop.cjs exercises real callable handlers with simulated identities, scope and role checks, AE/ES/OM currency resolution, wrong currency, precision, OMR rounding, expiry, duplicate draft requests, stale versions, price locking, private costs, written evidence, sharing dates, verbal rejection, decline, approval, revision, blocked and authorised starts and absence of invoices.
+- firestore-tests/test/workshop-rules.cjs loaded both firestore.rules.resilience and firestore.rules.next. Direct completion and unlinking failed before approval as expected. Approved completion and ordinary task completion succeeded. Rules were tested locally, not deployed. Production uses the resilience file in firebase.json.
+- The first isolated UI run had a duplicate fixture variable. After correction, the previous screen failed the missing estimate entry check at all 14 language/width combinations. The new UI passed the initial Yard comparison. A subsequent test using fetch on the download URL failed, so the fixture now reads the generated Blob. The harness uses mocked Firebase responses. Live sign-in, native downloads, live delivery, Android sync and production rules were not tested. No billing, messaging or stock writes in the estimate handler.
+
+### Workshop 8A.3 design review only
+
+Currency source review — ownerCatalogue.ts and serviceQuotes.ts resolve the marina country code. BillingCurrency.js supplies countryCurrency and currencyDigits. MemberRevenue.js groups currency totals. Workshop switching and rounding tests remain pending implementation.
+
+Read-only inspection of YardEstimates.js, YardJobCosts.js, yardEstimateCore.ts, yardCostCore.ts and yardEstimates.ts found package-specific entry points, locked revisions and recorded decisions. Yard permits phone and in-person decisions and uses a limited currency list with two decimal places. Workshop needs written evidence and currency-aware calculation. ServiceQuotes.js, serviceQuotes.ts and ownerCatalogue.ts provide member decision and country currency references, including AE/AED and OM/OMR. Service acceptance is tied to its own service records.
+
+For 8A.4, YardPackageInvoice.js and yardInvoiceCore.ts check package and approved revision. Inspect serviceInvoice.ts allocation before reuse. MemberRevenue.js currently selects service quote or boat service request identifiers. A Workshop invoice needs explicit reporting support. Client360Screen.js loads invoices by marina and customer. No runtime checks, production changes or 8A.3 implementation. Acceptance checks in ROADMAP.md remain open.
+
+### Workshop release follow-up
+
+Sami reported deployment and Git push. Local main matched origin/main at a6ef1e5 before this documentation update. Screenshots confirm WS-0001 assigned to Jane Doe, listed as High under Shark, and a Workshop task assigned notification for Inspect engine mounts on the linked Staff Test account at Bandar Al Rowdha. The notification screenshot is from localhost. The hosted build and the signed-in My Work list were not independently verified.
+
 ### Completed tasks — local WebApp
 
 Both final npm test runs passed at 390 and 1366 px in all seven languages. Each reported 21,959 general checks, 1,764 portal checks and 140 Staff Work checks.

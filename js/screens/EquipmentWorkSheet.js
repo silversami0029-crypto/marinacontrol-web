@@ -1,3 +1,4 @@
+import {sheetCloseButton} from '../ui/sheetClose.js';
 import {store} from '../store.js';
 import {t} from '../i18n.js';
 import {staffWork,canManageWork,workEscape as esc,stageLabel} from '../util/StaffWorkApi.js';
@@ -8,7 +9,7 @@ export async function showEquipmentWork(item){
   if(!canManageWork())return;ensureWorkInputStyles();
   const uid=store.authUser?.uid,clientId=Number(store.activeClientId),backdrop=document.createElement('div'),sheet=document.createElement('div');let saving=false;
   backdrop.className='sheet-backdrop is-open';sheet.className='sheet work-input-sheet is-open';sheet.setAttribute('role','dialog');sheet.setAttribute('aria-modal','true');
-  sheet.innerHTML=`<header class="work-input-header"><h3>${L('Assign equipment work')}</h3><button type="button" class="dash-filter" data-ew-close aria-label="${L('Close')}">×</button></header><div class="work-input-body" data-ew-body><p>${L('Loading…')}</p><p data-work-status role="status" aria-live="polite"></p></div>`;
+  sheet.innerHTML=`<header class="work-input-header"><h3>${L('Assign equipment work')}</h3>${sheetCloseButton('work')}</header><div class="work-input-body" data-ew-body><p>${L('Loading…')}</p><p data-work-status role="status" aria-live="polite"></p></div>`;
   document.getElementById('modalRoot').append(backdrop,sheet);
   const close=()=>{if(!saving){sheet.remove();backdrop.remove();unsubscribe?.();}},current=()=>sheet.isConnected&&uid===store.authUser?.uid&&clientId===Number(store.activeClientId)&&!store.marinaSwitching&&canManageWork();
   const unsubscribe=store.subscribe?.(()=>{if(sheet.isConnected&&!current()){sheet.remove();backdrop.remove();unsubscribe?.();}});

@@ -1,6 +1,16 @@
 import {getLanguage} from '../i18n.js';
 
 const copy = {
+    estimate: 'Estimate|Devis|Presupuesto|Preventivo|Teklif|Προσφορά|عرض السعر',
+    fullScope: 'One written approval covers the entire job, including inspection. Record sharing separately. Nothing is sent automatically.|Un accord écrit couvre tous les travaux, inspection comprise. Consignez l’envoi séparément. Aucun envoi automatique.|Una aprobación escrita cubre todo el trabajo, incluida la inspección. Registra el envío por separado. No se envía automáticamente.|Serve un’unica approvazione scritta per tutto il lavoro, inclusa l’ispezione. Registra l’invio separatamente. Nessun invio automatico.|İnceleme dahil tüm iş için tek yazılı onay gerekir. Paylaşımı ayrıca kaydedin. Otomatik gönderim yoktur.|Μία γραπτή έγκριση καλύπτει όλη την εργασία και τον έλεγχο. Καταγράψτε την αποστολή χωριστά. Δεν γίνεται αυτόματη αποστολή.|موافقة خطية واحدة تشمل العمل كاملاً والفحص. سجّل الإرسال بشكل منفصل. لا يتم الإرسال تلقائياً.',
+    unitCost: 'Internal unit cost|Coût unitaire interne|Coste unitario interno|Costo unitario interno|İç birim maliyeti|Εσωτερικό κόστος μονάδας|تكلفة الوحدة الداخلية',
+    costs: 'Recorded costs|Coûts enregistrés|Costes registrados|Costi registrati|Kayıtlı maliyetler|Καταγεγραμμένα κόστη|التكاليف المسجلة',
+    share: 'Record sharing|Noter l’envoi|Registrar envío|Registra invio|Paylaşımı kaydet|Καταγραφή αποστολής|تسجيل الإرسال',
+    recipient: 'Recipient|Destinataire|Destinatario|Destinatario|Alıcı|Παραλήπτης|المستلم',
+    sharedOn: 'Shared on (UTC)|Envoyé le (UTC)|Enviado el (UTC)|Inviato il (UTC)|Paylaşım tarihi (UTC)|Ημερομηνία αποστολής (UTC)|تاريخ الإرسال (UTC)',
+    evidence: 'Written evidence reference|Référence de la preuve écrite|Referencia de prueba escrita|Riferimento della prova scritta|Yazılı kanıt referansı|Αναφορά γραπτής απόδειξης|مرجع الدليل الخطي',
+    copy: 'Customer copy|Copie client|Copia del cliente|Copia cliente|Müşteri kopyası|Αντίγραφο πελάτη|نسخة العميل',
+    pendingApproval: 'Written approval required before starting|Accord écrit requis avant de commencer|Se requiere aprobación escrita para empezar|Approvazione scritta necessaria prima di iniziare|Başlamadan önce yazılı onay gerekli|Απαιτείται γραπτή έγκριση πριν την έναρξη|الموافقة الخطية مطلوبة قبل البدء',
     items: 'Work items|Tâches|Tareas|Attività|İş kalemleri|Εργασίες|مهام العمل',
     addItem: 'Add work item|Ajouter|Añadir tarea|Aggiungi|İş ekle|Προσθήκη|إضافة مهمة',
     scheduled: 'Scheduled|Planifié|Programado|Pianificato|Planlandı|Προγραμματισμένα|مجدول',

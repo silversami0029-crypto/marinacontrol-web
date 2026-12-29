@@ -2,13 +2,13 @@
 
 ## Completed tasks
 
-Implemented locally. Two final Chrome runs passed. Hosting release and live verification remain open.
+Two final Chrome runs passed. Sami confirmed deployment and push.
 
 Reuse the TaskScreen Overdue line, TaskDetailSheet status and shared success colour. Keep priority and strikethrough. Show green Completed with the local completion date if available, including tasks without due dates. Never show overdue on completed tasks or completion on reopened tasks. Compare both views and missing dates in seven languages at both widths.
 
 ## Task priority and sorting
 
-Implemented locally. Both final Chrome runs passed. WebApp release and live verification remain open. See TESTING.md.
+Both final Chrome runs passed. Sami confirmed deployment and push. See TESTING.md.
 
 Use Safety's four priority colours for task badges, strips and detail labels. Use the existing task filter row and Reports native select pattern. Offer Urgency (default), Due date, Priority, Newest first and Oldest first. Urgency groups overdue open tasks first, then Critical, High, Medium, Low and completed last, earliest due dates first within groups. Count only open tasks due before today as overdue. Retain legacy stored values when editing. Allow High in manual tasks and remove Overdue as a new priority. Preserve search, filters, nested scrolling, localised dates and seven languages. Compare against Safety and the task editor in Chrome at both widths.
 
@@ -16,7 +16,7 @@ Use Safety's four priority colours for task badges, strips and detail labels. Us
 
 Crew correction — reuse Assign document work (DocumentWorkSheet.js) for Add work item. Show the marina roster with the same link labels and disabled unlinked options. Use the same title, instructions, crew, priority, assign action and existing-work list. Keep mandatory ordered Workshop dates, safe retry, scoped server validation and task alerts. Compare both sheets with five crew, one linked, in all seven languages and both widths. Test empty and all-unlinked lists. No new crew lifecycle or role filter.
 
-Initial Workshop callable deployed and ACTIVE in us-central1. Roster and priority changes are local. Release the revised workshop callable before the WebApp. Live roster, My Work and notification checks remain open. See TESTING.md for local coverage.
+Sami confirmed deployment and push. WS-0001 scheduled for Jane Doe, listed under Shark at High priority and notified to her linked Staff Test account. My Work list visibility verified in the emulator only. See TESTING.md.
 
 Keep existing requests usable. On a job, show its work items, assigned crew, current Staff Work stage and planned start and due dates. A manager or admin can add multiple titled items with instructions and a linked technician. Require valid calendar dates in order. Show scheduled jobs on the dashboard. Use the normal boat Tasks, My Work, event and notification records. Never imply financial approval, reserve equipment, invoice or mark the job completed.
 
@@ -28,13 +28,35 @@ Job detail navigation — replace the right-hand Back text button with the Check
 
 Workshop header and help — match Booking Requests with a count pill and adjacent information icon. Use the same scrolling help sheet, numbered sections, tips, support and Got it footer. Cover current features only in seven languages. Preserve form input, job selection and search on close. Verify reference styles and empty, populated and disabled states at both widths.
 
-Workshop callable deployed to firstapp-1bcf1005 (us-central1). WebApp remains local. User screenshots show the enabled dashboard and requested job WS-0001 at Bandar Al Rowdha. Header, help and back navigation changes await Hosting release and live verification.
+Workshop callable deployed to firstapp-1bcf1005 (us-central1). WebApp remains local. User screenshots show the enabled dashboard and requested job WS-0001 at Bandar Al Rowdha. Sami subsequently reported WebApp deployment.
 
 Operations → Workshop below Yard Storage. Admins and managers in active marina workspaces can view and search requested jobs, open a job card and create a request for an active member and linked vessel afloat or ashore without a yard reservation. Admins control enablement per marina, initially off. Save a reference, category, location, description, member, boat, creator and server time. Only Requested is available in this phase.
 
 Acceptance requires seven-language desktop and narrow checks, shared styles, empty, loading, populated, disabled and error states, safe retries, concurrent submissions, stale selection checks and server-enforced authentication, permissions and marina isolation. No automatic maintenance, yard, invoice, booking, email or WhatsApp changes. Preserve existing workflows.
 
-Later scope includes 8A.3 estimates, costs and approvals, 8A.4 completion and invoicing, 8A.5 member portal, 8A.6 client history and 8B external operators.
+## 8A.3 — Workshop estimates, costs and written approval
+
+Visual correction — match the Task menu close button in work assignments and Yard/Workshop estimates. Separate description, quantity, unit, internal cost, rate and amount without overlap at both widths. Preserve drafts and financial logic.
+
+Confirmed decision — one written approval covers the full job, including diagnostic work. No separate inspection authorisation. Scheduling remains possible before approval. Gate Staff Work start and completion and direct task completion on the current approved revision. Estimates use the existing YardEstimates editor, Yard Storage dialog and revision transitions. Include private estimated unit costs separately from sell rates. Actuals and invoice creation remain in 8A.4.
+
+Agreed currency rule for 8A.3 and 8A.4 — reuse catalogue and service request billing. Derive currency and decimal precision from the active marina's country code for new estimates, costs and invoices. Validate on the server. Switch context without carrying over another marina’s draft, rates or currency. Test AE → AED, ES → EUR, OM → OMR and switching back. Preserve issued currencies and amounts. Flag missing or inconsistent settings before billing. Extend existing invoice and payment flows with a Workshop job reference.
+
+8A.3 implemented locally for marina-operated workshops. Release and signed-in verification remain open. WS-0001 is an example only. In 8A.4 the marina will invoice the member and record the revenue.
+
+Open Operations → Workshop → job → Estimate. Reuse the Yard estimate sheet, revision history and labour/material entry patterns. Populate the member, boat and job from the existing record. Keep internal costs separate from member prices. Show currency, quantities, units, rates, line amounts, total, validity and terms. Confirm the billing currency and rounding before issuing. Never inherit the Yard GBP default.
+
+1. Save a draft. Issue locks that revision. Provide a member-facing copy for staff to share externally. Record when, how and with whom it was shared. Issuing alone does not mean delivered. No automatic sending.
+2. Staff record approval or decline against the exact issued revision. Capture the decision maker, date, channel, written evidence reference, staff identity and recording time. A verbal discussion cannot authorise repairs. Retain previous decisions. Revisions restart in draft. Expired, declined or superseded estimates cannot authorise new work.
+3. Require written approval for the scope before work starts. Assignment, scheduling and Staff Work completion are not authorisation. Preserve existing job and task history.
+4. Verify pricing, correct currency precision, cross-marina and role isolation, stale or duplicate decisions, revisions, expiry, concurrent updates, blocked starts and no accidental invoice, stock movement or outbound message. Compare the shared Yard controls and decision sheet at both widths in all languages.
+
+## 8A.4–8B — Later Workshop phases
+
+- 8A.4 — Reconcile actual labour and materials against authorised scope. Obtain written approval for extras before doing them. Prepare a member invoice linked to job, approved revision, member and vessel. Prevent duplicate billing. Track payment and outstanding balances. Include Workshop revenue once.
+- 8A.5 — Member Portal requests and self-service decisions against the same revisions and audit history.
+- 8A.6 — Link Workshop history from 360° Client View.
+- 8B — Before designing external operator support, decide who issues invoices, collects payment and receives revenue. Determine whether the marina pays the operator, the operator bills directly, or a commission or referral arrangement applies. Do not assume a commercial agreement for Khimji Rhamdas at Bandar Al Rowdha.
 
 ## WebApp release — deployment in progress
 

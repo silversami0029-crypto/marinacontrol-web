@@ -1,3 +1,4 @@
+import {yardDialog} from '../ui/YardDialog.js';
 import { italianUI as itUI } from '../i18n.js';
 import {renderYardWorkPackages} from './YardWorkPackages.js';
 import {renderYardDayPlanner,showYardJobDialog} from './YardDayPlanner.js';
@@ -117,10 +118,9 @@ export function mountYardStorageScreen(){
     }
     const list=root.querySelector('.ys-schedule');if(list){const assigned=slots.filter(s=>model.yard.spaces[s.id]?.boatDocId).sort((a,b)=>(model.yard.spaces[a.id].launchDate||'9999').localeCompare(model.yard.spaces[b.id].launchDate||'9999')||a.id.localeCompare(b.id));list.innerHTML=assigned.map(s=>{const p=model.yard.spaces[s.id];return `<button class="ys-launch" data-slot="${esc(s.id)}"><strong>${esc(s.label)} · ${esc(p.boatName)}</strong><span>${esc(date(p.launchDate))}</span><span>${esc(L(status(p)==='ready'?itUI('Ready to launch'):status(p)==='blocked'?itUI('Work / review needed'):itUI('Assigned')))}</span></button>`;}).join('')||`<p>${esc(L('No matches'))}</p>`;list.querySelectorAll('[data-slot]').forEach(b=>b.onclick=()=>openSpace(slots.find(s=>s.id===b.dataset.slot)));}
   }
-  function dialog(title,body,options={}){title=itUI(title);modalClose?.();const previous=document.activeElement,backdrop=document.createElement('div'),sheet=document.createElement('div');backdrop.className='sheet-backdrop is-open';sheet.className='sheet ys-sheet is-open';sheet.setAttribute('role','dialog');sheet.setAttribute('aria-modal','true');sheet.setAttribute('aria-label',title);sheet.innerHTML=`<div class="ys-sheet-header"><h2>${esc(title)}</h2><button type="button" data-close aria-label="${esc(L('Close'))}">×</button></div><div class="ys-sheet-body">${body}</div>`;document.getElementById('modalRoot').append(backdrop,sheet);
-    const close=(force=false)=>{if(force!==true&&options.beforeClose&&options.beforeClose()===false)return;document.removeEventListener('keydown',key);sheet.remove();backdrop.remove();modalClose=null;if(previous?.isConnected)previous.focus();};
-    const key=e=>{if(document.querySelector('.confirm-sheet'))return;if(e.key==='Escape')close();if(e.key==='Tab'){const nodes=[...sheet.querySelectorAll('button,input,select,textarea,a[href]')].filter(x=>!x.disabled&&!x.hidden);const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}};
-    sheet.querySelector('[data-close]').onclick=close;backdrop.onclick=close;document.addEventListener('keydown',key);modalClose=close;sheet.querySelector('[data-close]').focus();return sheet;
+  function dialog(title,body,options={}) {
+      modalClose?.();
+      return yardDialog(itUI(title),body,options,close => { modalClose = close; });
   }
 function showYardHelp() {
   dialog(itUI('Yard Storage help'), `
