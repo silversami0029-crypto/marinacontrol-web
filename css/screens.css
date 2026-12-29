@@ -3089,6 +3089,54 @@ body {
 .c360-icon-btn:hover { background: rgba(255,255,255,.06); }
 .c360-header-spacer { flex: 1; }
 
+.workshop .ws-bar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.workshop .ws-bar .bkr-header-row {
+    margin-inline-end: auto;
+}
+.workshop .ws-bar .c360-card-title {
+    margin: 0;
+    margin-inline-end: auto;
+}
+.workshop .ws-bar input {
+    width: min(100%, 26rem);
+}
+.workshop .ws-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: 16px;
+    border: none;
+    min-width: 0;
+    margin: 0;
+    padding: 12px 0;
+}
+.workshop label {
+    display: grid;
+    gap: 6px;
+    align-content: start;
+}
+.workshop .ws-wide {
+    grid-column: 1 / -1;
+}
+.workshop .ws-description {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin-top: 8px;
+}
+.workshop .ws-status, .workshop .ws-settings {
+    padding-inline: 12px;
+    overflow-wrap: anywhere;
+}
+.workshop .ws-settings {
+    margin-top: 20px;
+}
+.workshop .ws-status {
+    color: var(--color-success);
+}
 .c360-body {
   padding: 8px 8px 96px;
 }
@@ -3803,10 +3851,16 @@ body {
   color: var(--color-text-secondary);
   background: var(--color-bg);
 }
-.sf-imp-critical { color: #FF4444; background: rgba(255,68,68,.12); }
-.sf-imp-high     { color: #F5A524; background: rgba(245,165,36,.12); }
-.sf-imp-medium   { color: #2196F3; background: rgba(33,150,243,.12); }
-.sf-imp-low      { color: #3DD68C; background: rgba(61,214,140,.12); }
+:root {
+    --priority-critical: #FF4444;
+    --priority-high: #F5A524;
+    --priority-medium: #2196F3;
+    --priority-low: #3DD68C;
+}
+.sf-imp-critical { color: var(--priority-critical); background: rgba(255,68,68,.12); }
+.sf-imp-high     { color: var(--priority-high); background: rgba(245,165,36,.12); }
+.sf-imp-medium   { color: var(--priority-medium); background: rgba(33,150,243,.12); }
+.sf-imp-low      { color: var(--priority-low); background: rgba(61,214,140,.12); }
 
 .sf-kebab {
   flex: 0 0 32px;
@@ -4122,7 +4176,11 @@ body {
   border: 1px solid var(--color-divider);
 }
 .tk-row:active { background: rgba(255,255,255,.02); }
-.tk-row.is-complete { opacity: .6; }
+.tk-row.is-complete .tk-title, .tk-row.is-complete .tk-boat { opacity: .6; }
+.tk-completed {
+    color: var(--color-success);
+    text-transform: uppercase;
+}
 .tk-row.is-complete .tk-title { text-decoration: line-through; }
 
 .tk-priority-strip {
@@ -4143,7 +4201,7 @@ body {
   align-self: flex-start;
   padding: 3px 8px;
   border-radius: 6px;
-  color: #fff;
+  color: #10151b;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: .1em;
@@ -4189,8 +4247,22 @@ body {
 
 /* Tasks filter chips   tighter than dash-filter */
 #tkFilters {
+  align-items: center;
+  flex-wrap: wrap;
   padding: 4px 12px 8px;
   gap: 6px;
+}
+#tkFilters label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-inline-start: auto;
+    white-space: nowrap;
+    max-width: 100%;
+}
+#tkSort {
+    width: auto;
+    min-width: 0;
 }
 #tkFilters .dash-filter {
   padding: 4px 10px;
@@ -4214,11 +4286,11 @@ body {
 @media (min-width: 1024px) {
     #tkList {
         /* The compact task filters use less space than Safety's counters and refresh row. */
-        --task-filter-space: 82px;
+        --task-filter-space: 44px;
     }
 
     #tkList:lang(ar) {
-        --task-filter-space: 81px;
+        --task-filter-space: 41px;
     }
 }
 
@@ -6342,10 +6414,10 @@ body:not(.drawer-page-hidden) .bottomnav {
   transform: scale(.96);
 }
 
-[data-wa-file] [role=combobox] {
+:is([data-wa-file], .workshop) [role=combobox] {
     white-space: pre;
 }
-[data-wa-file] [role=listbox] {
+:is([data-wa-file], .workshop) [role=listbox] {
     max-height: 12rem;
     overflow-y: auto;
     background: var(--booking-editor-bg, #17212c);
@@ -6353,12 +6425,12 @@ body:not(.drawer-page-hidden) .bottomnav {
     border: 1px solid var(--booking-editor-border, #657587);
     border-radius: 8px;
 }
-[data-wa-file] [role=option] {
+:is([data-wa-file], .workshop) [role=option] {
     padding: 10px;
     overflow-wrap: anywhere;
     cursor: pointer;
 }
-[data-wa-file] [role=option]:is(:hover,[aria-selected=true]):not([aria-disabled]) {
+:is([data-wa-file], .workshop) [role=option]:is(:hover,[aria-selected=true]):not([aria-disabled]) {
     background: var(--color-primary, #2196f3);
     color: #08121c;
 }

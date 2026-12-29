@@ -19,7 +19,7 @@ import { t, getLocale, languagePicker } from '../i18n.js';
 import { listenForBookingRequests } from '../db.js';
 import { store } from '../store.js';
 import { approveBookingRequest, showRequestMoreMenu } from './BookingRequestActions.js';
-import { showBookingRequestsHelp } from './BookingRequestsHelp.js';
+import { showBookingRequestsHelp, requestHeading } from './BookingRequestsHelp.js';
 let unsubscribe = null;
 
 export function unmountBookingRequestsScreen() {
@@ -54,16 +54,7 @@ export function mountBookingRequestsScreen(afterReview = false) {
   screen.innerHTML = `
     <div class="bkr-header">
       <div class="bkr-header-row">
-        <div class="bkr-pill" id="bkrCount">${t("Booking Requests: 0")}</div>
-        <button class="bkr-icon-btn" id="bkrHelp" aria-label="${t("Help")}">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
-               stroke="currentColor" stroke-width="1.8"
-               stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="9"/>
-            <line x1="12" y1="11" x2="12" y2="16"/>
-            <circle cx="12" cy="7.5" r="0.8" fill="currentColor"/>
-          </svg>
-        </button>
+        ${requestHeading('bkr',t("Booking Requests: 0"))}
         <div class="bkr-header-spacer"></div>
         <button class="bkr-icon-btn" id="bkrSearchToggle" aria-label="${t("Search")}">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none"

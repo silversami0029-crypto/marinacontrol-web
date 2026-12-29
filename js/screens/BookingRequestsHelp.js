@@ -2,16 +2,74 @@ import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/screens/BookingRequestsHelp.js
 
+export function requestHeading(prefix, title) {
+    return `
+        <div class="bkr-pill" id="${prefix}Count">${title}</div>
+        <button type="button" class="bkr-icon-btn info-btn" id="${prefix}Help" aria-label="${tr("Help")}">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+               stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/>
+            <line x1="12" y1="11" x2="12" y2="16"/>
+            <circle cx="12" cy="7.5" r="0.8" fill="currentColor"/>
+          </svg>
+        </button>`;
+}
+
 export function showBookingRequestsHelp() {
+    showRequestHelp('bkrHelpGotIt', bookingInstructions());
+}
+
+export function showRequestHelp(id, instructions) {
+  const previous = document.activeElement;
   const backdrop = document.createElement('div');
   backdrop.className = 'help-backdrop';
 
   const dialog = document.createElement('div');
   dialog.className = 'help-dialog';
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-modal', 'true');
 
   dialog.innerHTML = `
     <div class="help-scroll">
-      <div class="help-pill">${tr("📅 Booking Requests")}</div>
+      ${instructions}
+      <div class="help-footer">${tr("Need help? support@marinacontrol.co.uk")}</div>
+    </div>
+    <div class="help-actions">
+      <button type="button" class="help-gotit" id="${id}">${tr("Got it")}</button>
+    </div>
+  `;
+
+  document.getElementById('modalRoot').append(backdrop, dialog);
+  const close = () => {
+    backdrop.classList.remove('is-open');
+    dialog.classList.remove('is-open');
+    if (previous?.isConnected) previous.focus({preventScroll:true});
+    setTimeout(() => {
+        backdrop.remove();
+        dialog.remove();
+    }, 220);
+  };
+  const scroll = dialog.querySelector('.help-scroll');
+  scroll.tabIndex = 0;
+  dialog.setAttribute('aria-label', dialog.querySelector('.help-pill').textContent);
+  const done = dialog.querySelector('.help-gotit');
+  dialog.onkeydown = event => {
+      if (event.key === 'Escape') close();
+      if (event.key === 'Tab') {
+          event.preventDefault();
+          (document.activeElement === done ? scroll : done).focus({preventScroll:true});
+      }
+  };
+  backdrop.onclick = close;
+  done.onclick = close;
+  backdrop.classList.add('is-open');
+  dialog.classList.add('is-open');
+  scroll.focus({preventScroll:true});
+}
+
+function bookingInstructions() {
+    return `<div class="help-pill">${tr("📅 Booking Requests")}</div>
 
       <p class="help-desc">${tr("Incoming berth booking requests for your marina. Review each one, check the boat and dates, then approve or decline.")}</p>
 
@@ -36,31 +94,10 @@ export function showBookingRequestsHelp() {
       <div class="help-section-title">${tr("💡 Pro Tips")}</div>
       <div class="help-tips">${tr("• Approving creates a berth booking automatically • The vessel is created in MarinaControl if not already registered • Only compatible berths for the vessel size are offered • Maintenance berths are never offered")}</div>
 
-      <div class="help-footer">${tr("Need help? support@marinacontrol.co.uk")}</div>
-    </div>
-
-    <div class="help-actions">
-      <button type="button" class="help-gotit" id="bkrHelpGotIt">${tr("Got it")}</button>
-    </div>
   `;
-
-  document.getElementById('modalRoot').append(backdrop, dialog);
-  requestAnimationFrame(() => {
-    backdrop.classList.add('is-open');
-    dialog.classList.add('is-open');
-  });
-
-  const close = () => {
-    backdrop.classList.remove('is-open');
-    dialog.classList.remove('is-open');
-    setTimeout(() => { backdrop.remove(); dialog.remove(); }, 220);
-  };
-
-  backdrop.addEventListener('click', close);
-  dialog.querySelector('#bkrHelpGotIt').addEventListener('click', close);
 }
 
-function step(num, title, body) {
+export function step(num, title, body) {
   return `
     <div class="help-step">
       <div class="help-step-num">${num}</div>

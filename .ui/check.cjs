@@ -166,6 +166,12 @@ const server = http.createServer(async (request, response) => {
         if (name === 'member-portal.js') return send('text/javascript', read('.ui/member-portal.js'));
         if (name === 'run.js') return send('text/javascript', read('.ui/run.js'));
         if (name === 'revenue.js') return send('text/javascript', read('.ui/revenue.js'));
+        if (name === 'workshop.js') return send('text/javascript', read('.ui/workshop.js'));
+        if (name === 'checklist-back.js') {
+            const reference = read('js/screens/ChecklistScreen.js').match(/<button class="eq-icon-btn" id="chBack"[\s\S]*?<\/button>/);
+            if (!reference) throw Error('Missing Checklists back control');
+            return send('text/javascript','export const backControl=' + JSON.stringify(reference[0]));
+        }
         if (name === 'assets/fonts/DejaVuSans.ttf') return send('font/ttf', fs.readFileSync(path.join(root, name)));
         if (name === 'js/screens/InspectionReportView.js') {
             return send('text/javascript', 'export function unmountInspectionReport(){} export function mountInspectionReport(){throw Error("Unexpected inspection tab")}');
@@ -187,7 +193,6 @@ const server = http.createServer(async (request, response) => {
             return send('text/javascript','export const declineTag=' + JSON.stringify(tag) +
                 ';export function approveBookingRequest(){throw Error()} export function showRequestMoreMenu(){throw Error()}');
         }
-        if (name === 'js/screens/BookingRequestsHelp.js') return send('text/javascript','export function showBookingRequestsHelp(){}');
         if (name === 'js/analytics/bookingDemand.js') return send('text/javascript','export const DECLINE_REASONS={}');
         if (name === 'js/firebase.js') return send('text/javascript', 'export const app={},auth={app},db={};');
         if (name === 'notification-store.js') {
@@ -211,6 +216,11 @@ const server = http.createServer(async (request, response) => {
         if (/^js\/((screens|ui|util|models)\/)?[a-zA-Z0-9.-]+\.js$/.test(name)) {
             const code = read(name).replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-functions\.js/g, prefix + 'mock.js')
                 .replace('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js', prefix + 'notification-store.js');
+            if (name === 'js/screens/AddTaskSheet.js') {
+                return send('text/javascript', code
+                    .replace(/^import .* from '.*(?:BoatLifecycle|history)\.js';$/gm,'')
+                    .replace('getDocsFromServer,','').replace('setDoc,',''));
+            }
             if (['js/screens/TaskScreen.js','js/screens/SafetyScreen.js'].includes(name)) {
                 const screen = code
                     .replace(/^import .* from '.*(?:BoatLifecycle|SafetyAvailability|MenuSheet|DateSheet)\.js';$/gm, '')

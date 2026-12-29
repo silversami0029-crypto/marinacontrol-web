@@ -1,36 +1,74 @@
 # MarinaControl roadmap
 
+## Completed tasks
+
+Implemented locally. Two final Chrome runs passed. Hosting release and live verification remain open.
+
+Reuse the TaskScreen Overdue line, TaskDetailSheet status and shared success colour. Keep priority and strikethrough. Show green Completed with the local completion date if available, including tasks without due dates. Never show overdue on completed tasks or completion on reopened tasks. Compare both views and missing dates in seven languages at both widths.
+
+## Task priority and sorting
+
+Implemented locally. Both final Chrome runs passed. WebApp release and live verification remain open. See TESTING.md.
+
+Use Safety's four priority colours for task badges, strips and detail labels. Use the existing task filter row and Reports native select pattern. Offer Urgency (default), Due date, Priority, Newest first and Oldest first. Urgency groups overdue open tasks first, then Critical, High, Medium, Low and completed last, earliest due dates first within groups. Count only open tasks due before today as overdue. Retain legacy stored values when editing. Allow High in manual tasks and remove Overdue as a new priority. Preserve search, filters, nested scrolling, localised dates and seven languages. Compare against Safety and the task editor in Chrome at both widths.
+
+## Phase 8A.2 — Workshop work items and scheduling
+
+Crew correction — reuse Assign document work (DocumentWorkSheet.js) for Add work item. Show the marina roster with the same link labels and disabled unlinked options. Use the same title, instructions, crew, priority, assign action and existing-work list. Keep mandatory ordered Workshop dates, safe retry, scoped server validation and task alerts. Compare both sheets with five crew, one linked, in all seven languages and both widths. Test empty and all-unlinked lists. No new crew lifecycle or role filter.
+
+Initial Workshop callable deployed and ACTIVE in us-central1. Roster and priority changes are local. Release the revised workshop callable before the WebApp. Live roster, My Work and notification checks remain open. See TESTING.md for local coverage.
+
+Keep existing requests usable. On a job, show its work items, assigned crew, current Staff Work stage and planned start and due dates. A manager or admin can add multiple titled items with instructions and a linked technician. Require valid calendar dates in order. Show scheduled jobs on the dashboard. Use the normal boat Tasks, My Work, event and notification records. Never imply financial approval, reserve equipment, invoice or mark the job completed.
+
+Acceptance includes the existing job link and filtered return, header and help, empty and unlinked crew, pending and retry states, seven languages at both widths, marina isolation, disabled settings, active member and boat checks, concurrent additions and idempotent retries. Planning uses dates only, without time slots or technician capacity enforcement. Local only until explicit release.
+
+## Phase 8A.1 — Workshop dashboard and manual intake
+
+Job detail navigation — replace the right-hand Back text button with the Checklists chevron immediately before the Workshop pill. Retain the translated accessible name and return to filtered results.
+
+Workshop header and help — match Booking Requests with a count pill and adjacent information icon. Use the same scrolling help sheet, numbered sections, tips, support and Got it footer. Cover current features only in seven languages. Preserve form input, job selection and search on close. Verify reference styles and empty, populated and disabled states at both widths.
+
+Workshop callable deployed to firstapp-1bcf1005 (us-central1). WebApp remains local. User screenshots show the enabled dashboard and requested job WS-0001 at Bandar Al Rowdha. Header, help and back navigation changes await Hosting release and live verification.
+
+Operations → Workshop below Yard Storage. Admins and managers in active marina workspaces can view and search requested jobs, open a job card and create a request for an active member and linked vessel afloat or ashore without a yard reservation. Admins control enablement per marina, initially off. Save a reference, category, location, description, member, boat, creator and server time. Only Requested is available in this phase.
+
+Acceptance requires seven-language desktop and narrow checks, shared styles, empty, loading, populated, disabled and error states, safe retries, concurrent submissions, stale selection checks and server-enforced authentication, permissions and marina isolation. No automatic maintenance, yard, invoice, booking, email or WhatsApp changes. Preserve existing workflows.
+
+Later scope includes 8A.3 estimates, costs and approvals, 8A.4 completion and invoicing, 8A.5 member portal, 8A.6 client history and 8B external operators.
+
+## WebApp release — deployment in progress
+
+Sami started deployment after reviewing the 360° Client View improvements and the Boat Tasks layout locally. Release completion and signed-in production checks remain unconfirmed. On resuming, check the deployment result before considering another release.
+
 ### Boat Tasks nested scrolling
 
 Follow-up — align the desktop Tasks scrolling area's bottom edge with Safety despite the shorter filter header. Keep mobile height, scrolling and filter behaviour intact.
 
-Bottom alignment implemented and checked locally. See TESTING.md.
-
-Implemented locally. Both final Chrome runs passed with fixtures. Live verification and deployment pending.
+Sami confirmed the corrected bottom alignment locally. Both final Chrome runs passed with fixtures. See TESTING.md.
 
 Match Safety list height, padding and contained scrolling. Keep the Tasks header and filters stationary while scrolling to the last task. Verify empty, populated and filtered states in seven languages at both widths. Preserve other lists and task actions.
 
 ### 360° Recent Activity expansion
 
-Implemented locally. Both browser runs passed with fixtures. Deployment and signed-in live verification pending.
+Sami reviewed Recent Activity locally. Both browser runs passed with fixtures.
 
 Show five matches initially and reveal all remaining matching events beyond the old eight-row limit. Preserve search, dates, order and status. Open the corresponding maintenance, document and safety windows. Focus Berth & Booking for current assignments. Guard stale and cross-marina clicks. Verify boundaries, filtered counts and direct access in seven languages at both widths.
 
 ### 360° Communication History expansion
 
-Implemented locally. Two browser runs passed with fixtures. Deployment and live verification pending.
+Sami reviewed Communication History locally. Two browser runs passed with fixtures.
 
 Show the five newest matching entries within the latest 50. Use the Documents expansion control for remaining entries, hide it at five or fewer and collapse on filter changes. Preserve channel filters, chronological tie ordering, local dates and nested email controls.
 
 ### 360° expandable records
 
-Implemented locally. Two browser runs passed with fixtures. Deployment and live verification pending.
+Sami reviewed the expandable cards locally. Two browser runs passed with fixtures.
 
 Expand and collapse Safety (+8 of 13), Tasks (+6 of 11 open), Equipment, Inventory and Alerts using Documents controls. Preserve five initial records or six alerts, ordering and status. Open existing details from original and expanded record titles, with current profile and marina checks. No new alert actions. Verify empty and boundary counts and both widths in seven languages.
 
 ### 360° member selection and document access
 
-Implemented locally. Browser checks passed with fixtures (TESTING.md). Deployment and live verification pending.
+Sami confirmed remembered selection and direct document access locally. Browser checks passed with fixtures (TESTING.md).
 
 Restore the last successful dropdown selection per signed-in user and marina on this browser. Honour explicit member links first and use the existing fallback when storage or the member is unavailable. Open the existing document sheet from both visible and expanded rows, preserving expiry order, permissions and file controls. Verify in browser before release.
 
@@ -117,7 +155,7 @@ Deployed for acknowledgement control. Protected enabled and read back for client
 
 **360° Client View → Documents.** Keep five expiry-prioritised rows visible. Let staff reveal and collapse all remaining documents by mouse or keyboard. Preserve the empty state, show no toggle for five or fewer and check that a ninth, undated image is reachable.
 
-Local implementation of the expandable list, history ordering and filing feedback awaits release. See TESTING.md for browser evidence. Under discussion only — newest filing first in Documents and opening the existing document sheet from 360° Client View.
+Document expansion, direct access to the existing document sheet, history ordering and filing feedback are implemented locally. See TESTING.md for browser evidence. Newest filing first remains a proposal. Documents still prioritise expiry.
 
 Text alert correction in notifyWebBookingRequest and NotificationsScreen passed local regression. The title is correct, but the category appeared as WhatsApp in one screenshot and BOOKING WHATSAPP MESSAGE in another. Consistent category display and opening the exact message remain to be verified.
 

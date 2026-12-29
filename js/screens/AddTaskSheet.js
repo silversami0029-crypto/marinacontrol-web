@@ -12,7 +12,7 @@ import { db } from '../firebase.js';
 import { boatVisibility } from '../util/BoatLifecycle.js';
 
 const TASK_CATEGORIES = ['Cleaning', 'Crew', 'Administrative', 'Technical', 'Other'];
-const TASK_PRIORITIES = ['LOW', 'MEDIUM', 'CRITICAL', 'OVERDUE'];
+const TASK_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 
 const hiddenBoatStates = new Set(['ARCHIVED', 'DELETING', 'DELETED']);
 
@@ -185,7 +185,7 @@ sheet.querySelector('#iv-close').addEventListener('click', close);
   if (isEdit) {
     sheet.querySelector('#tk-title').value = item.title || '';
     setSelectValue(sheet.querySelector('#tk-category'), item.category || '');
-    sheet.querySelector('#tk-priority').value = item.priority || 'MEDIUM';
+    setSelectValue(sheet.querySelector('#tk-priority'), item.priority || 'MEDIUM');
     sheet.querySelector('#tk-due').value = item.dueDate || '';
     sheet.querySelector('#tk-notes').value = item.notes || '';
   } else {

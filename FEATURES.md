@@ -1,5 +1,11 @@
 # MarinaControl feature register
 
+**8A.2 Workshop scheduling (initial function deployed, roster correction and WebApp local)**. Operations → Workshop → job → Add work item. Managers and admins use the shared Documents assignment sheet (DocumentWorkSheet.js) with mandatory start and due dates. The revised Workshop function lists the marina’s crew with Staff link labels. Only linked entries are selectable. Priority defaults to Medium. The earlier deployed function returns only linked names and uses Medium priority. Each assignment creates a boat task, My Work entry, event and staff alert. The dashboard counts Scheduled jobs separately. Reopen a job to see current task stages. Scheduled indicates assignment only. No capacity checks, time slots, quote approval, yard reservation or billing. See WorkshopScreen.js, workshop.ts, staffWork.ts and TESTING.md.
+
+Workshop navigation (local WebApp). The dashboard title pill shows the total request count. The adjacent information icon opens numbered instructions. The job card uses a leading Back chevron and retains the last search. See Phase 8A.1 in TESTING.md.
+
+**8A.1 Workshop — Firebase callable deployed, WebApp local**. Operations → Workshop under Yard Storage. Admins enable or disable the module for one marina. Managers and admins can search requests, open cards and manually record work for linked boats afloat or ashore. Categories use Engineering, Electrical, Maintenance, Boatyard, Cleaning and Other. Requests keep the member and vessel names at intake. Disabling retains requests. No public or member intake, editing, assignment, estimates, status transitions or invoicing in this phase. The dashboard loads all jobs on demand. No live updates or offline queue. See WorkshopScreen.js, functions/src/workshop.ts and TESTING.md.
+
 **Boat dashboard → Tasks** (local WebApp, pending release). The task list scrolls independently like Safety, keeping the title, search and filters above it. Its desktop bottom edge aligns with Safety. See TESTING.md under Boat Tasks nested scrolling.
 
 **360° Client View → Recent Activity** (local WebApp, pending release). Five matching entries appear initially. Expand or collapse the rest, including matches beyond the former eight-entry cutoff. Titles open the corresponding Maintenance, Documents or Safety details. The current assignment focuses Berth & Booking in the same profile. Ordering still uses maintenance dates, expiry dates and the current berth assignment date. See TESTING.md under Recent Activity expansion.
@@ -60,7 +66,7 @@ Use these shortcuts for previously identified areas. Screen filenames locate mod
 | Berths, boats, fleet and bookings | BerthsScreen.js, BoatsScreen.js, FleetScreen.js, BookingRequestsScreen.js |
 | Dock Walks, inspections, checklists and procedures | DockWalkScreen.js, DockWalkReviewScreen.js, InspectionWorkScreen.js, ChecklistScreen.js, ProceduresScreen.js |
 | Maintenance, safety, equipment and stock | MaintenanceScreen.js, SafetyScreen.js, EquipmentScreen.js, InventoryScreen.js |
-| Staff, crew, shifts and tasks | StaffWorkScreen.js, CrewManagementScreen.js, ShiftScheduleScreen.js, TaskScreen.js |
+| Staff, crew, shifts and tasks | StaffWorkScreen.js, CrewManagementScreen.js, ShiftScheduleScreen.js, TaskScreen.js. Local WebApp update under Boats → Tasks adds Urgency, Due date, Priority, Newest first and Oldest first. High is available in AddTaskSheet.js. Overdue is calculated from the local day. Completed tasks show green status in the list and detail sheet, with a local date when completedAt is available. Legacy OVERDUE priorities use the Medium display fallback and retain their stored value when edited. See TESTING.md. |
 | Accounts, permissions and user management | AccountScreen.js, PermissionsScreen.js, UserManagementScreen.js |
 | Yard, pedestals, accounting and trends | YardStorageScreen.js, PedestalFoundationScreen.js, AccountingIntegrationsScreen.js, OperationsTrendsScreen.js |
 | Documents, customers and notifications | DocumentScreen.js, CustomerDirectoryScreen.js, Client360Screen.js, NotificationsScreen.js |

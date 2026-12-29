@@ -1,11 +1,11 @@
 import {onActiveBoatRows} from '../util/BoatLifecycle.js';
 import { italianUI as itUI } from '../i18n.js';
-import { t as tr, getLocale as uiLocale } from '../i18n.js';
+import { getLanguage, t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/screens/TaskScreen.js
 import { store } from '../store.js';
 import { toast } from '../ui/toast.js';
 import { showTaskMenu } from './TaskMenuSheet.js';
-import { showTaskDetail } from './TaskDetailSheet.js';
+import { showTaskDetail, taskColour, taskPriority, completionText } from './TaskDetailSheet.js';
 import { showTaskHelp } from './TaskHelp.js';
 import {
   collection, query, where, onSnapshot, getDocs
@@ -20,13 +20,14 @@ let currentItems = [];
 let filterMode = 'ALL';   // 'ALL' | 'OPEN' | 'OVERDUE' | 'COMPLETED'
 let isSearchOpen = false;
 
-/* Android parity: priority_overdue #EF4444, priority_critical #DC2626,
-   priority_medium #F59E0B, priority_low #10B981 */
-const PRIORITY_COLORS = {
-  OVERDUE:  '#EF4444',
-  CRITICAL: '#DC2626',
-  MEDIUM:   '#F59E0B',
-  LOW:      '#10B981'
+const sortLabels = {
+    en: ['Sort by','Urgency','Due date','Priority','Newest first','Oldest first'],
+    fr: ['Trier par','Urgence','Échéance','Priorité','Plus récentes','Plus anciennes'],
+    es: ['Ordenar por','Urgencia','Vencimiento','Prioridad','Más recientes','Más antiguas'],
+    it: ['Ordina per','Urgenza','Scadenza','Priorità','Più recenti','Più vecchie'],
+    tr: ['Sıralama','Aciliyet','Son tarih','Öncelik','Önce en yeni','Önce en eski'],
+    el: ['Ταξινόμηση','Επείγον','Προθεσμία','Προτεραιότητα','Νεότερες πρώτα','Παλαιότερες πρώτα'],
+    ar: ['ترتيب حسب','الإلحاح','تاريخ الاستحقاق','الأولوية','الأحدث أولاً','الأقدم أولاً']
 };
 
 export function mountTaskScreen() {
@@ -40,6 +41,8 @@ export function mountTaskScreen() {
   isSearchOpen = false;
   filterMode = 'ALL';
 
+  const [sortLabel,...labels] = sortLabels[getLanguage()] || sortLabels.en;
+  const modes = ['urgency','due','priority','newest','oldest'];
   screen.innerHTML = `
     <div class="eq-header" id="tkHeader">
       <div class="eq-header-row">
@@ -82,6 +85,9 @@ export function mountTaskScreen() {
       <button type="button" class="dash-filter" data-tk-filter="OPEN">${tr("Open")}<span class="tk-count" data-tk-count="OPEN"></span></button>
       <button type="button" class="dash-filter" data-tk-filter="OVERDUE">${tr("Overdue")}<span class="tk-count" data-tk-count="OVERDUE"></span></button>
       <button type="button" class="dash-filter" data-tk-filter="COMPLETED">${tr("Completed")}<span class="tk-count" data-tk-count="COMPLETED"></span></button>
+      <label>${sortLabel}<select id="tkSort" class="add-input add-select">
+        ${modes.map((mode,index) => `<option value="${mode}">${labels[index]}</option>`).join('')}
+      </select></label>
     </div>
 
     <div class="eq-list" id="tkList">
@@ -96,6 +102,11 @@ export function mountTaskScreen() {
       </svg>
     </button>
   `;
+
+  document.getElementById('tkSort').onchange = () => {
+      renderList();
+      document.getElementById('tkList').scrollTop = 0;
+  };
 
   document.getElementById('tkBack').addEventListener('click', () => {
     location.hash = store.assignedYacht ? '#/my-yacht' : '#/boat-dashboard?boatId=' + currentBoatId;
@@ -222,8 +233,8 @@ function subscribeToTasks(clientId) {
           dueDate: data.dueDate || '',
           notes: data.notes || '',
           assignedTo: data.assignedTo || '',
-          createdAt: Number(data.createdAt || 0),
-          completedAt: Number(data.completedAt || 0),
+          createdAt: Number(data.createdAt?.toMillis?.() ?? data.createdAt ?? 0),
+          completedAt: Number(data.completedAt?.toMillis?.() ?? data.completedAt ?? 0),
           deletedAt: Number(data.deletedAt || 0),
           repeatType: data.repeatType || itUI('Never'),
           scheduleType: data.scheduleType || 'Onetime',
@@ -263,12 +274,32 @@ function paintCounts() {
 }
 
 function isOverdue(task) {
-  if (task.priority === 'OVERDUE') return true;
-  if (task.status !== 'OPEN') return false;
-  if (!task.dueDate) return false;
-  const due = new Date(task.dueDate + 'T00:00:00').getTime();
-  if (isNaN(due)) return false;
-  return due < Date.now();
+    if (task.status !== 'OPEN' || !task.dueDate) return false;
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    return new Date(task.dueDate + 'T00:00:00') < today;
+}
+
+const priorityRank = {CRITICAL:1,HIGH:2,MEDIUM:3,LOW:4};
+
+function urgency(task) {
+    if (task.status === 'COMPLETED') return 5;
+    return isOverdue(task) ? 0 : priorityRank[taskPriority(task.priority)];
+}
+
+function compareTasks(a,b,mode) {
+    const due = (a.dueDate || '9999-12-31').localeCompare(b.dueDate || '9999-12-31');
+    const priority = priorityRank[taskPriority(a.priority)] - priorityRank[taskPriority(b.priority)];
+    if (mode === 'due') {
+        const completed = Number(a.status === 'COMPLETED') - Number(b.status === 'COMPLETED');
+        return due || completed || priority;
+    }
+    if (mode === 'priority') return priority || due;
+    if (mode === 'newest' || mode === 'oldest') {
+        if (!a.createdAt || !b.createdAt) return Number(!a.createdAt) - Number(!b.createdAt);
+        return mode === 'newest' ? b.createdAt - a.createdAt : a.createdAt - b.createdAt;
+    }
+    return urgency(a) - urgency(b) || due || priority;
 }
 
 function getVisibleItems() {
@@ -291,10 +322,6 @@ function getVisibleItems() {
   }
 
   return list;
-}
-
-function getPriorityColor(priority) {
-  return PRIORITY_COLORS[String(priority || '').toUpperCase()] || PRIORITY_COLORS.MEDIUM;
 }
 
 function formatDue(dueDate) {
@@ -324,27 +351,28 @@ function renderList() {
     return;
   }
 
-  const sorted = [...items].sort((a, b) => {
-    // Open first, then by due date ascending, then priority
-    if (a.status !== b.status) return a.status === 'OPEN' ? -1 : 1;
-    const ad = a.dueDate || '9999-12-31';
-    const bd = b.dueDate || '9999-12-31';
-    if (ad !== bd) return ad.localeCompare(bd);
-    return (a.priority || '').localeCompare(b.priority || '');
-  });
+  const mode = document.getElementById('tkSort').value;
+  const sorted = [...items].sort((a,b) => compareTasks(a,b,mode));
 
   listEl.innerHTML = sorted.map(e => {
-    const color = getPriorityColor(e.priority);
+    const color = taskColour(e.priority);
     const isDone = e.status === 'COMPLETED';
+    const timing = [];
+    if (e.dueDate) timing.push(tr('Due:') + ' ' + escapeHtml(formatDue(e.dueDate)));
+    if (isDone) {
+        timing.push(`<span class="tk-completed">${escapeHtml(completionText(e))}</span>`);
+    } else if (isOverdue(e)) {
+        timing.push(`<span style="color:#EF4444;">${tr('OVERDUE')}</span>`);
+    }
     return `
       <div class="tk-row${isDone ? ' is-complete' : ''}" data-task-id="${e.id}">
         <div class="tk-priority-strip" style="background:${color};"></div>
 
         <div class="tk-info">
-          <div class="tk-badge" style="background:${color};">${escapeHtml(tr(e.priority))}</div>
+          <div class="tk-badge" style="background:${color};">${escapeHtml(tr(taskPriority(e.priority)))}</div>
           <div class="tk-title">${escapeHtml(e.title || tr('Untitled'))}</div>
           ${e.boatName ? `<div class="tk-boat">${escapeHtml(e.boatName)}</div>` : ''}
-          ${e.dueDate ? `<div class="tk-due">${tr("Due:" )} ${escapeHtml(formatDue(e.dueDate))}${isOverdue(e) ? ` · <span style="color:#EF4444;">${tr("OVERDUE")}</span>` : ''}</div>` : ''}
+          ${timing.length ? `<div class="tk-due">${timing.join(' · ')}</div>` : ''}
         </div>
 
         <button class="eq-kebab" data-task-menu="${e.id}" aria-label="${tr("Menu")}">

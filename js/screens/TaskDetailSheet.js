@@ -3,12 +3,22 @@ import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/screens/TaskDetailSheet.js
 
-const PRIORITY_COLORS = {
-  OVERDUE:  '#EF4444',
-  CRITICAL: '#DC2626',
-  MEDIUM:   '#F59E0B',
-  LOW:      '#10B981'
-};
+export function taskPriority(value) {
+    const priority = String(value || '').toUpperCase();
+    return ['LOW','MEDIUM','HIGH','CRITICAL'].includes(priority) ? priority : 'MEDIUM';
+}
+
+export function taskColour(value) {
+    return 'var(--priority-' + taskPriority(value).toLowerCase() + ')';
+}
+
+export function completionText(item) {
+    const label = tr('Completed');
+    const time = Number(item.completedAt?.toMillis?.() ?? item.completedAt);
+    const date = new Date(time);
+    if (!(time > 0) || Number.isNaN(date.getTime())) return label;
+    return label + ': ' + date.toLocaleDateString(uiLocale(), {day:'2-digit',month:'short',year:'numeric'});
+}
 
 export function showTaskDetail(item) {
   const backdrop = document.createElement('div');
@@ -17,7 +27,8 @@ export function showTaskDetail(item) {
   const sheet = document.createElement('div');
   sheet.className = 'sheet';
 
-  const color = PRIORITY_COLORS[String(item.priority || '').toUpperCase()] || PRIORITY_COLORS.MEDIUM;
+  const color = taskColour(item.priority);
+  const completed = item.status === 'COMPLETED';
   const dueLabel = item.dueDate ? formatDate(item.dueDate) : '—';
 
   sheet.innerHTML = `
@@ -25,8 +36,8 @@ export function showTaskDetail(item) {
     <div class="sheet-title">${escapeHtml(item.title || itUI('Task'))}</div>
 
     <div class="md-body">
-      <div class="md-line"><span class="md-label">${tr("Priority:")}</span> <span class="md-value" style="color:${color};font-weight:600;">${escapeHtml(tr(item.priority || 'MEDIUM'))}</span></div>
-      <div class="md-line"><span class="md-label">${tr("Status:")}</span> <span class="md-value">${escapeHtml(tr(item.status || 'OPEN'))}</span></div>
+      <div class="md-line"><span class="md-label">${tr("Priority:")}</span> <span class="md-value" style="color:${color};font-weight:600;">${escapeHtml(tr(taskPriority(item.priority)))}</span></div>
+      <div class="md-line"><span class="md-label">${tr("Status:")}</span> <span class="md-value${completed ? ' tk-completed' : ''}">${escapeHtml(completed ? completionText(item) : tr(item.status || 'OPEN'))}</span></div>
       <div class="md-line"><span class="md-label">${tr("Boat:")}</span> <span class="md-value">${escapeHtml(item.boatName || '—')}</span></div>
       <div class="md-line"><span class="md-label">${tr("Category:")}</span> <span class="md-value">${escapeHtml(tr(item.category || '—'))}</span></div>
       <div class="md-line"><span class="md-label">${tr("Due:")}</span> <span class="md-value">${escapeHtml(dueLabel)}</span></div>

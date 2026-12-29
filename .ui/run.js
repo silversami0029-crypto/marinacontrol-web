@@ -960,6 +960,8 @@ if (page === 'staff') {
     const filing = select.form;
     const [memberSearch,boatSearch] = filing.querySelectorAll('[role=combobox]');
     const submitFile = filing.querySelector('[type=submit]');
+    const workshopProperties = ['fontFamily','fontSize','fontWeight','color','padding','margin','textAlign','whiteSpace','overflowWrap','position','backgroundColor','borderRadius'];
+    const pickerStyles = workshopProperties.map(property => getComputedStyle(memberSearch)[property]);
     const notice = area.querySelector('[data-no-boat]');
     const results = input => document.getElementById(input.getAttribute('aria-controls'));
     const filterFile = (input,value) => {
@@ -1331,6 +1333,13 @@ if (page === 'staff') {
     mountBookingRequestsScreen();
     await waitFor('[data-review-file=DISMISS]');
     verifyInbound(root.querySelector(reviewCard+'.is-selected'),'restore bell target');
+    const helpProperties = ['fontFamily','fontSize','fontWeight','color','backgroundColor','borderRadius','padding','margin','gap','textAlign','whiteSpace','overflowWrap','position','alignItems'];
+    const helpStyles = element => helpProperties.map(property => getComputedStyle(element)[property]).join('|');
+    const bookingStyles = [helpStyles(find('#bkrCount')),helpStyles(find('#bkrHelp')),helpStyles(find('#bkrHelp svg'))];
+    find('#bkrHelp').click();
+    const helpParts = ['.help-scroll','.help-pill','.help-desc','.help-section-title','.help-step','.help-step-num','.help-step-text','.help-divider','.help-tips','.help-footer','.help-actions','.help-gotit'];
+    const bookingHelpStyles = helpParts.map(selector => helpStyles(modal.querySelector(selector)));
+    modal.querySelector('.help-gotit').click();
     modal.replaceChildren();
     location.hash = priorHash;
     const safetyScreen = await import('./js/screens/SafetyScreen.js');
@@ -1343,7 +1352,10 @@ if (page === 'staff') {
     const listProperties = ['height','overflowY','overscrollBehaviorY','padding','margin','fontFamily','fontSize',
         'fontWeight','color','textAlign','whiteSpace','overflowWrap','position'];
     safetyScreen.mountSafetyScreen();
+    const levels = ['LOW','MEDIUM','HIGH','CRITICAL'];
+    levels.forEach((level,index) => boatRows[index].importance = level);
     safetyScreen.listFixture(boatRows);
+    const levelColours = levels.map(level => getComputedStyle(root.querySelector('.sf-imp-' + level.toLowerCase())).color);
     const safetyList = root.querySelector('#sfList');
     const safetyStyles = listProperties.map(prop => getComputedStyle(safetyList)[prop]);
     const safetyBounds = safetyList.getBoundingClientRect();
@@ -1380,5 +1392,91 @@ if (page === 'staff') {
     verifyInbound(taskList.querySelector('.tk-due').textContent.includes(localDue),'task local due date');
     root.querySelector('[data-tk-filter="COMPLETED"]').click();
     verifyInbound(taskList.querySelectorAll('.tk-row').length === 1 && taskList.scrollTop === 0,'completed task filter');
+    const completedOnly = taskList.querySelector('.tk-due .tk-completed');
+    verifyInbound(completedOnly && completedOnly.textContent === filingLabel('Completed'),'completed without timestamp');
+    root.querySelector('[data-tk-filter="ALL"]').click();
+    const today = new Date();
+    const localDay = [today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
+    const taskCases = ['LOW','MEDIUM','HIGH','CRITICAL','LOW','HIGH','HIGH','OVERDUE'].map((priority,index) => ({
+        ...boatRows[index],priority,createdAt:index + 1,status:index === 5 ? 'COMPLETED' : 'OPEN',
+        dueDate:['2000-01-01',localDay,'2099-03-03','2099-04-04','','2000-01-01','2099-02-02','2099-01-01'][index]
+    }));
+    const finishedAt = new Date(2026,11,21,13).getTime();
+    taskCases[5].completedAt = finishedAt;
+    taskCases[0].completedAt = finishedAt;
+    taskScreen.listFixture(taskCases);
+    const order = () => [...taskList.querySelectorAll('.tk-row')].map(row => row.dataset.taskId).join('');
+    const taskSort = root.querySelector('#tkSort');
+    verifyInbound(taskSort?.options.length === 5 && order() === '14732856','urgency and date ties ' + order());
+    const setTaskSort = value => {
+        taskSort.value = value;
+        taskSort.dispatchEvent(new Event('change'));
+    };
+    for (const [mode,expected] of [['due','16287345'],['priority','46732815'],['newest','87654321'],['oldest','12345678']]) {
+        setTaskSort(mode);
+        verifyInbound(order() === expected,'task order ' + mode + ' ' + order());
+    }
+    levels.forEach((level,index) => {
+        const row = taskList.querySelector('[data-task-id="' + (index+1) + '"]');
+        for (const selector of ['.tk-badge','.tk-priority-strip']) {
+            verifyInbound(getComputedStyle(row.querySelector(selector)).backgroundColor === levelColours[index],'Safety colour ' + level);
+        }
+    });
+    const {showTaskDetail} = await import('./js/screens/TaskDetailSheet.js');
+    const finishedRow = taskList.querySelector('[data-task-id="6"]');
+    const finishedLabel = finishedRow.querySelector('.tk-due .tk-completed');
+    const finishedDate = new Date(finishedAt).toLocaleDateString(getLocale(),{day:'2-digit',month:'short',year:'numeric'});
+    const lateLabel = taskList.querySelector('[data-task-id="1"] .tk-due span');
+    verifyInbound(taskList.querySelectorAll('.tk-completed').length === 1 &&
+        finishedLabel.textContent.includes(finishedDate) && finishedRow.querySelectorAll('.tk-due span').length === 1 &&
+        getComputedStyle(finishedRow.querySelector('.tk-title')).textDecorationLine === 'line-through','completion date and reopened task');
+    for (const key of listProperties.slice(3)) {
+        if (key !== 'color') verifyInbound(getComputedStyle(finishedLabel)[key] === getComputedStyle(lateLabel)[key],'completion style ' + key);
+    }
+    showTaskDetail(taskCases[5]);
+    const detailStatus = modal.querySelector('.md-value.tk-completed');
+    verifyInbound(detailStatus && detailStatus.textContent === finishedLabel.textContent,'matching completion labels');
+    const successReference = document.createElement('div');
+    successReference.className = 'workshop';
+    successReference.innerHTML = '<span class="ws-status"></span>';
+    root.append(successReference);
+    for (const theme of ['dark','light','ocean']) {
+        document.documentElement.dataset.appearance = theme;
+        const expected = getComputedStyle(successReference.firstChild).color;
+        const listColour = getComputedStyle(finishedLabel).color;
+        const detailColour = getComputedStyle(detailStatus).color;
+        verifyInbound(listColour === expected && detailColour === expected,
+            theme + ' green completion ' + [listColour,detailColour,expected].join('/'));
+    }
+    successReference.remove();
+    if (priorTheme === undefined) delete document.documentElement.dataset.appearance;
+    else document.documentElement.dataset.appearance = priorTheme;
+    modal.replaceChildren();
+    taskScreen.listFixture([{...taskCases[5],dueDate:'',completedAt:0}]);
+    verifyInbound(taskList.querySelector('.tk-due')?.textContent.trim() === filingLabel('Completed'),'no due or completion date');
+    taskScreen.listFixture(taskCases);
+    showTaskDetail(taskCases[2]);
+    verifyInbound([...modal.querySelectorAll('.md-value')].some(node => getComputedStyle(node).color === levelColours[2]),'detail High');
+    modal.replaceChildren();
+    root.querySelector('[data-tk-filter="OVERDUE"]').click();
+    verifyInbound(order() === '1','due today, completed and legacy future are not overdue');
+    root.querySelector('[data-tk-filter="ALL"]').click();
+    const taskSearch = root.querySelector('#tkSearchInput');
+    taskSearch.value = 'Check 2';
+    taskSearch.dispatchEvent(new Event('input'));
+    verifyInbound(order() === '3' && taskSort.value === 'oldest','search preserves order selection');
+    const {showAddTaskSheet} = await import('./js/screens/AddTaskSheet.js');
+    showAddTaskSheet({boatId:8,boatName:'Shark'});
+    const priorityField = modal.querySelector('#tk-priority');
+    verifyInbound([...priorityField.options].map(option => option.value).join() === levels.join(),'manual priorities');
+    const selectStyles = helpStyles(priorityField);
+    verifyInbound(helpStyles(taskSort) === selectStyles,'sort control matches task select');
+    modal.replaceChildren();
+    showAddTaskSheet({boatId:8,boatName:'Shark',item:taskCases[7]});
+    verifyInbound(modal.querySelector('#tk-priority').value === 'OVERDUE','preserve legacy edit');
+    modal.replaceChildren();
+    const {checkWorkshop} = await import('./workshop.js');
+    count += await checkWorkshop({viewer,root,waitFor,check,filterFile,workshopProperties,pickerStyles,
+        helpStyles,bookingStyles,helpParts,bookingHelpStyles,modal});
 }
 parent.postMessage({count,portalChecks,staffWorkChecks,errors:[...issues]},location.origin);

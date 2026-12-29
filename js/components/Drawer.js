@@ -1,4 +1,5 @@
 import {recordLabels} from '../OwnerRecordLabels.js';
+import {workshopText} from '../screens/WorkshopLabels.js';
 import {serviceText} from '../ServiceNavigation.js';
 import { isDockMaster, roleLabel, isStaffWorkUser, isInspectorUser } from '../roles.js';
 import { procedureLabel } from '../screens/ProcedureLabels.js';
@@ -60,6 +61,7 @@ const SECTIONS = [
       { id: 'booking-requests', label: 'Booking Requests', route: '#/booking-requests' },
       { id: 'berth-management', label: 'Berth Management', route: '#/berths' },
       { id: 'yard-storage', label: 'Yard Storage', route: '#/yard-storage' },
+      { id: 'workshop', label: 'Workshop', route: '#/workshop' },
      // { id: 'pedestal-simulator', label: 'Pedestal Simulator', route: '#/pedestal-simulator' },
       { id: 'inspection-review', label: 'Inspection Review', route: '#/inspection-review' },
       { id: 'checklists', label: 'Checklists', route: '#/checklists' },
@@ -310,7 +312,7 @@ function renderSection(section) {
         ${ICONS.chevron}
       </button>
       <div class="drawer-section-items">
-        ${section.items.filter(item => (!(item.tripKey || item.id === 'member-portal') || canManageBoatServices()) && (!['staff-work','dock-walk-review','inspection-review','inspection-report'].includes(item.id) || ['admin','manager'].includes(store.activeRole)) && (!['user-mgmt', 'accounting-integrations'].includes(item.id) || store.activeRole === 'admin')).map(item => `
+        ${section.items.filter(item => (!(item.tripKey || item.id === 'member-portal') || canManageBoatServices()) && (!['workshop','staff-work','dock-walk-review','inspection-review','inspection-report'].includes(item.id) || ['admin','manager'].includes(store.activeRole)) && (!['user-mgmt', 'accounting-integrations'].includes(item.id) || store.activeRole === 'admin')).map(item => `
           <button
             class="drawer-item"
             type="button"
@@ -319,7 +321,7 @@ function renderSection(section) {
             ${item.action ? `data-action="${item.action}"` : ''}
             ${item.toast ? `data-toast="${escapeAttr(item.toast)}"` : ''}>
             <span class="drawer-item-bullet">•</span>
-            <span class="drawer-item-label">${escapeHtml(item.id === 'member-portal'
+            <span class="drawer-item-label">${escapeHtml(item.id === 'workshop' ? workshopText('title') : item.id === 'member-portal'
                 ? recordLabels(tripLanguage())('records')
                 : item.id === 'renewals'
                 ? renewalLabels(tripLanguage())('title')

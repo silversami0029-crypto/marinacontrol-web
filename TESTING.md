@@ -1,5 +1,39 @@
 # MarinaControl verification history
 
+### Completed tasks — local WebApp
+
+Both final npm test runs passed at 390 and 1366 px in all seven languages. Each reported 21,959 general checks, 1,764 portal checks and 140 Staff Work checks.
+
+The isolated previous UI failed the missing completion label check. A first comparison against Safety's fixed Low colour failed. The reference for success messages is the theme-aware Workshop success status. Browser fixtures compare both task views with that reference in Dark, Light and Ocean, check the list against Overdue text styling, preserve strikethrough and cover missing dates, localised completion date and reopened tasks. Mock data only. No permission, persistence or Firebase changes. Live account and device sync untested.
+
+### Task priorities and sorting — local WebApp
+
+Both final npm test runs passed in seven languages at 390 and 1366 px. Each reported 21,735 general checks, 1,764 portal checks and 140 Staff Work checks.
+
+Isolated pre-change npm test failed the new urgency case at both widths across seven languages. Intermediate runs caught a due-date tie and desktop height differences including Arabic. Permanent Chrome fixtures in .ui/run.js mount Tasks and Safety, compare all four badge and strip colours, check High detail text, manual priorities, legacy edit selection, sort control styles against the task editor, all five orders, date boundaries, search, completed filtering, localised dates, scrolling and empty lists. The harness uses mock data. No new backend reads, writes or access controls. Live sign-in, Android, production saves and cross-marina behaviour were not exercised for this change.
+
+### Phase 8A.2 — Workshop scheduling (function deployed, WebApp local)
+
+Crew picker correction, local only. An isolated pre-change WebApp failed the new check for the Documents crew select in all 14 language and width cases. Chrome fixtures open the actual DocumentWorkSheet and Workshop job, compare the options and disabled states plus computed styles on title, instructions, crew, due date, priority and submit. Covers empty roster, all unlinked, five names with one linked, date order, submission lock, retry and return to job. The first npm test run passed. After adding compatibility coverage for the deployed linked-only response and additional crew style comparisons, both final npm test runs passed 21,469 general, 1,764 portal and 140 Staff Work checks each. The final Functions rebuild and emulator rerun also passed. The Functions build, Staff Work list checks and demo Firestore test passed. The emulator returned all five same-marina names, excluded foreign crew, refused unlinked assignments, and verified High and default Medium task priorities. No live roster read or assignment.
+
+- An isolated copy of the prior screen failed the new .ui/workshop.js check for missing work items in all 14 language/width combinations. Two subsequent npm test runs in Chrome passed 21,273 general, 1,764 portal and 140 Staff Work checks each. Mock callable fixtures covered locked, empty and populated states, header/help and chevron references, filtered return, unlinked crew, technician combobox styling against the existing member picker, required fields, reversed dates, pending lock, lost response retry, localised start date, instructions styling and scheduled dashboard. Seven languages at 390 and 1366 px.
+- Functions npm run build and node test/staffWorkList.cjs passed. Two firebase emulators:exec runs with demo-mc-workshop and functions/test/workshop.cjs passed using simulated identities. Direct callable tests verified role and marina boundaries, disabled settings, crew links, member and boat linkage, date validation, two concurrent items and a duplicate retry yielding just two boat tasks and two targeted alerts, My Work visibility and completion reflected on the job. Final run also asserted one assignment event for the retried item and rejection of inactive crew.
+- Firebase deploy --only functions:workshop succeeded on firstapp-1bcf1005. Firebase functions:list confirmed ACTIVE in us-central1 on Node.js 24. No Hosting release or production data writes. Real sign-in, live bell delivery and Android sync remain untested. Retry identity lasts for the open form only. Reopen the job after an interrupted session to check for an existing item before submitting again.
+
+### Phase 8A.1 — Workshop intake
+
+29 Dec follow-up. User screenshots showed the enabled dashboard and WS-0001 listed as requested. Subsequent local UI changes have not been deployed. Separate isolated runs caught the missing pill and the old text Back control at both widths in all seven languages. Two final npm test runs passed 20,839 general, 1,764 portal and 140 Staff Work checks each. Chrome fixtures compared the Workshop pill, icon and numbered help sheet with Booking Requests and the job chevron artwork, size and styles with Checklists. Checked disabled, empty, populated, draft and detail views, fixed footer, draft preservation and return to filtered results.
+
+Firebase confirmed successful creation of workshop (us-central1, Node.js 24) on firstapp-1bcf1005 after the predeploy build. A live signed-out LIST returned HTTP 401 UNAUTHENTICATED. No signed-in test, activation, job write or Hosting release performed. CLI reported an outdated firebase-functions dependency.
+
+- Two WebApp npm test runs passed in Chrome with 19,411 general checks, 1,764 member portal checks and 140 Staff Work checks each. The Workshop fixture mounts the actual screen with mocked callables at 390 and 1366 in seven languages. Checked restricted staff, disabled and empty states, loading, failed load, unlinked member, searchable linked boat, mandatory fields, duplicate submit protection, same-request retry after uncertain save, job detail, local timestamp, escaped text, search and marina switch during load. Compared combobox computed styles with WhatsApp filing and buttons with shared theme references.
+- Firebase Functions npm run build passed twice. With demo-mc-workshop and firebase.emulator.json, functions/test/workshop.cjs passed twice using the callable handler and Firestore emulator. Checked signed-out and staff rejection, manager settings rejection, foreign marina/member, default off, admin activation, invalid inputs, afloat and ashore creation, unique sequential job references, concurrent duplicate and distinct requests, stale ownership, archived boat, shutdown and stale settings. Existing functions/test/whatsappEmulator.cjs also passed including attachment filing, access and notification checks.
+- No production data or configuration changes. Browser and backend ran separately. Real sign-in, drawer navigation, deployed callable transport, live permissions, cross-device/offline recovery and large marina load remain unverified. No claim of an end-to-end live pass. No new Firestore rules.
+
+### Local review before the 360° and Tasks release
+
+Sami confirmed remembered member selection, direct document access and the corrected Tasks bottom alignment on localhost. He also reported that the expandable cards, Communication History and Recent Activity looked good. These observations supplement the fixture checks below. Deployment was in progress at handoff. Production verification remains open.
+
 ### Boat Tasks nested scrolling
 
 Bottom alignment follow-up. Original Chrome fixture showed an 82px gap at 1366 (81px Arabic). The first adjustment overshot Arabic by 1px. After correction two final npm test runs passed 18,725 general, 1,764 portal and 140 Staff Work checks each. Compared actual list bottoms and height difference against header offset on desktop and kept the 390px height checks. Local mock data only, default fonts and zoom.

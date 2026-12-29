@@ -22,6 +22,7 @@ These rules apply throughout the repository.
 - Keep those records current as features, verification evidence, decisions and release status change. Preserve prior evidence and distinguish local work from deployed behaviour.
 - Own regression testing. Reuse prior evidence and automate checks for changed paths. Do not ask the user to repeat verified workflows. Request user input only for genuinely new product decisions or verification that requires user access, and explain the specific gap.
 - Inspect existing functionality before proposing changes.
+- Before creating any UI, search for the same workflow in existing screens and inspect its component, data source, options, disabled states and actions. Record the reference in ROADMAP.md. Reuse or extend that component. If reuse is impossible, explain why and get approval before building a separate UI. Agree any new business restrictions with the user first.
 - Preserve existing functionality and business logic.
 - Reuse existing components, styling and interaction patterns.
 - Avoid duplicating functionality.

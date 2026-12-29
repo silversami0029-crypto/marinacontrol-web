@@ -9,6 +9,7 @@ import { mountDockWalkScreen, unmountDockWalkScreen } from './screens/DockWalkSc
 import { italianUI as itUI } from './i18n.js';
 import { mountUSafeScreen, unmountUSafeScreen } from './screens/USafeScreen.js';
 import { mountYardStorageScreen, unmountYardStorageScreen } from './screens/YardStorageScreen.js';
+import { mountWorkshop } from './screens/WorkshopScreen.js';
 import { mountProceduresScreen, unmountProceduresScreen } from './screens/ProceduresScreen.js';
 import { mountEditCustomerScreen, unmountEditCustomerScreen } from './screens/EditCustomerScreen.js';
 import { mountHomeScreen, unmountHomeScreen } from './screens/HomeScreen.js';
@@ -104,6 +105,7 @@ const routes = {
   '/berths':           mountBerthsScreen,
   '/dock-walk':        mountDockWalkScreen,
   '/yard-storage':     mountYardStorageScreen,
+  '/workshop':         mountWorkshop,
   '/booking-requests': mountBookingRequestsScreen,
   '/user-management':  mountUserManagementScreen,
   '/permissions': mountPermissionsScreen,
@@ -168,6 +170,10 @@ function navigate() {
   if (authed && ['/staff-work','/dock-walk-review'].includes(route) && !['admin','manager'].includes(store.activeRole)) { location.hash = isStaffWorkUser() ? '#/my-work' : '#/home'; return; }
   if (authed && ['/user-management', '/accounting-integrations'].includes(route) && store.activeRole !== 'admin') { location.hash = '#/home'; return; }
   const yachtMode = authed && store.activeMarina.clientType === 'yacht_operator';
+  if (authed && route === '/workshop' && (yachtMode || !['admin','manager'].includes(store.activeRole))) {
+      location.hash = '#/home';
+      return;
+  }
   if (yachtMode) {
     const yachtPage = route === '/account' || route === '/my-yacht/details';
     let destination = yachtPage ? `#${route}` : '#/my-yacht';
