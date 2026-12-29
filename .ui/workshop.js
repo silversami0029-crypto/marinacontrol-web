@@ -1,4 +1,6 @@
 import {showDocumentWork} from './js/screens/DocumentWorkSheet.js';
+import {showEquipmentWork} from './js/screens/EquipmentWorkSheet.js';
+import {showInventoryWork} from './js/screens/InventoryWorkSheet.js';
 import {mountWorkshop} from './js/screens/WorkshopScreen.js';
 import {getLocale,t} from './js/i18n.js';
 import {backControl} from './checklist-back.js';
@@ -51,6 +53,10 @@ export async function checkWorkshop({viewer,root,waitFor,check,filterFile,worksh
     await mountWorkshop();
     verify(find('[role=alert]') && find('[data-ws=refresh]'),'failed load retry');
     window.mock = async (payload,name) => {
+        if (name === 'staffWork' && ['EQUIPMENT_SETUP','INVENTORY_SETUP'].includes(payload.action)) {
+            const key = payload.action.split('_')[0].toLowerCase();
+            return {data:{[key]:{name:'Pump',location:'Shark'},crew,items:[]}};
+        }
         if (name === 'staffWork' && payload.action === 'DOCUMENT_SETUP') {
             return {data:{document:{name:'Certificate',location:'Shark'},crew,items:[]}};
         }
@@ -185,7 +191,14 @@ export async function checkWorkshop({viewer,root,waitFor,check,filterFile,worksh
     crew.push({docId:'c',name:'Alex',linked:true});
     find('[data-ws=back]').click();
     find('[data-ref]').click();
+    for (const open of [showEquipmentWork,showInventoryWork]) {
+        await open({_docId:'pump',boatId:7});
+        verify(control('crew') && closeAppearance(control('close')) === expectedClose,open.name + ' close appearance');
+        control('close').click();
+        verify(!control('close'),open.name + ' closed');
+    }
     const closeDocument = await showDocumentWork({_docId:'doc',boatId:7});
+    verify(closeAppearance(control('close')) === expectedClose,'Document close appearance');
     const parts = ['title','instructions','crew','due','priority','save'];
     const styles = parts.map(key => helpStyles(control(key)));
     const crewStyles = workshopProperties.map(property => getComputedStyle(control('crew'))[property]);
@@ -232,7 +245,8 @@ export async function checkWorkshop({viewer,root,waitFor,check,filterFile,worksh
     const oldMock = window.mock;
     let saved;
     const offer = {version:1,id:'WS-0001',updatedAt:Date.now(),versions:[]};
-    const prices = {writable:true,packageName:'WS-0001',boatName:'Shark',customerName:'Sarah',currency:'OMR',estimates:[]};
+    let sendCount = 0;
+    const prices = {recipient:'member@example.org',writable:true,packageName:'WS-0001',boatName:'Shark',customerName:'Sarah',currency:'OMR',estimates:[]};
     window.mock = async (payload,name) => {
         if (name === 'getYardEstimates') return {data:{writable:true,packageName:'Yard',boatName:'Shark',estimates:[]}};
         if (payload.action !== 'ESTIMATE') return oldMock(payload,name);
@@ -243,7 +257,10 @@ export async function checkWorkshop({viewer,root,waitFor,check,filterFile,worksh
             saved = change;
             offer.versions.push({revision:1,status:'DRAFT',content:{...change,totalMinor:1502,costMinor:450}});
             prices.estimates.push(offer);
-        } else if (change.action === 'ISSUE') {
+        } else if (change.action === 'SEND') {
+            sendCount++;
+            verify(change.recipient === prices.recipient && change.revision === 1,'send scope');
+            offer.versions[0].shared = {recipient:prices.recipient,method:'EMAIL',at:Date.now()};
             Object.assign(offer.versions[0],{status:'AWAITING_APPROVAL',issuedAt:Date.now()});
         } else if (change.action === 'SHARE') {
             offer.versions[0].shared = {...change,at:Date.now()};
@@ -255,6 +272,19 @@ export async function checkWorkshop({viewer,root,waitFor,check,filterFile,worksh
     estimateButton.click();
     (await waitFor('[data-new-estimate]')).click();
     const draftForm = await waitFor('[data-estimate-form]');
+    const unitPicker = draftForm.querySelector('select[data-unit]');
+    verify(unitPicker && unitPicker.required && !unitPicker.value &&
+        helpStyles(unitPicker) === helpStyles(draftForm.querySelector('[data-kind]')),'Unit matches Category');
+    const customUnit = draftForm.querySelector('[data-custom-unit]');
+    unitPicker.value = '__other';
+    unitPicker.dispatchEvent(new Event('change',{bubbles:true}));
+    customUnit.value = '100';
+    verify(!customUnit.hidden && !customUnit.checkValidity(),'numeric cost rejected as unit');
+    customUnit.value = 'kg';
+    verify(customUnit.checkValidity(),'custom measurement');
+    unitPicker.value = 'Hours';
+    unitPicker.dispatchEvent(new Event('change',{bubbles:true}));
+    verify(customUnit.disabled && customUnit.hidden,'standard unit selected');
     const styleKeys = ['[name=title]','[data-kind]','[data-rate]','[name=terms]','[type=submit]'];
     verify(draftForm.elements.customer.value === 'member' && draftForm.elements.currency.value === 'OMR' &&
         draftForm.elements.currency.options.length === 1,'fixed member and currency');
@@ -271,17 +301,18 @@ export async function checkWorkshop({viewer,root,waitFor,check,filterFile,worksh
     verify(draftForm.querySelector('[data-total]').textContent.includes(rateTotal),'OMR rounded line total');
     const estimateStyles = styleKeys.map(selector => helpStyles(draftForm.querySelector(selector)));
     draftForm.requestSubmit();
-    const issue = await waitFor('[data-action=ISSUE]');
+    const issue = await waitFor('[data-send]');
     const estimateClose = closeAppearance(modal.querySelector('.ys-sheet [data-close]'));
     const details = modal.querySelector('.ys-sheet [data-estimate-details]');
     verify(workClose === expectedClose && estimateClose === expectedClose && details &&
         details.scrollWidth <= details.clientWidth + 1 && details.querySelectorAll('dd').length === 5 && details.textContent.includes(new Intl.NumberFormat(getLocale(),{style:'currency',currency:'OMR'}).format(0.3)),
         'Task close match and separated estimate fields ' + [workClose === expectedClose,estimateClose === expectedClose,!!details]);
     issue.click();
-    verify(saved.lines[0].unitCost === '0.300' && saved.customerName === 'Sarah','private cost and member');
-    modal.querySelector('form').requestSubmit();
-    const recordShare = await waitFor('[data-share]');
-    verify(modal.querySelector('[data-copy]') && !modal.querySelector('[data-decision]'),'issue before share');
+    verify(saved.lines[0].unit === 'Hours' && saved.lines[0].unitCost === '0.300' && saved.customerName === 'Sarah','unit, private cost and member');
+    issue.click();
+    await waitFor('[data-copy]');
+    verify(sendCount === 1 && !modal.querySelector('[data-share]') && modal.textContent.includes(prices.recipient) &&
+        modal.querySelector('[data-decision]'),'single send and automatic sharing');
     const originalClick = HTMLAnchorElement.prototype.click;
     const createUrl = URL.createObjectURL;
     let download;
@@ -303,6 +334,12 @@ export async function checkWorkshop({viewer,root,waitFor,check,filterFile,worksh
         HTMLAnchorElement.prototype.click = originalClick;
         URL.createObjectURL = createUrl;
     }
+
+    modal.querySelector('.ys-sheet [data-close]').click();
+    delete offer.versions[0].shared;
+    estimateButton.click();
+    const recordShare = await waitFor('[data-share]');
+    verify(modal.querySelector('[data-copy]') && !modal.querySelector('[data-decision]'),'legacy issue before share');
     recordShare.click();
     modal.querySelector('form').requestSubmit();
     (await waitFor('[data-decision=APPROVE]')).click();
@@ -319,9 +356,69 @@ export async function checkWorkshop({viewer,root,waitFor,check,filterFile,worksh
     }});
     (await waitFor('[data-new-estimate]')).click();
     const yardForm = await waitFor('[data-estimate-form]');
+    verify(yardForm.querySelector('input[data-unit]'),'Yard retains unit input');
+    verify(closeAppearance(modal.querySelector('.ys-sheet [data-close]')) === expectedClose,'Yard close appearance');
     verify(yardForm.elements.currency.options.length === 7 && !yardForm.querySelector('[data-cost]'),'Yard defaults');
     styleKeys.forEach((selector,index) => verify(estimateStyles[index] === helpStyles(yardForm.querySelector(selector)),'Yard reference ' + selector));
     closeYard();
+    const approved = offer.versions[0];
+    const example = [
+        ['Engine inspection','1','job',100,250,250],
+        ['Engine mounts','2','each',300,450,900],
+        ['Installation labour','3','hours',70,150,450],
+        ['Consumables','1','lot',25,50,50]
+    ];
+    const lines = example.map(([description,quantity,unit,cost,rate,amount],index) => ({
+        description,quantity,unit,unitCost:String(cost),rate:String(rate),amountMinor:amount*100,
+        kind:index % 2 ? 'MATERIAL' : 'LABOUR'
+    }));
+    prices.currency = 'AED';
+    offer.versions[0] = {revision:1,status:'DRAFT',content:{
+        ...approved.content,lines,currency:'AED',costMinor:93500,totalMinor:165000
+    }};
+    estimateButton.click();
+    await waitFor('[data-send]');
+    const aed = new Intl.NumberFormat(getLocale(),{style:'currency',currency:'AED'});
+    const rows = modal.querySelectorAll('[data-estimate-details] .ys-estimate-line');
+    verify(rows.length === 4 && modal.textContent.includes(aed.format(935)) &&
+        modal.textContent.includes(aed.format(1650)),'AED draft costs and selling total');
+    rows.forEach((row,index) => {
+        const [description,quantity,unit,...amounts] = example[index];
+        const values = [quantity,unit,...amounts.map(value => aed.format(value))];
+        const fields = [...row.querySelectorAll('dd')];
+        verify(row.querySelector('strong').textContent === description && fields.length === values.length &&
+            fields.every((field,i) => field.textContent === values[i] && field.previousElementSibling.textContent.trim() &&
+                field.scrollWidth <= field.clientWidth + 1),'AED labelled row ' + index);
+    });
+    modal.querySelector('.ys-sheet [data-close]').click();
+    prices.recipient = '';
+    estimateButton.click();
+    verify((await waitFor('[data-send]')).disabled,'missing email blocks send');
+    modal.querySelector('.ys-sheet [data-close]').click();
+    prices.recipient = 'member@example.org';
+    offer.pending = true;
+    offer.retryUntil = 1;
+    estimateButton.click();
+    verify((await waitFor('[data-send]')).disabled && !modal.querySelector('[data-edit]').disabled,'expired delivery can be revised');
+    modal.querySelector('.ys-sheet [data-close]').click();
+    delete offer.pending;
+    lines[0].unit = '100';
+    prices.estimates[0].versions[0].content.lines = lines;
+    estimateButton.click();
+    (await waitFor('[data-edit]')).click();
+    const existingForm = await waitFor('[data-estimate-form]');
+    const existingUnits = existingForm.querySelectorAll('select[data-unit]');
+    const numeric = existingForm.querySelector('[data-custom-unit]');
+    verify(numeric.value === '100' && !numeric.checkValidity() &&
+        existingUnits[1].value === 'each' && existingUnits[2].value === 'hours' &&
+        existingUnits[3].value === 'lot','existing units and numeric warning');
+    existingUnits[0].value = 'Job';
+    existingUnits[0].dispatchEvent(new Event('change',{bubbles:true}));
+    verify(existingForm.checkValidity() && existingForm.querySelector('[data-total]').textContent.includes(aed.format(935)),
+        'corrected unit and private cost');
+    modal.querySelector('.ys-sheet [data-close]').click();
+    prices.currency = 'OMR';
+    offer.versions[0] = approved;
     const previousSubscribe = viewer.subscribe;
     let onSwitch;
     viewer.subscribe = callback => {

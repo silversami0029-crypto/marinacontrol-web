@@ -1,6 +1,6 @@
 import {addWhiteWordmark, readHeaderLogo, rememberLinkBrand, previousLinkBrand} from './headerLogo.js';
 import {ownerCleaning} from './OwnerCleaning.js?v=cleaning2';
-import {privateOwnerPanel} from './OwnerRecords.js?v=sender1';
+import {privateOwnerPanel,workshopReview} from './OwnerRecords.js?v=sender1';
 import {ownerRenewals} from './RenewalView.js';
 import {ownerTrip} from './OwnerTrip.js?v=owner4';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
@@ -20,10 +20,18 @@ const language = ['en', 'fr', 'it', 'tr', 'ar', 'el', 'es'].includes(params.get(
 document.documentElement.lang = language;
 document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
 const L = value => clientServiceLabel(value, language);
-const call = httpsCallable(getFunctions(initializeApp(firebaseConfig), 'us-central1'), 'guestBoatService');
+const functions = getFunctions(initializeApp(firebaseConfig), 'us-central1');
+const call = httpsCallable(functions, 'guestBoatService');
 const element = document.getElementById('serviceForm');
 const status = document.getElementById('serviceStatus');
 const retry = document.getElementById('serviceRetry');
+if (params.has('workshop')) {
+    void workshopReview(element, status, language, httpsCallable(functions,'workshop'), params.get('workshop'));
+} else {
+    mountServices();
+}
+
+function mountServices() {
 const cleaning = ownerCleaning(element, language);
 const panel = createGuestServicePanel({element, token, call, getLanguage: () => language, boatService: true, cleaning});
 
@@ -102,3 +110,5 @@ async function load() {
 }
 retry.onclick = load;
 load();
+
+}

@@ -2,6 +2,46 @@ import { getLocale as uiLocale } from '../i18n.js';
 import { italianUI as itUI } from '../i18n.js';
 import {currencyDigits,decimalProduct} from '../util/BillingCurrency.js';
 import {workshopText as ws} from './WorkshopLabels.js';
+
+function unitField(unit, workshop) {
+    if (!workshop) {
+        return `<input data-unit maxlength="30" required value="${esc(unit || itUI('hours'))}">`;
+    }
+    const keys = ['Job','Each','Hours','Lot'];
+    const custom = unit && !keys.some(key => key.toLowerCase() === unit.toLowerCase());
+    const options = keys.map(key => {
+        const selected = key.toLowerCase() === unit.toLowerCase();
+        return `<option value="${esc(selected ? unit : key)}" ${selected ? 'selected' : ''}>${esc(ws(key))}</option>`;
+    });
+    return `<select data-unit required>
+        <option value="">${esc(ws('chooseUnit'))}</option>
+        ${options.join('')}
+        <option value="__other" ${custom ? 'selected' : ''}>${esc(ws('otherUnit'))}</option>
+    </select>`;
+}
+
+function bindCustomUnit(row, unit) {
+    const picker = row.querySelector('[data-unit]');
+    const label = document.createElement('label');
+    label.textContent = ws('unitHint');
+    const input = document.createElement('input');
+    input.dataset.customUnit = '';
+    input.maxLength = 30;
+    input.required = true;
+    input.pattern = '.*\\p{L}.*';
+    input.value = picker.value === '__other' ? unit : '';
+    label.append(input);
+    picker.parentElement.after(label);
+    function update() {
+        const hidden = picker.value !== '__other';
+        label.hidden = hidden;
+        label.style.display = hidden ? 'none' : '';
+        input.hidden = hidden;
+        input.disabled = hidden;
+    }
+    picker.addEventListener('change', update);
+    update();
+}
 import {db} from '../firebase.js';
 import {collection,query,where,getDocsFromServer} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import {store} from '../store.js';
@@ -36,11 +76,43 @@ export function showYardEstimates({packageId,dialog,workshop}){
     }
  const view=v=>`<p><strong>${esc(v.content.title)}</strong> · ${esc(itUI(status(v.status)))} ${itUI("· revision")} ${v.revision}</p><p>${itUI("Customer:")} ${esc(v.content.customerName)}${v.content.validUntil?itUI(' · valid until ')+esc(v.content.validUntil):''}</p>${workshop ? workshopLines(v.content) : `<div style="overflow-x:auto"><table style="width:100%;text-align:left"><thead><tr><th>${itUI("Work / material")}</th><th>${itUI("Quantity")}</th><th>${itUI("Rate")}</th><th>${itUI("Amount")}</th></tr></thead><tbody>${v.content.lines.map(l=>`<tr><td>${esc(l.description)}<br><small>${esc(l.kind==='LABOUR'?itUI('Labour'):itUI('Material'))}</small></td><td>${esc(l.quantity)} ${esc(l.unit)}</td><td>${esc(money(Number(l.rate)*10**currencyDigits(v.content.currency),v.content.currency))}</td><td>${esc(money(l.amountMinor,v.content.currency))}</td></tr>`).join('')}</tbody></table></div>`}<p><strong>${itUI("Total excluding tax:")} ${esc(money(v.content.totalMinor,v.content.currency))}</strong></p><p style="white-space:pre-wrap">${esc(v.content.terms)}</p>${workshop ? `<p class="ys-note">${ws('costs')} · ${esc(money(v.content.costMinor,v.content.currency))}</p>` : ''}${v.shared ? `<p class="ys-note">${ws('recipient')} · ${esc(v.shared.recipient)} · ${esc(v.shared.method)} · ${esc(v.shared.sharedOn || date(v.shared.at))}</p>` : ''}${v.issuedAt?`<p class="ys-note">${itUI("Marked awaiting approval:")} ${esc(date(v.issuedAt))}</p>`:''}${v.decision?`<p>${itUI("Customer")} ${v.status==='APPROVED'?itUI('approval'):itUI('decline')} ${itUI("recorded:")} ${esc(v.decision.name)} · ${esc(itUI(v.decision.method.replaceAll('_',' ')))} · ${esc(v.decision.date)}</p><p style="white-space:pre-wrap">${esc(v.decision.notes)}</p><p class="ys-note">${itUI("Recorded by staff account")} ${esc(v.decision.recordedBy)} ${itUI("at")} ${esc(date(v.decision.recordedAt))}.</p>`:''}`;
  async function load(){if(loading)return;loading=true;sheet=dialog(heading,`<p role="status">${itUI("Loading estimates…")}</p>`);const loadingSheet=sheet;try{data=await call('getYardEstimates',{});if(!loadingSheet.isConnected||!active())return;show();}catch(e){if(loadingSheet.isConnected){loadingSheet.querySelector('.ys-sheet-body').innerHTML=`<p class="ys-error" role="alert"></p><button data-reload>${itUI("Retry")}</button>`;loadingSheet.querySelector('.ys-error').textContent=e.message;loadingSheet.querySelector('[data-reload]').onclick=()=>{loading=false;load();};}}finally{loading=false;}}
+    function sendControl(estimate) {
+        const expired = estimate.pending && Date.now() >= estimate.retryUntil;
+        const hint = data.recipient ? ws('sendHint') + ' ' + data.recipient : ws('missingMail');
+        return `<p class="ys-note" data-send-info role="status">${esc(expired ? ws('expiredSend') : estimate.pending ? ws('uncertain') + ' ' + data.recipient : hint)}</p>
+            <button type="button" class="mc-button mc-button--primary" data-send ${data.recipient && !expired ? '' : 'disabled'}>
+                ${ws('send')}
+            </button>`;
+    }
  function show(){
-  if(!active())return;sheet=dialog(heading,`<p><strong>${esc(data.boatName)}</strong> · ${esc(data.packageName)}</p><p class="ys-note">${workshop ? ws('fullScope') : itUI("Estimates exclude tax and are not invoices. Customer approval is recorded by staff; no email or customer link is sent. Approval does not change task status or launch readiness.")}</p>${data.truncated?`<p class="ys-notice">${itUI("Estimate history exceeds the loading limit.")}</p>`:''}${manager() && (!workshop || !data.estimates.length)?`<button data-new-estimate>${itUI("Create estimate")}</button>`:''}<p class="ys-form-error" role="status"></p>${data.estimates.sort((a,b)=>b.updatedAt-a.updatedAt).map(e=>{const v=latest(e);return `<article style="border-top:1px solid #536171;margin-top:16px;padding-top:12px">${view(v)}<p class="ys-note">${itUI("Reference:")} ${esc(e.id)} ${itUI("· updated")} ${esc(date(e.updatedAt))}</p>${manager()?`<div class="ys-actions">${v.status==='DRAFT'?`<button data-edit="${esc(e.id)}">${itUI("Edit draft")}</button><button data-action="ISSUE" data-id="${esc(e.id)}">${itUI("Mark awaiting approval")}</button>`:`<button data-action="REVISE" data-id="${esc(e.id)}">${itUI("Create revision")}</button>`}${workshop && v.issuedAt ? '<button class="mc-button mc-button--secondary" data-copy>' + ws('copy') + '</button>' : ''}${workshop && v.status==='AWAITING_APPROVAL' && !v.shared ? '<button class="mc-button mc-button--secondary" data-share>' + ws('share') + '</button>' : ''}${v.status==='AWAITING_APPROVAL' && (!workshop || v.shared)?`<button data-decision="APPROVE" data-id="${esc(e.id)}">${itUI("Record approval")}</button><button data-decision="DECLINE" data-id="${esc(e.id)}">${itUI("Record decline")}</button>`:''}</div>`:''}${e.versions.length>1?`<details><summary>${itUI("Previous revisions (")}${e.versions.length-1})</summary>${e.versions.slice(0,-1).reverse().map(view).join('<hr>')}</details>`:''}</article>`;}).join('')||`<p>${workshop ? '' : itUI("No estimates for this package.")}</p>`}`);
+  if(!active())return;sheet=dialog(heading,`<p><strong>${esc(data.boatName)}</strong> · ${esc(data.packageName)}</p><p class="ys-note">${workshop ? ws('fullScope') : itUI("Estimates exclude tax and are not invoices. Customer approval is recorded by staff; no email or customer link is sent. Approval does not change task status or launch readiness.")}</p>${data.truncated?`<p class="ys-notice">${itUI("Estimate history exceeds the loading limit.")}</p>`:''}${manager() && (!workshop || !data.estimates.length)?`<button data-new-estimate>${itUI("Create estimate")}</button>`:''}<p class="ys-form-error" role="status"></p>${data.estimates.sort((a,b)=>b.updatedAt-a.updatedAt).map(e=>{const v=latest(e);return `<article style="border-top:1px solid #536171;margin-top:16px;padding-top:12px">${view(v)}<p class="ys-note">${itUI("Reference:")} ${esc(e.id)} ${itUI("· updated")} ${esc(date(e.updatedAt))}</p>${manager()?`<div class="ys-actions">${v.status==='DRAFT'?`<button data-edit="${esc(e.id)}">${itUI("Edit draft")}</button>${workshop ? sendControl(e) : `<button data-action="ISSUE" data-id="${esc(e.id)}">${itUI("Mark awaiting approval")}</button>`}`:`<button data-action="REVISE" data-id="${esc(e.id)}">${itUI("Create revision")}</button>`}${workshop && v.issuedAt ? '<button class="mc-button mc-button--secondary" data-copy>' + ws('copy') + '</button>' : ''}${workshop && v.status==='AWAITING_APPROVAL' && !v.shared ? '<button class="mc-button mc-button--secondary" data-share>' + ws('share') + '</button>' : ''}${v.status==='AWAITING_APPROVAL' && (!workshop || v.shared)?`<button data-decision="APPROVE" data-id="${esc(e.id)}">${itUI("Record approval")}</button><button data-decision="DECLINE" data-id="${esc(e.id)}">${itUI("Record decline")}</button>`:''}</div>`:''}${e.versions.length>1?`<details><summary>${itUI("Previous revisions (")}${e.versions.length-1})</summary>${e.versions.slice(0,-1).reverse().map(view).join('<hr>')}</details>`:''}</article>`;}).join('')||`<p>${workshop ? '' : itUI("No estimates for this package.")}</p>`}`);
   if (workshop && data.estimates.length) {
       const estimate = data.estimates[0];
       const version = latest(estimate);
+      const send = sheet.querySelector('[data-send]');
+      if (send) {
+          const currentSheet = sheet;
+          const editButton = sheet.querySelector('[data-edit]');
+          if (estimate.pending) editButton.disabled = Date.now() < estimate.retryUntil;
+          send.onclick = async () => {
+              if (send.disabled || !manager() || !active()) return;
+              send.disabled = true;
+              editButton.disabled = true;
+              send.textContent = ws('sending');
+              try {
+                  await call('changeYardEstimate',{
+                      ...base(estimate,'SEND'),recipient:data.recipient,revision:version.revision
+                  });
+                  if (currentSheet.isConnected && active()) await load();
+              } catch (error) {
+                  if (!currentSheet.isConnected || !active()) return;
+                  currentSheet.querySelector('[data-send-info]').textContent = ws('uncertain') + ' ' + data.recipient;
+                  send.textContent = ws('send');
+                  send.disabled = false;
+                  editButton.disabled = !!estimate.pending || error.code === 'functions/unavailable';
+              }
+          };
+      }
       const share = sheet.querySelector('[data-share]');
       const copy = sheet.querySelector('[data-copy]');
       if (share) share.onclick = () => {
@@ -105,7 +177,7 @@ export function showYardEstimates({packageId,dialog,workshop}){
       f.elements.customer.options[0].remove();
       f.elements.customer.value = 'member';
   }
-  const lines=()=>[...host.children].map(el=>({...(workshop ? {unitCost:el.querySelector('[data-cost]').value} : {}),kind:el.querySelector('[data-kind]').value,description:el.querySelector('[data-description]').value,quantity:el.querySelector('[data-quantity]').value,unit:el.querySelector('[data-unit]').value,rate:el.querySelector('[data-rate]').value}));
+  const lines=()=>[...host.children].map(el=>({...(workshop ? {unitCost:el.querySelector('[data-cost]').value} : {}),kind:el.querySelector('[data-kind]').value,description:el.querySelector('[data-description]').value,quantity:el.querySelector('[data-quantity]').value,unit:el.querySelector('[data-custom-unit]:enabled, input[data-unit]')?.value ?? el.querySelector('[data-unit]').value,rate:el.querySelector('[data-rate]').value}));
   const total = () => {
       const currency = f.elements.currency.value;
       const amounts = lines();
@@ -121,7 +193,8 @@ export function showYardEstimates({packageId,dialog,workshop}){
           output.textContent = itUI('Enter quantities and rates to calculate the total.');
       }
   };
-  const row=(l={})=>{if(host.children.length>=50)return;const el=document.createElement('fieldset');el.style.minWidth='0';el.innerHTML=`<legend>${itUI("Estimate line")}</legend><label>${itUI("Category")}<select data-kind><option value="LABOUR">${itUI("Labour")}</option><option value="MATERIAL" ${l.kind==='MATERIAL'?'selected':''}>${itUI("Material")}</option></select></label><label>${itUI("Description")}<input data-description maxlength="200" required value="${esc(l.description||'')}"></label><label>${itUI("Quantity")}<input data-quantity type="number" step="0.01" min="0.01" max="1000000" required value="${esc(l.quantity||'1')}"></label><label>${itUI("Unit")}<input data-unit maxlength="30" required value="${esc(l.unit||itUI('hours'))}"></label><label>${itUI("Rate excluding tax")}<input data-rate type="number" step="${10 ** -currencyDigits(c.currency)}" min="0" max="1000000" required value="${esc(l.rate||'0')}"></label>${workshop ? `<label>${ws('unitCost')}<input data-cost type="number" step="${10 ** -currencyDigits(c.currency)}" min="0" max="1000000" value="${esc(l.unitCost || '')}"></label>` : ''}<button type="button" data-remove-line>${itUI("Remove line")}</button>`;el.querySelector('[data-remove-line]').onclick=()=>{el.remove();total();};host.append(el);};
+  const row=(l={})=>{if(host.children.length>=50)return;const el=document.createElement('fieldset');el.style.minWidth='0';el.innerHTML=`<legend>${itUI("Estimate line")}</legend><label>${itUI("Category")}<select data-kind><option value="LABOUR">${itUI("Labour")}</option><option value="MATERIAL" ${l.kind==='MATERIAL'?'selected':''}>${itUI("Material")}</option></select></label><label>${itUI("Description")}<input data-description maxlength="200" required value="${esc(l.description||'')}"></label><label>${itUI("Quantity")}<input data-quantity type="number" step="0.01" min="0.01" max="1000000" required value="${esc(l.quantity||'1')}"></label><label>${itUI("Unit")}${unitField(l.unit || '', workshop)}</label><label>${itUI("Rate excluding tax")}<input data-rate type="number" step="${10 ** -currencyDigits(c.currency)}" min="0" max="1000000" required value="${esc(l.rate||'0')}"></label>${workshop ? `<label>${ws('unitCost')}<input data-cost type="number" step="${10 ** -currencyDigits(c.currency)}" min="0" max="1000000" value="${esc(l.unitCost || '')}"></label>` : ''}<button type="button" data-remove-line>${itUI("Remove line")}</button>`;if (workshop) bindCustomUnit(el,l.unit || '');
+    el.querySelector('[data-remove-line]').onclick=()=>{el.remove();total();};host.append(el);};
   (c.lines.length?c.lines:[{}]).forEach(row);f.querySelector('[data-add-line]').onclick=()=>{row();total();};f.oninput=total;f.onchange=total;total();
   bind(f,()=>{if(!host.children.length)throw Error('Add at least one estimate line.');if(!f.elements.customer.value)throw Error('Select a customer.');return {...(e?base(e,'SAVE'):{action:'CREATE',estimateId:crypto.randomUUID()}),title:f.elements.title.value,customerName:f.elements.customer.value==='__saved'?c.customerName:customers.find(r=>r.docId===f.elements.customer.value)?.name||'',currency:f.elements.currency.value,validUntil:f.elements.validUntil.value,terms:f.elements.terms.value,lines:lines()};});
  }

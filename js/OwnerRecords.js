@@ -666,3 +666,60 @@ export function mountStaffQuotes(root, language, request, current, reload) {
         failure: reload
     });
 }
+
+export async function workshopReview(element, status, language, call, link) {
+    const tr = recordLabels(language);
+    const root = document.createElement('div');
+    root.className = 'private-records';
+    element.before(root);
+    let busy = false;
+    let active = true;
+    function clear() {
+        active = false;
+        root.replaceChildren();
+        status.textContent = '';
+    }
+    window.addEventListener('pagehide',clear,{once:true});
+    function failed() {
+        if (!active) return;
+        root.replaceChildren();
+        status.textContent = tr('workshopError');
+    }
+    async function decide(approve) {
+        if (busy || !active) return;
+        busy = true;
+        root.querySelectorAll('button').forEach(button => button.disabled = true);
+        try {
+            const {data} = await call({action:'DECIDE',link,approve});
+            if (!active) return;
+            root.replaceChildren();
+            status.textContent = tr(data.status === 'APPROVED' ? 'approved' : 'workshopDeclined');
+        } catch {
+            failed();
+        }
+    }
+    try {
+        const {data} = await call({action:'REVIEW',link});
+        if (!active) return;
+        status.textContent = '';
+        const card = add(root,'section','','private-card');
+        add(card,'h2',data.marina + ' · ' + data.job + ' · r' + data.revision);
+        add(card,'p',data.customer + ' · ' + data.boat);
+        add(card,'strong',data.title);
+        for (const line of data.lines) add(card,'p',line);
+        const total = tr('workshopTotal') + ' · ' + data.total;
+        add(card,'strong',total);
+        if (data.validUntil) add(card,'p',data.validUntil + ' UTC');
+        if (data.terms) add(card,'p',data.terms);
+        add(card,'p',tr('workshopScope'));
+        const actions = add(card,'div','','private-actions');
+        for (const approve of [true,false]) {
+            const title = tr(approve ? 'approve' : 'workshopDecline');
+            control(actions,title,() => promptBox(root,tr,title,[data.job,total,tr('workshopScope')],
+                () => decide(approve),!approve),approve ? 'mc-button mc-button--primary' : 'mc-button mc-button--destructive');
+        }
+    } catch {
+        failed();
+    }
+    return root;
+}

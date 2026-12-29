@@ -1,6 +1,6 @@
 import {attachEmailStatus} from './js/PortalEmailStatus.js';
 import {ownerCleaning} from './js/OwnerCleaning.js';
-import {privateOwnerPanel} from './js/OwnerRecords.js';
+import {privateOwnerPanel,workshopReview} from './js/OwnerRecords.js';
 import {recordLabels} from './js/OwnerRecordLabels.js';
 import {createGuestServicePanel} from './js/GuestBookingServices.js';
 import {ownerRenewals} from './js/RenewalView.js';
@@ -98,6 +98,26 @@ export async function checkMemberPortal(lang, waitFor, visits, verifyVisits) {
         await waitFor('.general-cleaning summary');
 
         const type = ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'color'];
+        const quoteCard = find('[data-quote-key] summary').closest('.private-card');
+        for (const approve of [true,false]) {
+            const result = document.createElement('p');
+            let decisions = 0;
+            const review = await workshopReview(element,result,lang,async request => {
+                if (request.action === 'REVIEW') return {data:{job:'WS-0001',marina:'Test',boat:'Shark',
+                    customer:'Sample',title:'Scope',lines:['Labour'],total:'AED 1,400',revision:1}};
+                verify(request.approve === approve && request.link === 'fixture','Workshop decision scope');
+                decisions++;
+                return {data:{status:approve ? 'APPROVED' : 'DECLINED'}};
+            },'fixture');
+            const card = review.querySelector('.private-card');
+            compare(card,quoteCard,'Workshop member estimate',[...type,'padding','borderRadius','backgroundColor']);
+            verify(card.textContent.includes('AED 1,400') && decisions === 0,'Review does not approve');
+            review.querySelectorAll('button')[approve ? 0 : 1].click();
+            review.querySelector('dialog button:last-child').click();
+            await Promise.resolve();
+            verify(decisions === 1 && !review.textContent && result.textContent === recordLabels(lang)(approve ? 'approved':'workshopDeclined'),'Member decision');
+            review.remove();
+        }
         verifyVisits(document);
         const menu = find('[data-quote-key] summary');
         const title = find('.general-cleaning summary');

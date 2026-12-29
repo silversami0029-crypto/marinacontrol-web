@@ -36,6 +36,12 @@ Acceptance requires seven-language desktop and narrow checks, shared styles, emp
 
 ## 8A.3 — Workshop estimates, costs and written approval
 
+Approval correction before invoicing — Workshop draft shows member email and one Send for approval button in YardEstimates, using the existing action row, primary button, YardDialog and Tasks close control. Reuse memberPortal sender, boat-service member shell and ServiceQuotes private card/actions. Preview: member sees job, vessel, revision, charges, terms and total, then Approve or Decline. Email a customer-only PDF and revision-specific private link. Lock prices, record successful handoff in Communication History and expose delivery errors without claiming success. Verify retries, tenant and recipient binding, expiry, superseded and duplicate decisions, restricted internal costs, no accidental sends, legacy manual records and unchanged Yard flow. Test only with local mocks and emulator.
+
+Workshop Unit correction — use the AddInventorySheet unit selector pattern with YardEstimates Category control styling. Explain Job, Each, Hours and Lot in options, preserve custom units via Other and flag numeric entries without changing saved records. Verify blank, selected, custom and existing draft states, amounts and unchanged Yard input. Keep YardDialog header, Tasks sheetCloseButton, totals and footer unchanged.
+
+Verification follow-up — use the Tasks menu sheetCloseButton as the browser reference for Equipment, Inventory, Document, Workshop work assignment and Yard/Workshop estimate sheets. Verify populated WS-0001 example rows against labelled values, AED 935 costs and AED 1,650 selling total in a simulated draft. Leave production data unchanged.
+
 Visual correction — match the Task menu close button in work assignments and Yard/Workshop estimates. Separate description, quantity, unit, internal cost, rate and amount without overlap at both widths. Preserve drafts and financial logic.
 
 Confirmed decision — one written approval covers the full job, including diagnostic work. No separate inspection authorisation. Scheduling remains possible before approval. Gate Staff Work start and completion and direct task completion on the current approved revision. Estimates use the existing YardEstimates editor, Yard Storage dialog and revision transitions. Include private estimated unit costs separately from sell rates. Actuals and invoice creation remain in 8A.4.
@@ -46,7 +52,7 @@ Agreed currency rule for 8A.3 and 8A.4 — reuse catalogue and service request b
 
 Open Operations → Workshop → job → Estimate. Reuse the Yard estimate sheet, revision history and labour/material entry patterns. Populate the member, boat and job from the existing record. Keep internal costs separate from member prices. Show currency, quantities, units, rates, line amounts, total, validity and terms. Confirm the billing currency and rounding before issuing. Never inherit the Yard GBP default.
 
-1. Save a draft. Issue locks that revision. Provide a member-facing copy for staff to share externally. Record when, how and with whom it was shared. Issuing alone does not mean delivered. No automatic sending.
+1. Send for approval replaces manual issue on Workshop drafts. Preserve the manual workflow for previously issued estimates. Record the recipient, date and method on provider acceptance. Inbox receipt remains unverified.
 2. Staff record approval or decline against the exact issued revision. Capture the decision maker, date, channel, written evidence reference, staff identity and recording time. A verbal discussion cannot authorise repairs. Retain previous decisions. Revisions restart in draft. Expired, declined or superseded estimates cannot authorise new work.
 3. Require written approval for the scope before work starts. Assignment, scheduling and Staff Work completion are not authorisation. Preserve existing job and task history.
 4. Verify pricing, correct currency precision, cross-marina and role isolation, stale or duplicate decisions, revisions, expiry, concurrent updates, blocked starts and no accidental invoice, stock movement or outbound message. Compare the shared Yard controls and decision sheet at both widths in all languages.
@@ -54,7 +60,7 @@ Open Operations → Workshop → job → Estimate. Reuse the Yard estimate sheet
 ## 8A.4–8B — Later Workshop phases
 
 - 8A.4 — Reconcile actual labour and materials against authorised scope. Obtain written approval for extras before doing them. Prepare a member invoice linked to job, approved revision, member and vessel. Prevent duplicate billing. Track payment and outstanding balances. Include Workshop revenue once.
-- 8A.5 — Member Portal requests and self-service decisions against the same revisions and audit history.
+- 8A.5 — Member Portal requests and signed-in estimate history. Private email decision links are covered by 8A.3.
 - 8A.6 — Link Workshop history from 360° Client View.
 - 8B — Before designing external operator support, decide who issues invoices, collects payment and receives revenue. Determine whether the marina pays the operator, the operator bills directly, or a commission or referral arrangement applies. Do not assume a commercial agreement for Khimji Rhamdas at Bandar Al Rowdha.
 
