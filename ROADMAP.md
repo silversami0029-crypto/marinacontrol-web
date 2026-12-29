@@ -36,6 +36,8 @@ Acceptance requires seven-language desktop and narrow checks, shared styles, emp
 
 ## 8A.3 — Workshop estimates, costs and written approval
 
+Local regression coverage — Workshop estimate title must match Yard on first open, including slow CSS delivery at 390 and 1366 in seven languages. Keep YardDialog header, close, controls, totals, footer and all existing comparisons. Require the stylesheet to be applied before sampling the first draft.
+
 Approval correction before invoicing — Workshop draft shows member email and one Send for approval button in YardEstimates, using the existing action row, primary button, YardDialog and Tasks close control. Reuse memberPortal sender, boat-service member shell and ServiceQuotes private card/actions. Preview: member sees job, vessel, revision, charges, terms and total, then Approve or Decline. Email a customer-only PDF and revision-specific private link. Lock prices, record successful handoff in Communication History and expose delivery errors without claiming success. Verify retries, tenant and recipient binding, expiry, superseded and duplicate decisions, restricted internal costs, no accidental sends, legacy manual records and unchanged Yard flow. Test only with local mocks and emulator.
 
 Workshop Unit correction — use the AddInventorySheet unit selector pattern with YardEstimates Category control styling. Explain Job, Each, Hours and Lot in options, preserve custom units via Other and flag numeric entries without changing saved records. Verify blank, selected, custom and existing draft states, amounts and unchanged Yard input. Keep YardDialog header, Tasks sheetCloseButton, totals and footer unchanged.

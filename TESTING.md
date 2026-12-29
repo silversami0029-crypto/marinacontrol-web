@@ -2,6 +2,8 @@
 
 ### 8A.3 Workshop estimates — local verification
 
+- Release stopped on Italian 390 Workshop Yard reference [name=title]. With a 180 ms stylesheet delay the isolated previous build failed the new first-draft stylesheet readiness assertion in 14/14 cases. This reproduces early rendering, not the exact original computed property difference. The fix loads yard-storage.css in index.html. Both local npm test runs retained the delay and original comparisons and passed all 42 cases (22,729 general, 2,072 portal, 140 Staff Work checks each). No deployment performed.
+
 - Send for approval (local). The isolated old issue branch failed on missing data-send in all 14 language/width cases. Both final npm test runs passed 22,715 general, 2,072 member portal and 140 Staff Work checks. Mock browser tests cover one dispatch on double click, missing email, expired retry recovery, legacy manual sharing, direct private-card style comparison with Services, read-only opening, approve and decline. The member fixture mounts the component, not a real emailed URL.
 - Functions npm run build and offline memberPortal.cjs passed. The demo Firestore emulator ran workshop.cjs and workshop-rules.cjs against both rule sets. Simulated provider failure and retry produced identical mail bodies and idempotency keys, a PDF signature, recipient checks, single decision under concurrency, rejection after email or revision change and expiry, history writes, decline and recovery after retry timeout. Permission denials in negative rule tests were expected. Provider acceptance is distinct from delivery. No live sender, real member, hosted routing, PDF visual inspection, or production writes tested. Release pending.
 

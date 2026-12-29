@@ -218,6 +218,9 @@ const server = http.createServer(async (request, response) => {
             `);
         }
         if (name === 'mock.js') return send('text/javascript', 'export const getFunctions=()=>({}),httpsCallable=(app,name)=>args=>window.mock(args,name);');
+        if (name === 'css/yard-storage.css') {
+            return setTimeout(() => send('text/css',read(name)), 180);
+        }
         if (/^css\/[a-zA-Z0-9.-]+\.css$/.test(name)) return send('text/css',read(name));
         if (/^js\/((screens|ui|util|models)\/)?[a-zA-Z0-9.-]+\.js$/.test(name)) {
             const code = read(name).replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-functions\.js/g, prefix + 'mock.js')

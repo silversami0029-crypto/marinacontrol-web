@@ -167,13 +167,6 @@ export function mountWorkshop() {
         update(job.estimateStatus === 'APPROVED');
         find('[data-ws=estimate]').onclick = () => {
             if (!current()) return;
-            const href = new URL('../../css/yard-storage.css',import.meta.url).href;
-            if (![...document.styleSheets].some(style => style.href === href)) {
-                const css = document.createElement('link');
-                css.rel = 'stylesheet';
-                css.href = href;
-                document.head.append(css);
-            }
             let close;
             let unsubscribe;
             const active = () => approval.isConnected && current();

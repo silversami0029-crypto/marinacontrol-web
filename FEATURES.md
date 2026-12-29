@@ -1,6 +1,6 @@
 # MarinaControl feature register
 
-Workshop estimate editor (local only) — Operations → Workshop → job → Estimate → Edit draft. Unit uses the Category selector style with Job, Each, Hours, Lot and Other. Custom units must contain a letter. Existing values remain on file until staff edit and save. No changes to Yard units, amounts, issued copies or backend validation. See TESTING.md for browser evidence.
+Workshop estimate editor (local only) — index.html loads the shared Yard stylesheet before opening Workshop estimates, including the first draft. Operations → Workshop → job → Estimate → Edit draft. Unit uses the Category selector style with Job, Each, Hours, Lot and Other. Custom units must contain a letter. Existing values remain on file until staff edit and save. No changes to Yard units, amounts, issued copies or backend validation. See TESTING.md for browser evidence.
 
 Workshop visual correction (local only) — work assignment and Yard estimate sheets reuse Task menu close controls. Workshop estimate details label quantity, unit, internal unit cost, selling rate and amount individually. All six close controls and a simulated four-line AED draft passed local browser comparisons. Existing draft data is unchanged. See TESTING.md.
 

@@ -272,6 +272,8 @@ export async function checkWorkshop({viewer,root,waitFor,check,filterFile,worksh
     estimateButton.click();
     (await waitFor('[data-new-estimate]')).click();
     const draftForm = await waitFor('[data-estimate-form]');
+    const yardStyle = document.querySelector('link[href$="css/yard-storage.css"]');
+    verify(yardStyle?.sheet?.cssRules.length && !yardStyle.disabled,'Yard stylesheet applied before first draft');
     const unitPicker = draftForm.querySelector('select[data-unit]');
     verify(unitPicker && unitPicker.required && !unitPicker.value &&
         helpStyles(unitPicker) === helpStyles(draftForm.querySelector('[data-kind]')),'Unit matches Category');
