@@ -178,15 +178,16 @@ export function mountInvoiceScreen() {
     m.showAddInvoiceSheet({ customerId: urlCustomerId || 0 });
   });
 
-  const cleaning = params.has('cleaning');
-  const visitId = params.get(cleaning ? 'cleaning' : 'visit');
+  const source = params.has('workshop') ? 'workshop' : params.has('cleaning') ? 'cleaning' : 'visit';
+  const sourceField = {workshop: 'workshopJobId', cleaning: 'boatServiceRequestId', visit: 'ownerServiceQuoteId'}[source];
+  const visitId = params.get(source);
   if (visitId) {
       document.getElementById('ivList').dataset.visit = visitId;
       document.getElementById('ivFabAdd').style.display = 'none';
       document.getElementById('ivSearchToggle').style.display = 'none';
       document.querySelector('#ivHeader .eq-pill').textContent = tr('Invoice Details');
   }
-  subscribeToInvoices(urlCustomerId, visitId, cleaning);
+  subscribeToInvoices(urlCustomerId, visitId, sourceField);
 }
 
 async function showMonthPicker() {
@@ -262,7 +263,7 @@ async function showMonthPicker() {
   sheet.querySelector('#ivMonthClose').addEventListener('click', close);
 }
 
-function subscribeToInvoices(urlCustomerId, visitId, cleaning) {
+function subscribeToInvoices(urlCustomerId, visitId, sourceField) {
   const clientId = Number(store.activeClientId);
   if (!clientId) {
     document.getElementById('ivList').innerHTML =
@@ -314,6 +315,7 @@ function subscribeToInvoices(urlCustomerId, visitId, cleaning) {
           currency: savedCurrency(data.currency),
           berthingBookingUuid: data.berthingBookingUuid || null,
           bookingServiceId: data.bookingServiceId || null,
+          workshopJobId: data.workshopJobId || null,
           ownerServiceQuoteId: data.ownerServiceQuoteId || null,
           boatServiceRequestId: data.boatServiceRequestId || null,
           yardPackageId:data.yardPackageId||null,
@@ -326,7 +328,7 @@ function subscribeToInvoices(urlCustomerId, visitId, cleaning) {
         };
       })
       .filter(inv => !urlCustomerId || inv.customerId === urlCustomerId)
-      .filter(inv => !visitId || (cleaning ? inv.boatServiceRequestId : inv.ownerServiceQuoteId) === visitId)
+      .filter(inv => !visitId || inv[sourceField] === visitId)
       .sort((a, b) => (b.createdAt || b.issueDate) - (a.createdAt || a.issueDate) || b.id - a.id);
 
     paintSummary();

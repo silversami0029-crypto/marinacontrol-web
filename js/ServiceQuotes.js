@@ -24,6 +24,16 @@ const jobLabels = {
     dueDay: ['Due date', 'Échéance', 'Vencimiento', 'Scadenza', 'Vade tarihi', 'Ημερομηνία λήξης', 'تاريخ الاستحقاق'],
     billVisit: ['Issue invoice', 'Facturer', 'Facturar', 'Emetti fattura', 'Fatura kes', 'Έκδοση', 'إصدار الفاتورة'],
     viewVisit: ['View invoice', 'Voir la facture', 'Ver factura', 'Vedi fattura', 'Faturayı aç', 'Προβολή', 'عرض الفاتورة'],
+    actualCost: ['Actual unit cost', 'Coût unitaire réel', 'Coste unitario real', 'Costo unitario effettivo', 'Gerçek birim maliyet', 'Πραγματικό κόστος μονάδας', 'التكلفة الفعلية للوحدة'],
+    confirmWorkshop: [
+        'Confirm the completed quantities match the approved estimate. Check tax and any previous manual billing before issuing.',
+        'Confirmez les quantités réalisées par rapport au devis approuvé. Vérifiez les taxes et toute facturation manuelle antérieure.',
+        'Confirma que las cantidades coinciden con el presupuesto aprobado. Revisa impuestos y facturas manuales previas.',
+        'Conferma che le quantità corrispondono al preventivo approvato. Verifica imposte ed eventuali fatture manuali precedenti.',
+        'Miktarların onaylı teklifle eşleştiğini doğrulayın. Vergiyi ve önceki manuel faturaları kontrol edin.',
+        'Επιβεβαιώστε ότι οι ποσότητες συμφωνούν με την εγκεκριμένη προσφορά. Ελέγξτε φόρους και τυχόν προηγούμενη τιμολόγηση.',
+        'تأكد من مطابقة الكميات المنجزة للتقدير المعتمد. تحقق من الضرائب وأي فواتير يدوية سابقة.'
+    ],
     reviewBilling: [
         'Confirm the customer, total and tax treatment. Check that this visit has not already been billed manually.',
         'Vérifiez le client, le total et les taxes. Confirmez que cette intervention n’a pas déjà été facturée manuellement.',
@@ -295,27 +305,50 @@ export function serviceQuotes(options) {
         visitBilling(card, {...row, id: row.reference, service: row}, description, true);
     }
 
+    function workshopBilling(job, data) {
+        section.hidden = false;
+        const {finance, pricing, revision} = data;
+        financialLine(content, finance.financialStatus);
+        if (!pricing && !finance.invoiceNumber) return;
+        const service = pricing ? {
+            currency: pricing.currency,
+            digits: new Intl.NumberFormat(language, {style:'currency', currency:pricing.currency}).resolvedOptions().maximumFractionDigits
+        } : {};
+        if (pricing) add(content, 'strong', common('workshopTotal') + ' · ' + money(service, pricing.totalMinor));
+        visitBilling(content, {
+            ...finance, id: job.jobId, workshop: true, pricing, revision, service,
+            owner: job.memberName, boatId: job.boatId, quote: {total: pricing?.totalMinor}
+        }, job.reference + ' · ' + job.boatName);
+    }
+
     function visitBilling(card, row, description, cleaning = false) {
         if (row.financialStatus === 'review') return;
         if (row.invoiceNumber) {
             add(card, 'strong', tr('invoiceNumber') + ' · ' + row.invoiceNumber);
             const actions = add(card, 'div', '', 'private-actions');
             const view = control(actions, tr('viewVisit'), () => {
-                if (current()) location.hash = '#/invoices?' + (cleaning ? 'cleaning=' : 'visit=') + encodeURIComponent(row.id);
+                if (current()) location.hash = '#/invoices?' + (row.workshop ? 'workshop=' : cleaning ? 'cleaning=' : 'visit=') + encodeURIComponent(row.id);
             }, 'mc-button');
             view.dataset.action = 'invoice';
             return;
         }
-        if (!row.owner || !row.scopeKey || (!cleaning && !row.quote.total)) return;
+        if (!row.owner || (!row.workshop && !row.scopeKey) || (!cleaning && !row.quote.total)) return;
         const operationId = crypto.randomUUID();
         const form = editor(card, 'prepareVisit', fields => {
             const dates = [fields.issueDay, fields.dueDay].map(day => renewalDate(day, language));
             const total = cleaning ? Math.round(Number(fields.charge) * 10 ** row.digits) : row.quote.total;
             const review = [row.owner, description, money(row.service, total),
                 fields.invoiceNumber, tr('issueDay') + ' · ' + dates[0], tr('dueDay') + ' · ' + dates[1],
-                tr('reviewBilling')];
+                tr(row.workshop ? 'confirmWorkshop' : 'reviewBilling')];
             promptBox(root, common, tr('billVisit'), review, () => {
                 if (!card.isConnected) return;
+                if (row.workshop) {
+                    const costs = row.pricing.lines.map((_, index) => fields['cost' + index]);
+                    return save('ISSUE_VISIT_INVOICE', {
+                        operationId, reviewed:true, revision:row.revision, total, costs, currency:row.service.currency,
+                        invoiceNumber:fields.invoiceNumber, issueDay:fields.issueDay, dueDay:fields.dueDay
+                    });
+                }
                 save('ISSUE_VISIT_INVOICE', {
                     ...fields, operationId, reviewed: true, id: row.id, revision: row.revision,
                     boatId: row.boatId, scopeKey: row.scopeKey, total, cleaning,
@@ -329,6 +362,17 @@ export function serviceQuotes(options) {
             charge.parentElement.firstChild.textContent = tr('total') + ' · ' + row.currency + ' *';
             charge.min = charge.step = String(1 / 10 ** row.digits);
             charge.max = String(999999999 / 10 ** row.digits);
+        }
+        if (row.workshop) {
+            row.pricing.lines.forEach((line, index) => {
+                add(form, 'strong', line.description + ' · ' + line.quantity + ' ' + line.unit + ' · ' + money(row.service, line.amountMinor));
+                const cost = field(form, 'actualCost', 'number', true);
+                cost.name = 'cost' + index;
+                cost.min = '0';
+                cost.max = '1000000';
+                cost.step = String(1 / 10 ** row.service.digits);
+                cost.value = line.unitCost || '';
+            });
         }
         const number = field(form, 'invoiceNumber', 'text', true);
         number.maxLength = 100;
@@ -610,5 +654,5 @@ export function serviceQuotes(options) {
         }
     }
 
-    return {refresh, clear, render, cleaningBilling, title: tr('title')};
+    return {refresh, clear, render, cleaningBilling, workshopBilling, title: tr('title')};
 }

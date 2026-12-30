@@ -6,6 +6,7 @@ import {esc} from '../utils.js';
 import {choiceLabel} from '../CatalogueChoices.js';
 import {searchable} from '../ui/SearchableRecord.js';
 import {showAssignmentSheet} from './DocumentWorkSheet.js';
+import {mountStaffQuotes} from '../OwnerRecords.js';
 import {stageLabel} from '../util/StaffWorkApi.js';
 import {workshopText as text} from './WorkshopLabels.js';
 import {yardDialog} from '../ui/YardDialog.js';
@@ -17,7 +18,7 @@ const categories = ['Engineering','Electrical','Maintenance','Boatyard','Cleanin
 const category = value => value === 'Other' ? t('Other') : choiceLabel('category', value, getLanguage());
 const date = value => new Date(value).toLocaleString(getLocale(), {dateStyle:'medium', timeStyle:'short'});
 const day = value => new Date(value + 'T00:00:00').toLocaleDateString(getLocale(), {dateStyle:'medium'});
-const status = job => text(job.status === 'SCHEDULED' ? 'scheduled' : 'requested');
+const status = job => job.status === 'COMPLETED' ? t(stageLabel('COMPLETED')) : text(job.status === 'SCHEDULED' ? 'scheduled' : 'requested');
 
 export function mountWorkshop() {
     const screen = document.getElementById('screen');
@@ -113,11 +114,13 @@ export function mountWorkshop() {
             panel(`<div class="c360-card">${text('off')}</div>`, settings + controls);
             return;
         }
+        const completed = jobs.filter(job => job.status === 'COMPLETED').length;
         const scheduled = jobs.filter(job => job.status === 'SCHEDULED').length;
         panel(`<div class="c360-card">
             <div class="ws-bar">
-                <h2 class="c360-card-title c360-card-title-accent">${text('requested')} · ${jobs.length - scheduled}
-                    <span data-scheduled> / ${text('scheduled')} · ${scheduled}</span></h2>
+                <h2 class="c360-card-title c360-card-title-accent">${text('requested')} · ${jobs.length - scheduled - completed}
+                    <span data-scheduled> / ${text('scheduled')} · ${scheduled}</span>
+                    ${completed ? ' / ' + esc(t(stageLabel('COMPLETED'))) + ' · ' + completed : ''}</h2>
                 <input class="add-input" type="search" aria-label="${text('search')}" placeholder="${text('search')}">
             </div>
             <div data-jobs></div>
@@ -209,7 +212,7 @@ export function mountWorkshop() {
             const crew = data.crew.map(row => row.docId ? row : {...row,docId:row.key,linked:true});
             host.innerHTML = `<div class="ws-bar">
                 <h2 class="c360-card-title">${text('items')} · ${items.length}</h2>
-                ${crew.length ? '<button type="button" class="mc-button mc-button--primary" data-add-item>' + text('addItem') + '</button>' : ''}
+                ${job.status !== 'COMPLETED' && crew.length ? '<button type="button" class="mc-button mc-button--primary" data-add-item>' + text('addItem') + '</button>' : ''}
             </div>
             ${crew.length ? '' : '<p data-no-crew>' + text('noCrew') + '</p>'}
 
@@ -220,6 +223,24 @@ export function mountWorkshop() {
                         ${day(item.startDate)} → ${day(item.dueDate)}</div>
                     <div class="ws-description">${esc(item.instructions.replace(/^\d{4}-\d\d-\d\d → \d{4}-\d\d-\d\d\n/,''))}</div>
                 </div></article>`).join('') || '<p>' + text('emptyPlan') + '</p>'}`;
+            if (data.finance) {
+                const billing = document.createElement('section');
+                billing.className = 'private-records';
+                billing.dataset.workshopBilling = '';
+                host.before(billing);
+                const active = () => billing.isConnected && current();
+                const issue = async (action, fields) => {
+                    if (!active() || action !== 'ISSUE_VISIT_INVOICE') throw Error('Unavailable');
+                    await call({...fields, action:'INVOICE', jobId:job.jobId, clientId, version});
+                };
+                const reload = error => {
+                    if (!active()) return;
+                    if (error) return load();
+                    job.status = 'COMPLETED';
+                    showJob(job);
+                };
+                mountStaffQuotes(billing, getLanguage(), issue, active, reload).workshopBilling(job, data);
+            }
             const add = find('[data-add-item]');
             if (add) add.onclick = () => {
                 if (!current()) return;

@@ -1,5 +1,13 @@
 # MarinaControl verification history
 
+### 8A.4 — Workshop billing, local only
+
+- WS-0001 read-only check showed a completed task and Staff Work with matching reciprocal links but no workshopJobId on the work copy. Logging API returned 429. npm run build, node test/staffWorkList.cjs and demo-mc-workshop Firestore emulator test/workshop.cjs passed. Missing work ID with intact task links enabled billing. Conflicting job and mismatched task pointer were rejected. Reassignment preservation inspected in source, not exercised live. Backend only, pending release.
+
+- Two final npm test runs passed in Chrome (seven languages at 390 and 1366 px), each 22,715 general, 2,114 portal and 140 Staff Work checks. Mock Job → pending completion → reviewed lines → confirmation → issue → View invoice → Finance displayed the matching WS-0001 invoice and excluded the unrelated invoice. Tested pending and paid report summaries. An isolated previous Workshop screen failed the pending completion check at both English widths. Reused the service invoice form directly. Independent pixel comparison of all billing fields remains open.
+- npm run build initially failed on estimate typing, corrected. Updated the empty PLAN fixture to expect pending completion. Firebase demo-mc-workshop Firestore emulator and functions/test/workshop.cjs passed including no early billing, denied staff access, changed currency/revision/total, concurrent retry, single invoice, paid status, member isolation and retained completed history. Completed work and paid state were seeded in the emulator. node test/memberPortal.cjs passed for service billing.
+- No live data or payments, external accounting, offline recovery or delivery tested. No release. Changed quantities and extra tax are outside this local matching-scope path. Confirm the billing policy before using it on differing work.
+
 ### Phase 6A — branded private link replacement
 
 The transaction mock now rejects reads after writes. After correcting a duplicate test variable, the previous admin replacement failed in initialisePortalBrand. Moved branding before old token deletion. Firebase npm run build passed and node test/memberPortal.cjs passed twice for missing and existing branding, old token invalidation and stale expiry rejection. Local mocks only. No live replacement or deployment.

@@ -1,3 +1,4 @@
+import {workshopText} from './WorkshopLabels.js';
 import {getLanguage, getLocale, t} from '../i18n.js';
 import {choiceLabel} from '../CatalogueChoices.js';
 import {currencyTotals, money} from '../util/BillingCurrency.js';
@@ -75,9 +76,9 @@ export function memberRevenue(clientId, invoices, balances, desk, inRange) {
 
     for (const invoice of invoices) {
         if (invoice.clientId !== clientId || invoice.bookingServiceId) continue;
-        const id = invoice.ownerServiceQuoteId || invoice.boatServiceRequestId;
+        const id = invoice.ownerServiceQuoteId || invoice.boatServiceRequestId || invoice.workshopJobId;
         if (!id || invoice.archived || invoice.deleted || invoice.draft || invoice.isDraft) continue;
-        const key = (invoice.ownerServiceQuoteId ? 'visit:' : 'clean:') + id;
+        const key = (invoice.workshopJobId ? 'workshop:' : invoice.ownerServiceQuoteId ? 'visit:' : 'clean:') + id;
         linked.add(key);
         if (!inRange(invoice.issueDate) || !['PAID', 'PARTIALLY_PAID', 'PENDING', 'OVERDUE'].includes(invoice.status)) continue;
         const saved = balances.get(invoice._docId);
@@ -98,7 +99,7 @@ export function memberRevenue(clientId, invoices, balances, desk, inRange) {
             const target = invoice.serviceFrequency && invoice.serviceFrequency !== 'once' ? recurring : once;
             target.push(paid);
         }
-        const category = invoice.serviceCategory || (invoice.boatServiceRequestId ? 'Cleaning' : 'Other');
+        const category = invoice.workshopJobId ? 'Workshop' : invoice.serviceCategory || (invoice.boatServiceRequestId ? 'Cleaning' : 'Other');
         for (const group of groups(invoice, category)) {
             if (paid.amount) group.received.push(paid);
             if (due.amount) group.outstanding.push(due);
@@ -130,7 +131,7 @@ export function memberRevenue(clientId, invoices, balances, desk, inRange) {
     }
     function breakdown(map) {
         return [...map].map(([key, group]) => [
-            group.name || choiceLabel('category', key, getLanguage()),
+            group.name || (key === 'Workshop' ? workshopText('title') : choiceLabel('category', key, getLanguage())),
             formatted(group.received), formatted(group.outstanding), awaiting(group)
         ]).sort((a, b) => a[0].localeCompare(b[0], getLocale()));
     }

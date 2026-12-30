@@ -76,7 +76,7 @@ export async function checkWorkshop({viewer,root,waitFor,check,filterFile,worksh
             jobs.push({...payload,jobId:payload.requestId,reference:'WS-0001',boatName:'Shark',memberName:'Sarah',createdAt:1810000000000});
             return {data:jobs[0]};
         }
-        if (payload.action === 'PLAN') return {data:{items,crew}};
+        if (payload.action === 'PLAN') return {data:{items,crew,finance:{financialStatus:'unfinished'}}};
         if (payload.action === 'ASSIGN') {
             verify(payload.jobId === first.requestId && payload.crewKey === 'c','assignment scope');
             verify(payload.priority === 'HIGH','priority chosen');
@@ -237,6 +237,7 @@ export async function checkWorkshop({viewer,root,waitFor,check,filterFile,worksh
     verify(items.length === 1 && item.textContent.includes(day) && item.textContent.includes('Alex') &&
         item.textContent.includes('Inspect mounts') && item.textContent.includes('Check bolts'),'scheduled details');
     verify(helpStyles(item.querySelector('.ws-description')) === helpStyles(find('article .ws-description')),'instructions style');
+    verify(find('[data-financial=unfinished]') && !find('[name=invoiceNumber]'),'no premature invoice');
     check(board(),'Workshop scheduled');
     const estimateButton = find('[data-ws=estimate]');
     verify(estimateButton && find('[data-approval]').textContent,'full-job estimate entry');
@@ -444,6 +445,66 @@ export async function checkWorkshop({viewer,root,waitFor,check,filterFile,worksh
     find('[data-ref]').click();
     find('[data-ws=back]').click();
     verify(find('[type=search]').value === 'sarah','retain query');
+    let billed;
+    window.mock = async (payload,name) => {
+        if (payload.action === 'PLAN') return {data:{
+            items:items.map(item => ({...item,stage:'COMPLETED'})),crew,revision:1,
+            finance:billed ? {financialStatus:'invoiced',invoiceNumber:billed.invoiceNumber} : {financialStatus:'awaiting'},
+            pricing:billed ? null : {currency:'AED',totalMinor:140000,lines:[
+                {description:'Inspection',quantity:'2',unit:'Job',amountMinor:140000,unitCost:'100'}
+            ]}
+        }};
+        if (payload.action === 'INVOICE') {
+            billed = payload;
+            return {data:{invoiceNumber:payload.invoiceNumber}};
+        }
+        return oldMock(payload,name);
+    };
+    find('[data-ref]').click();
+    const billingForm = await waitFor('[data-workshop-billing] form');
+    billingForm.closest('details').open = true;
+    verify(billingForm.elements.cost0.value === '100' && billingForm.elements.invoiceNumber.required,'cost and invoice fields');
+    billingForm.elements.dueDay.value = billingForm.elements.issueDay.value;
+    billingForm.requestSubmit();
+    const confirmBilling = await waitFor('[data-workshop-billing] dialog .private-main');
+    verify(!billed && confirmBilling.closest('dialog').textContent.includes('WS-0001'),'confirm before issuing');
+    confirmBilling.click();
+    const viewBill = await waitFor('[data-workshop-billing] [data-action=invoice]');
+    verify(billed.total === 140000 && billed.currency === 'AED' && billed.jobId === first.requestId &&
+        billed.costs[0] === '100' && !find('[name=invoiceNumber]') && !find('[data-add-item]'),'one approved invoice');
+    verify(viewBill.clientWidth > 0 && viewBill.scrollWidth <= viewBill.clientWidth + 1,'view invoice clips');
+    check(board(),'Workshop billed');
+    const previousUrl = location.href;
+    const previousDocs = window.reportDocs;
+    const previousReport = window.reportUpdate;
+    const invoices = await import('./js/screens/InvoiceScreen.js');
+    const invoice = {
+        clientId:5, customerId:1, boatId:7, boatName:'Shark', clientName:'Sarah', invoiceNumber:billed.invoiceNumber,
+        issueDate:Date.now(),dueDate:Date.now(),amount:1400,currency:'AED',status:'PENDING',
+        description:'Workshop · WS-0001',workshopJobId:billed.jobId
+    };
+    window.reportDocs = query => ({docs:query.name === 'invoices' ? [
+        {id:'5_1',data:()=>({...invoice,id:1})},
+        {id:'5_2',data:()=>({...invoice,id:2,invoiceNumber:'Berth',workshopJobId:null})}
+    ] : []});
+    viewBill.click();
+    verify(location.hash === '#/invoices?workshop=' + billed.jobId,'Finance job route');
+    invoices.mountInvoiceScreen();
+    const number = await waitFor('#ivList .iv-number');
+    verify(number.textContent === billed.invoiceNumber && root.querySelectorAll('.iv-number').length === 1 &&
+        find('.iv-description').textContent.includes('WS-0001') && find('.iv-pay-btn'),'Finance linked invoice');
+    const {memberRevenue} = await import('./js/screens/MemberRevenue.js');
+    const desk = {clientId:5,requests:[],rows:[]};
+    const revenue = row => memberRevenue(5,[row],new Map(),desk,()=>true);
+    const outstanding = revenue(invoice).summary[1][1];
+    const paid = revenue({...invoice,status:'PAID'});
+    verify(outstanding !== '—' && paid.summary[0][1] === outstanding && paid.groups[0][1].length === 1,
+        'workshop revenue counted once');
+    invoices.unmountInvoiceScreen();
+    history.replaceState(null,'',previousUrl);
+    window.reportDocs = previousDocs;
+    window.reportUpdate = previousReport;
+    window.mock = oldMock;
     const pending = mountWorkshop();
     verify(find('[role=status]'),'loading');
     viewer.activeClientId = 9;

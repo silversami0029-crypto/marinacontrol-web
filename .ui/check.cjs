@@ -187,6 +187,7 @@ const server = http.createServer(async (request, response) => {
         }
         if (name === 'js/store.js') return send('text/javascript', "export const store={marinas:[],activeRole:'admin',activeClientId:5,activeMarina:{},authUser:{uid:'demo'},subscribe:()=>()=>{}}");
         if (name === 'js/db.js') return send('text/javascript', 'export const assignCustomerToBoat=()=>{throw Error()},getMyMarinas=async()=>[],listenForBookingRequests=(id,next)=>window.listenBookings(id,next);');
+        if (name === 'js/components/InvoiceHelpDialog.js') return send('text/javascript', read(name));
         if (name === 'js/components/AssignCustomerSheet.js') return send('text/javascript', read(name));
         if (name === 'js/screens/BookingServices.js') return send('text/javascript','export const showBookingServices=()=>{},canManageBookingServices=()=>false,bookingServicesTitle=()=>"";');
         if (name === 'js/screens/BookingRequestMember.js') return send('text/javascript','export function mountBookingRequestMember(){}');
@@ -204,6 +205,7 @@ const server = http.createServer(async (request, response) => {
                 export const addDoc = () => { throw Error("Unexpected creation"); };
                 export const doc=(db,name,id)=>id,updateDoc=async(id,data)=>window.notificationUpdate(id,data),deleteDoc=()=>{throw Error("Unexpected deletion")};
                 export const collection=(db,name)=>name,where=(field,op,value)=>value,query=(name,client)=>({name,client});
+                export function getDocFromServer(){throw Error("Unexpected single document read")};
                 export function getDoc(){throw Error("Unexpected read")}; export const getDocs=async query=>window.reportDocs(query);
                 export const orderBy=field=>field,limit=n=>n;
                 export function runTransaction(){throw Error("Unexpected write");}
