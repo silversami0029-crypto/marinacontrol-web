@@ -4,7 +4,7 @@ import {tripLabels} from '../TripLabels.js';
 import {serviceText} from '../ServiceNavigation.js';
 import {attachCatalogue} from './OwnerCatalogue.js';
 import {confirmMarinaAction} from '../ReturnConfirmation.js?v=service1';
-import {mountStaffQuotes, staffRecordDialog} from '../OwnerRecords.js';
+import {mountStaffQuotes, mountPortalManagement, staffRecordDialog} from '../OwnerRecords.js';
 import {recordLabels} from '../OwnerRecordLabels.js';
 import {getFunctions, httpsCallable} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
 import {app} from '../firebase.js';
@@ -110,7 +110,7 @@ function openServices(boat, reference, mode, notification = null) {
     <div class="bs-actions mc-work-tools">${button('refresh', tripLabels(getLanguage())('refresh'))}</div>
     <p class="bs-message" role="status" data-status></p><div data-body></div>`;
     let records;
-    if (boat) {
+    if (boat && !boat.portalScope) {
         const openRecords = document.createElement('button');
         openRecords.type = 'button';
         openRecords.className = 'bs-button mc-button mc-button--secondary';
@@ -147,6 +147,8 @@ function openServices(boat, reference, mode, notification = null) {
       sheet.querySelector('[data-body]').before(host);
       inbox = mountStaffQuotes(host, language, request, () => !closed && current(), () => run(null));
   }
+  let disposeManagement;
+  let linkHost;
   const previousFocus = document.activeElement;
   const body = sheet.querySelector('[data-body]');
   const status = sheet.querySelector('[data-status]');
@@ -157,6 +159,7 @@ function openServices(boat, reference, mode, notification = null) {
   function close() {
     if (closed) return;
     sheet.dispatchEvent(new Event('close'));
+    disposeManagement?.();
     records?.close();
     detachCatalogue?.();
     inbox?.clear();
@@ -212,17 +215,11 @@ function openServices(boat, reference, mode, notification = null) {
           const actions = append(card, 'div');
           actions.className = 'bs-actions';
           const manage = portalButton(actions, label('portalManage'), () => {
-              if (busy || !current() || records?.open) return;
-              records = staffRecordDialog(language, (action, args) =>
-                  request(action, {...args, boatId: row.boatId, scopeKey: row.scopeKey}));
-          });
-          manage.setAttribute('aria-label', label('portalManage') + ' · ' + row.name);
-          const link = portalButton(actions, label('portalLink'), () => {
               if (busy || !current()) return;
               close();
               showBoatServiceRequests({id: row.boatId, name: row.name, clientId, portalScope: row.scopeKey});
           });
-          link.setAttribute('aria-label', label('portalLink') + ' · ' + row.name);
+          manage.setAttribute('aria-label', label('portalManage') + ' · ' + row.name);
       }
       if (!list.childElementCount) append(list, 'p', label('noPortals'));
       body.replaceChildren(list);
@@ -239,11 +236,11 @@ function openServices(boat, reference, mode, notification = null) {
     for (const item of body.querySelectorAll('[data-reference], details:has([data-log])')) {
         saved.set(item.dataset.reference || 'log', item);
     }
-    const checked = body.querySelector('[data-replace]')?.checked;
-    inbox?.render({requests: state.requests || []});
+    const checked = sheet.querySelector('[data-replace]')?.checked;
+    inbox?.render({requests: state.requests || [], workshop: boat && !notification ? state.workshop || [] : []});
     const active = state.linkExpiresAt > Date.now();
     body.innerHTML = `
-      ${boat ? `<div class="bs-card"><h3>${L('Private service request link')}</h3>
+      ${boat ? `<div class="bs-card"><h3>${boat.portalScope ? esc(label('portalLink')) : L('Private service request link')}</h3>
         <p>${active ? L('Link active until') + ' ' + esc(new Date(state.linkExpiresAt).toLocaleString()) : L('No active service request link')}</p>
         <p>${L('Share the link only with the boat owner. It expires after 30 days.')}</p>
         ${active ? `<label><input type="checkbox" data-replace> ${L('I understand that replacing the link disables the previous link.')}</label>` : ''}
@@ -304,8 +301,9 @@ function openServices(boat, reference, mode, notification = null) {
         body.querySelector('[data-log]')?.closest('details')?.replaceWith(saved.get('log'));
     }
     resetLog = false;
-    if (checked && body.querySelector('[data-replace]') && sameExpiry) {
-        body.querySelector('[data-replace]').checked = true;
+    if (linkHost) linkHost.replaceChildren(body.firstElementChild);
+    if (checked && sheet.querySelector('[data-replace]') && sameExpiry) {
+        sheet.querySelector('[data-replace]').checked = true;
     }
     if (focused?.isConnected && !focused.disabled) focused.focus({preventScroll: true});
     sheet.scrollTop = position;
@@ -462,7 +460,7 @@ function openServices(boat, reference, mode, notification = null) {
         return run('KEYS', {reference, revision}, 'Keys received.');
     }
     if (action === 'create') {
-      const confirm = body.querySelector('[data-replace]');
+      const confirm = sheet.querySelector('[data-replace]');
       if (confirm && !confirm.checked) {
         status.textContent = t('Confirm that the previous link should stop working.');
         return;
@@ -487,7 +485,7 @@ function openServices(boat, reference, mode, notification = null) {
         await navigator.clipboard.writeText(url);
         status.textContent = t('Copied');
       } catch {
-        body.querySelector('[data-link]')?.select();
+        sheet.querySelector('[data-link]')?.select();
         status.textContent = t('Copy failed. Select and copy the link.');
       }
     }
@@ -496,6 +494,7 @@ function openServices(boat, reference, mode, notification = null) {
     event.preventDefault();
     if (busy || !current()) return;
     const form = event.target;
+    if (form.closest('.private-records')) return;
     const values = new FormData(form);
     if (form.hasAttribute('data-log')) {
       const dueDate = values.get('dueDate'), instructions = values.get('instructions').trim();
@@ -517,6 +516,18 @@ function openServices(boat, reference, mode, notification = null) {
   backdrop.onclick = close;
   document.addEventListener('keydown', keydown);
   document.getElementById('modalRoot').append(backdrop, sheet);
+  if (boat?.portalScope) {
+      const title = label('records') + ' · ' + boat.name;
+      sheet.querySelector('.sheet-title').textContent = title;
+      sheet.setAttribute('aria-label', title);
+      linkHost = document.createElement('div');
+      const management = document.createElement('div');
+      management.dataset.portalManagement = '';
+      management.className = 'private-records service-desk';
+      sheet.querySelector('[data-status]').after(linkHost, management);
+      const scopedRequest = (action, args) => request(action, {...args, scopeKey: boat.portalScope});
+      disposeManagement = mountPortalManagement(management, language, scopedRequest, close);
+  }
   sheet.querySelector('[data-action="close"]').focus();
   if (catalogue) detachCatalogue = attachCatalogue(sheet, request, language);
   else run(null);

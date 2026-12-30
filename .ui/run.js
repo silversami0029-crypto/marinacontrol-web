@@ -168,6 +168,27 @@ async function checkVisitBilling(panel) {
     }
 }
 
+const workshopSample = {
+    id:'workshop-fixture',reference:'WS-0001',job:'SCHEDULED',boatName:'Shark',owner:'Sarah Ahmed',berth:'C3',
+    status:'APPROVED',revision:1,currency:'AED',totalMinor:140000,title:'Inspection estimate',terms:'Full scope',
+    lines:[{description:'Engine inspection',quantity:'2',unit:'Job',rate:'450',amountMinor:90000},
+        {description:'Installation labour',quantity:'3',unit:'Hours',rate:'150',amountMinor:45000},
+        {description:'Consumables',quantity:'1',unit:'Lot',rate:'50',amountMinor:5000}]
+};
+function verifyWorkshopHistory(root) {
+    const cards = root.querySelectorAll('[data-workshop-history]');
+    const card = cards[0];
+    if (cards.length !== 1 || !card.textContent.includes('WS-0001') || !card.textContent.includes('Shark') ||
+        !card.textContent.includes(new Intl.NumberFormat(lang,{style:'currency',currency:'AED',currencyDisplay:'code'}).format(1400)) ||
+        card.dataset.status !== 'APPROVED' || card.querySelector('button')) throw Error('Workshop portal history missing or duplicated');
+    const reference = root.querySelector('[data-quotes] [data-job=SCHEDULED] h3');
+    for (const key of ['fontFamily','fontSize','fontWeight','color','margin','padding','whiteSpace','overflowWrap','textAlign']) {
+        if (getComputedStyle(reference)[key] !== getComputedStyle(card.querySelector('h3'))[key]) throw Error('Workshop title '+key);
+    }
+    card.querySelector('summary').click();
+    if (!card.querySelector('details').open || !card.textContent.includes('Installation labour') ||
+        card.scrollWidth > card.clientWidth + 1) throw Error('Workshop estimate details');
+}
 function verifyVisits(root) {
     const cards = [...root.querySelectorAll('[data-quotes] [data-job=SCHEDULED]')];
     const format = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : lang,
@@ -186,7 +207,7 @@ let portalChecks = 0;
 let staffWorkChecks = 0;
 if (page === 'owner') {
     const {checkMemberPortal} = await import('./member-portal.js');
-    const result = await checkMemberPortal(lang, waitFor, visits, verifyVisits);
+    const result = await checkMemberPortal(lang, waitFor, visits, verifyVisits, workshopSample, verifyWorkshopHistory);
     portalChecks = result.count;
     for (const issue of result.issues) issues.add('Member portal: ' + issue);
     const {createGuestServicePanel} = await import('./js/GuestBookingServices.js');
@@ -320,17 +341,29 @@ if (page === 'owner') {
     };
     const portalTitle = portalTitles[lang];
     const prior = window.mock;
-    window.mock = async args => args.action === 'PRIVATE_LIST'
+    window.mock = async args => args.action === 'SERVICE_DESK'
+        ? {data:{clientId:5,rows:[],requests:visits,workshop:[workshopSample]}}
+        : args.action === 'PRIVATE_LIST'
         ? {data: {clientId: 5, rows: [], boat: 'Shark', marina: 'Test marina', scopeKey: 'local'}}
         : prior(args);
     services.showBoatServiceRequests({id: 2, clientId: 5, name: 'Shark'});
     const portalButton = await waitFor('.marina-services .mc-work-tools button:not([data-action]):enabled');
+    await waitFor('[data-workshop-history]');
+    verifyWorkshopHistory(document);
     if (portalButton.textContent !== portalTitle || portalButton.scrollWidth > portalButton.clientWidth + 1) {
         throw Error('Member Portal button missing or clipped');
     }
     portalButton.click();
     const portal = await waitFor('dialog.private-records[open]');
     await waitFor('dialog.private-records .private-facts');
+    const accessStyle = button => {
+        const style = getComputedStyle(button);
+        return [style.fontFamily, style.fontSize, style.fontWeight, style.color, style.backgroundColor,
+            style.padding, style.textAlign, style.whiteSpace, style.borderRadius].join('|');
+    };
+    const referenceAccess = portal.querySelector('.private-actions .mc-button--destructive');
+    if (referenceAccess.parentElement.children.length !== 1) throw Error('Manual issuance from boat');
+    const expectedAccess = accessStyle(referenceAccess);
     const header = portal.querySelector('.private-heading');
     if (portal.getAttribute('aria-label') !== portalTitle || header.querySelector('h2').textContent !== portalTitle ||
         !header.querySelector('.info-btn').getAttribute('aria-label').includes(portalTitle) ||
@@ -389,11 +422,16 @@ if (page === 'owner') {
             throw Error('Incorrect portal results ' + value);
         }
     }
-    directory.querySelector('article button').click();
-    await waitFor('dialog.private-records .private-facts');
+    const controls = directory.querySelectorAll('article:first-of-type button');
+    if (controls.length !== 1) throw Error('Duplicate member access paths');
+    controls[0].click();
+    await waitFor('.marina-services .private-facts');
     if (selected.boatId !== 2 || selected.scopeKey !== 'owner2') throw Error('Wrong member opened');
-    find('dialog.private-records').close();
-    directory.querySelector('article button:last-child').click();
+    const endAccess = await waitFor('.marina-services .private-actions .mc-button--destructive');
+    if (accessStyle(endAccess) !== expectedAccess || endAccess.scrollWidth > endAccess.clientWidth + 1) {
+        throw Error('End private access differs from boat controls or clips');
+    }
+    if (endAccess.parentElement.querySelectorAll('button').length !== 1) throw Error('Manual code issuance');
     const links = await waitFor('.marina-services [data-action=create]');
     if (!links.closest('.marina-services').querySelector('h2').textContent.includes('Shark')) {
         throw Error('Wrong private link controls');

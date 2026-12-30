@@ -1,3 +1,4 @@
+import {displayBrand} from './js/headerLogo.js';
 import {attachEmailStatus} from './js/PortalEmailStatus.js';
 import {ownerCleaning} from './js/OwnerCleaning.js';
 import {privateOwnerPanel,workshopReview} from './js/OwnerRecords.js';
@@ -6,7 +7,7 @@ import {createGuestServicePanel} from './js/GuestBookingServices.js';
 import {ownerRenewals} from './js/RenewalView.js';
 import {serviceText} from './js/ServiceNavigation.js';
 
-export async function checkMemberPortal(lang, waitFor, visits, verifyVisits) {
+export async function checkMemberPortal(lang, waitFor, visits, verifyVisits, workshopSample, verifyWorkshopHistory) {
     const issues = [];
     let count = 0;
     function verify(ok, message) {
@@ -44,7 +45,7 @@ export async function checkMemberPortal(lang, waitFor, visits, verifyVisits) {
         const replies = {
             PRIVATE_UNLOCK: {session: 'local-test', serverTime: Date.now(), until: Date.now() + 1800000},
             PRIVATE_LIST: {rows: [], boat: 'Shark', marina: 'Test marina', berth: 'C3'},
-            PRIVATE_SERVICES: {services: [service, recurring], requests: [{
+            PRIVATE_SERVICES: {workshop:[workshopSample],services: [service, recurring], requests: [{
                 id: 'repeat', revision: 2, service: recurring, preferred: '2032-01-31', status: 'quoted',
                 series: {id: 'repeat', frequency: 'monthly', end: '2032-02-29', dates: ['2032-01-31', '2032-02-29']},
                 quote: {total: 1500, proposed: '2032-01-31'}
@@ -69,9 +70,8 @@ export async function checkMemberPortal(lang, waitFor, visits, verifyVisits) {
     const locked = element.previousElementSibling;
     locked.querySelector('summary').click();
     verify(!locked.querySelector('.private-email-code'), 'Unconfigured sender offered member email');
-    verify(locked.querySelector('input[autocomplete="one-time-code"]')?.getClientRects().length > 0,
-        'Staff code input missing without email');
-    verify(locked.textContent.includes(recordLabels(lang)('staffCodeHelp')), 'Missing local staff-code instructions');
+    verify(!locked.querySelector('input[autocomplete="one-time-code"]'), 'Manual code entry without email');
+    verify(locked.textContent.includes(recordLabels(lang)('mailError')), 'Missing reception guidance');
     fallback.hide();
     const records = privateOwnerPanel(element, lang, call, token, unavailable, cleaning);
     const renewal = ownerRenewals(element, lang, call, token, unavailable);
@@ -99,16 +99,36 @@ export async function checkMemberPortal(lang, waitFor, visits, verifyVisits) {
 
         const type = ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'color'];
         const quoteCard = find('[data-quote-key] summary').closest('.private-card');
+        const badge = document.createElement('canvas');
+        badge.width = 80;
+        badge.height = 64;
+        badge.getContext('2d').fillRect(0,0,80,64);
+        const marinaLogo = badge.toDataURL();
+        const image = document.querySelector('#memberLogo');
+        const name = document.querySelector('#memberMarina');
+        const branding = {clientId:5,configured:true,name:'Test Marina',logo:marinaLogo};
+        displayBrand(branding);
+        await image.decode();
+        const properties = [...type,'display','padding','margin','textAlign','whiteSpace','alignItems','width','height','objectFit'];
+        const appearanceOf = node => properties.map(key => getComputedStyle(node)[key]).join('|');
+        const referenceLogo = appearanceOf(image);
+        const referenceName = appearanceOf(name);
+        displayBrand();
         for (const approve of [true,false]) {
             const result = document.createElement('p');
             let decisions = 0;
             const review = await workshopReview(element,result,lang,async request => {
-                if (request.action === 'REVIEW') return {data:{job:'WS-0001',marina:'Test',boat:'Shark',
+                if (request.action === 'REVIEW') return {data:{job:'WS-0001',marina:'Test Marina',boat:'Shark',
+                    branding:approve ? branding : {...branding,logo:''},
                     customer:'Sample',title:'Scope',lines:['Labour'],total:'AED 1,400',revision:1}};
                 verify(request.approve === approve && request.link === 'fixture','Workshop decision scope');
                 decisions++;
                 return {data:{status:approve ? 'APPROVED' : 'DECLINED'}};
             },'fixture');
+            if (approve && image.src === marinaLogo) await image.decode();
+            verify(name.textContent === branding.name && (approve ? image.src === marinaLogo &&
+                appearanceOf(image) === referenceLogo && appearanceOf(name) === referenceName :
+                image.src.endsWith('/assets/icons/marina_logo.png')),'Workshop marina header and fallback');
             const card = review.querySelector('.private-card');
             compare(card,quoteCard,'Workshop member estimate',[...type,'padding','borderRadius','backgroundColor']);
             verify(card.textContent.includes('AED 1,400') && decisions === 0,'Review does not approve');
@@ -119,6 +139,7 @@ export async function checkMemberPortal(lang, waitFor, visits, verifyVisits) {
             review.remove();
         }
         verifyVisits(document);
+        verifyWorkshopHistory(document);
         const menu = find('[data-quote-key] summary');
         const title = find('.general-cleaning summary');
         compare(title.querySelector('strong') || title, find('[data-quote-key] summary strong'), 'Cleaning title', type);
@@ -199,6 +220,7 @@ export async function checkMemberPortal(lang, waitFor, visits, verifyVisits) {
         verify(lock.scrollWidth <= lock.clientWidth + 1 && lock.scrollHeight <= lock.clientHeight + 1,
             'Private records lock label clipped');
         lock.click();
+        verify(!document.querySelector('[data-workshop-history]'),'Workshop visible after lock');
         verify(!document.body.textContent.includes(earlier.instructions), 'Earlier request still present after lock');
         verify(element.textContent.includes(live.instructions), 'Current cleaning request lost on lock');
     } finally {

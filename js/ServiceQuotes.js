@@ -4,6 +4,11 @@ import {choiceLabel} from './CatalogueChoices.js';
 import {labels} from './screens/OwnerCatalogueLabels.js';
 
 const jobLabels = {
+    workshopTitle: ['Workshop','Atelier','Taller','Officina','Atölye','Συνεργείο','الورشة'],
+    estimateTitle: ['Estimate','Devis','Presupuesto','Preventivo','Teklif','Προσφορά','عرض السعر'],
+    viewEstimate: ['View estimate','Voir le devis','Ver presupuesto','Vedi preventivo','Teklifi görüntüle','Προβολή προσφοράς','عرض التقدير'],
+    estimatePending: ['Awaiting approval','En attente d’approbation','Pendiente de aprobación','In attesa di approvazione','Onay bekleniyor','Αναμονή έγκρισης','بانتظار الموافقة'],
+    REQUESTED: ['Requested','Demandé','Solicitado','Richiesto','Talep edildi','Ζητήθηκε','مطلوب'],
     financial: ['Financial status', 'Statut financier', 'Estado financiero', 'Stato finanziario', 'Mali durum', 'Οικονομική κατάσταση', 'الحالة المالية'],
     unfinished: ['Pending completion', 'En attente de réalisation', 'Pendiente de finalizar', 'In attesa di completamento', 'Tamamlanması bekleniyor', 'Αναμονή ολοκλήρωσης', 'بانتظار الإنجاز'],
     awaiting: ['Awaiting invoice', 'À facturer', 'Pendiente de facturar', 'Da fatturare', 'Fatura bekleniyor', 'Προς τιμολόγηση', 'بانتظار الفاتورة'],
@@ -400,11 +405,31 @@ export function serviceQuotes(options) {
         }, primary);
     }
 
+    function showWorkshopEstimate(card, row) {
+        card.dataset.workshopHistory = row.reference;
+        const state = row.status === 'APPROVED' ? common('approved') :
+            row.status === 'DECLINED' ? common('workshopDeclined') : tr('estimatePending');
+        const formatter = new Intl.NumberFormat(language,{style:'currency',currency:row.currency,currencyDisplay:'code'});
+        const price = {currency:row.currency,digits:formatter.resolvedOptions().maximumFractionDigits};
+        add(card,'strong',[tr('estimateTitle'),state,'r' + row.revision].join(' · '));
+        add(card,'p',common('workshopTotal') + ' · ' + money(price,row.totalMinor));
+        const details = add(card,'details');
+        add(details,'summary',tr('viewEstimate'));
+        add(details,'strong',row.title);
+        for (const line of row.lines) {
+            const units = line.quantity + ' ' + line.unit + ' × ' + formatter.format(Number(line.rate));
+            add(details,'p',[line.description,units,money(price,line.amountMinor)].join(' · '));
+        }
+        if (row.validUntil) add(details,'p',renewalDate(row.validUntil,language) + ' UTC');
+        if (row.terms) add(details,'p',row.terms);
+        return card;
+    }
+
     function requestCard(parent, row) {
         const {service, quote, id, revision} = row;
         const card = add(parent, 'div');
         card.dataset.status = row.status;
-        if (row.job) card.dataset.job = row.job;
+        if (row.job && !row.workshop) card.dataset.job = row.job;
         if (staff) {
             card.classList.add('bs-card');
             const title = add(card, 'div', '', 'bs-header');
@@ -416,6 +441,7 @@ export function serviceQuotes(options) {
             const title = add(card, 'h3', service.name + ' · ');
             add(title, 'span', tr(row.job || row.status), row.job === 'COMPLETED' ? 'private-green' : '');
         }
+        if (row.workshop) return showWorkshopEstimate(card,row);
         if (row.series) {
             add(card, 'p', row.job || row.status === 'cancelled' ? tr(row.series.frequency) : seriesSummary(row));
             if (row.canCancel) {
@@ -510,7 +536,7 @@ export function serviceQuotes(options) {
             for (const row of rows) {
                 const context = staff ? JSON.stringify([row.boatName, row.owner, row.berth, row.scopeKey,
                     row.invoiceNumber, row.financialStatus, row.job]) : '';
-                const stamp = key + ':' + row.id + ':' + row.revision + context + (row.canCancel?.join(',') || '');
+                const stamp = row.workshop ? [row.id,row.revision,row.status,row.job,row.boatName,context].join(':') : key + ':' + row.id + ':' + row.revision + context + (row.canCancel?.join(',') || '');
                 const card = old.get(stamp) || build(next, row);
                 if (!old.has(stamp) && key === 'title' && drafts.has(row.id)) {
                     card.open = true;
@@ -545,7 +571,11 @@ export function serviceQuotes(options) {
             cancellable.delete(row.series.id);
             return {...row, canCancel: dates.sort()};
         });
-        group('orders', requests, requestCard);
+        const workshop = (data.workshop || []).map(row => ({
+            ...row, workshop:true,
+            service:{name:[tr('workshopTitle'),row.reference,staff ? '' : row.boatName].filter(Boolean).join(' · ')}
+        }));
+        group('orders', [...workshop,...requests], requestCard);
         const history = staff ? [] : data.completedCleaning || [];
         for (const cleaning of history) {
             const card = add(next, 'article', '', 'guest-service-card');
@@ -558,7 +588,7 @@ export function serviceQuotes(options) {
             }
             if (cleaning.instructions) add(card, 'p', cleaning.instructions);
         }
-        options.cleaning?.placeHistory(next, data.requests.length + history.length);
+        options.cleaning?.placeHistory(next, data.requests.length + history.length + workshop.length);
         if (!staff && data.requests.length) add(next, 'p', tr('help'), 'guest-service-muted');
         content.replaceChildren(next);
         section.hidden = false;

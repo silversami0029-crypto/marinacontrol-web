@@ -36,6 +36,8 @@ Acceptance requires seven-language desktop and narrow checks, shared styles, emp
 
 ## 8A.3 — Workshop estimates, costs and written approval
 
+Workshop approval header — use the Member Portal boat-service.html memberLogo and memberMarina header, shared displayBrand renderer, and portalBrand for the validated client. Check custom logo, marina name, fallback, tenant isolation and unchanged approval controls at both widths in seven languages. No live decision or outgoing message.
+
 Local regression coverage — Workshop estimate title must match Yard on first open, including slow CSS delivery at 390 and 1366 in seven languages. Keep YardDialog header, close, controls, totals, footer and all existing comparisons. Require the stylesheet to be applied before sampling the first draft.
 
 Approval correction before invoicing — Workshop draft shows member email and one Send for approval button in YardEstimates, using the existing action row, primary button, YardDialog and Tasks close control. Reuse memberPortal sender, boat-service member shell and ServiceQuotes private card/actions. Preview: member sees job, vessel, revision, charges, terms and total, then Approve or Decline. Email a customer-only PDF and revision-specific private link. Lock prices, record successful handoff in Communication History and expose delivery errors without claiming success. Verify retries, tenant and recipient binding, expiry, superseded and duplicate decisions, restricted internal costs, no accidental sends, legacy manual records and unchanged Yard flow. Test only with local mocks and emulator.
@@ -50,7 +52,7 @@ Confirmed decision — one written approval covers the full job, including diagn
 
 Agreed currency rule for 8A.3 and 8A.4 — reuse catalogue and service request billing. Derive currency and decimal precision from the active marina's country code for new estimates, costs and invoices. Validate on the server. Switch context without carrying over another marina’s draft, rates or currency. Test AE → AED, ES → EUR, OM → OMR and switching back. Preserve issued currencies and amounts. Flag missing or inconsistent settings before billing. Extend existing invoice and payment flows with a Workshop job reference.
 
-8A.3 implemented locally for marina-operated workshops. Release and signed-in verification remain open. WS-0001 is an example only. In 8A.4 the marina will invoice the member and record the revenue.
+8A.3 email, PDF, approval link and staff Approved status observed for WS-0001. Header correction pending release. Live history entries and technician start remain unverified. In 8A.4 the marina will invoice the member and record the revenue.
 
 Open Operations → Workshop → job → Estimate. Reuse the Yard estimate sheet, revision history and labour/material entry patterns. Populate the member, boat and job from the existing record. Keep internal costs separate from member prices. Show currency, quantities, units, rates, line amounts, total, validity and terms. Confirm the billing currency and rounding before issuing. Never inherit the Yard GBP default.
 
@@ -61,8 +63,10 @@ Open Operations → Workshop → job → Estimate. Reuse the Yard estimate sheet
 
 ## 8A.4–8B — Later Workshop phases
 
+Portal history correction ahead of billing — staff Member Portal → Manage and unlocked My requests and quotes must read the same issued Workshop records for the selected marina, current member and boat. Reuse ServiceQuotes requestCard, bs-header, bs-stage, private card headings and native details, preserving enclosing portal controls, refresh and lock. Show job reference, boat, scheduling state, estimate decision, revision, selling total and expandable member-facing breakdown. No internal costs, draft pricing, duplicate catalogue entries or new sign-in. Verify WS-0001, empty, reassigned, disabled, locked and refreshed states plus existing cleaning and catalogue flows.
+
 - 8A.4 — Reconcile actual labour and materials against authorised scope. Obtain written approval for extras before doing them. Prepare a member invoice linked to job, approved revision, member and vessel. Prevent duplicate billing. Track payment and outstanding balances. Include Workshop revenue once.
-- 8A.5 — Member Portal requests and signed-in estimate history. Private email decision links are covered by 8A.3.
+- 8A.5 — Member Portal requests and signed-in estimate history. Read-only Workshop history implemented locally in staff Manage and private member services. Release and signed-in verification pending. Member-initiated Workshop intake remains open. Private email decision links are covered by 8A.3.
 - 8A.6 — Link Workshop history from 360° Client View.
 - 8B — Before designing external operator support, decide who issues invoices, collects payment and receives revenue. Determine whether the marina pays the operator, the operator bills directly, or a commission or referral arrangement applies. Do not assume a commercial agreement for Khimji Rhamdas at Bandar Al Rowdha.
 
@@ -115,7 +119,7 @@ Start with [existing features](FEATURES.md) and [verification history](TESTING.m
 | --- | --- |
 | Premier Marinas | Boat Departures & Returns implemented. Android testing deferred. |
 | MDL Marinas | Visitor berthing, service requests, staff-managed renewals, documents, account updates and member invoicing already exist. Keep benefits on the public website. |
-| Phase 6A | Member Portal signed off by the user. Retain staff code fallback and optional marina-owned sender domains. |
+| Phase 6A | Member Portal signed off by the user. Link replacement must complete all reads before writes, retain marina branding and reject stale replacement attempts. Email-only access supersedes staff fallback. Keep optional marina-owned sender domains. Acceptance requires one Manage entry for private links and revocation, registered email verification only, reception guidance if unavailable, rejection of legacy codes and unchanged access isolation, expiry and lock. Local checks passed (TESTING.md Phase 6A). Deployment and live email verification pending. |
 | Phase 6B | Fixed-price recurring services implemented. Staff retain control of scheduling and Finance retains control of invoicing. See TESTING.md for release evidence and limits. |
 | MDL commercial review | Parked. See the commercial register in FEATURES.md. Revisit only for a specific operator requirement. |
 | Phase 6C.1 | Member Service Revenue Tracking in Service Requests deployed. Hosted files verified. Live billing and payment flows remain untested. See TESTING.md for coverage. |

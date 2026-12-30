@@ -1,6 +1,23 @@
 # MarinaControl verification history
 
+### Phase 6A — branded private link replacement
+
+The transaction mock now rejects reads after writes. After correcting a duplicate test variable, the previous admin replacement failed in initialisePortalBrand. Moved branding before old token deletion. Firebase npm run build passed and node test/memberPortal.cjs passed twice for missing and existing branding, old token invalidation and stale expiry rejection. Local mocks only. No live replacement or deployment.
+
+### Phase 6A — email-only private records, local
+
+- In an isolated pre-change WebApp, the new checks detected the duplicate directory actions, the manual input without email and missing reception guidance. Initial integration failed to load the inline facts until the panel was attached before mounting. The direct End private access comparison caught Roboto instead of Tahoma in Arabic at both widths. Reused the RTL rule.
+- Two final npm test passes in Chrome, seven languages at 390 and 1366 px. Each passed 22,603 button and accessibility checks, 2,114 portal checks and 140 Staff Work checks. Directory Manage opens scoped boat records and link controls. Staff screens expose only session revocation in private actions. Checked font, colour, alignment, wrapping, padding and clipping against the boat dialog. Guest mocks cover unavailable email, email request, unlock, current and prior cleaning records and lock.
+- Firebase functions npm run build and node test/memberPortal.cjs passed locally with mocked storage and mail. Covered missing registered email, refusal of staff issuance and pending legacy codes, recipient binding, expiry, replay, throttling, lock and isolation. No live mail, production session or release verified. Live link changes and concurrent/offline recovery remain untested.
+
+### 8A.5 Workshop history — local checks
+
+- Old isolated UI failed in both staff and member views at all seven languages and both widths. Two final npm test passes each recorded 22,729 general, 2,114 portal and 140 Staff Work checks. Mocked WS-0001, AED 1,400, one card per view, existing title styles, expandable details, privacy on lock and seven recurring visits. Header branding fix included.
+- Functions build and demo Workshop and rules emulator passed. Offline memberPortal.cjs passed both handlers, current status on reread, no public history, correct member key and no internal costs. The test initially deleted an existing fixture name and broke a cleaning assertion. Restoring the original fixture fixed it without changing the assertion. No production read, write, deployment or live portal test.
+
 ### 8A.3 Workshop estimates — local verification
+
+- User screenshots confirm WS-0001 email receipt, PDF, member confirmation prompt and staff Approved status with job Scheduled. Missing marina branding reproduced in the isolated previous review in 14/14 cases. Sharing displayBrand and returning portalBrand passed both local npm test runs (22,729 general, 2,100 portal and 140 Staff Work checks each). Browser fixtures compare the member header image, name, placement and fallback. Build, memberPortal.cjs and demo Workshop emulator and rules passed including cross-marina branding and invalid logo fallback. Live header unverified. Source inspection of GuestBoatService.js, OwnerRecords.js, boatServiceRequests.ts and serviceQuotes.ts confirms the email review is separate from service lists.
 
 - Release stopped on Italian 390 Workshop Yard reference [name=title]. With a 180 ms stylesheet delay the isolated previous build failed the new first-draft stylesheet readiness assertion in 14/14 cases. This reproduces early rendering, not the exact original computed property difference. The fix loads yard-storage.css in index.html. Both local npm test runs retained the delay and original comparisons and passed all 42 cases (22,729 general, 2,072 portal, 140 Staff Work checks each). No deployment performed.
 

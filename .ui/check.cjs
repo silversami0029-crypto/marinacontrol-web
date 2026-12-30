@@ -84,12 +84,14 @@ function frame(item) {
     if (item.page !== 'staff' && !html.includes('src="js/PortalAccess.js"')) {
         throw Error('Portal accessibility module missing from ' + files[item.page]);
     }
+    const header = item.page === 'owner' ? html.match(/<header class="guest-header member-brand">[\s\S]*?<\/header>/)[0] :
+        '<header class="guest-header"><span>MarinaControl</span></header>';
     const links = html.match(/<link[^>]+rel="stylesheet"[^>]+>/g) || [];
     if (!links.some(tag => tag.includes('css/buttons.css'))) throw Error('Shared buttons stylesheet missing');
     if (item.page === 'staff') links.push('<link data-booking-services-style rel="stylesheet" href="css/booking-services.css">');
     return `<!doctype html><html lang="${item.lang}" dir="${item.lang === 'ar' ? 'rtl' : 'ltr'}">
         <head>${links.join('')}<style>* { transition:none!important; animation:none!important }</style></head>
-        <body><header class="guest-header"><span>MarinaControl</span></header><div id="modalRoot"></div><main id="arrivalContent"><h1 id="serviceBoat">Shark</h1><div id="anchor"></div></main>
+        <body>${header}<div id="modalRoot"></div><main id="arrivalContent"><h1 id="serviceBoat">Shark</h1><div id="anchor"></div></main>
         <script>localStorage.setItem('marinacontrol.language','${item.lang}');window.caseData=${JSON.stringify(item)};
         import('./run.js').catch(error=>parent.postMessage({errors:[String(error)],count:0},location.origin));</script></body></html>`;
 }
@@ -172,6 +174,7 @@ const server = http.createServer(async (request, response) => {
             if (!reference) throw Error('Missing Checklists back control');
             return send('text/javascript','export const backControl=' + JSON.stringify(reference[0]));
         }
+        if (name === 'assets/icons/marina_logo.png') return send('image/png', fs.readFileSync(path.join(root, name)));
         if (name === 'assets/fonts/DejaVuSans.ttf') return send('font/ttf', fs.readFileSync(path.join(root, name)));
         if (name === 'js/screens/InspectionReportView.js') {
             return send('text/javascript', 'export function unmountInspectionReport(){} export function mountInspectionReport(){throw Error("Unexpected inspection tab")}');

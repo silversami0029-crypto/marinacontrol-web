@@ -1,3 +1,4 @@
+import {displayBrand} from './headerLogo.js';
 import {serviceText} from './ServiceNavigation.js';
 import {serviceQuotes} from './ServiceQuotes.js?v=cleaning2';
 import {ownerAccount} from './OwnerAccount.js';
@@ -289,8 +290,9 @@ function mount(root, language, request, staff, close, unavailable, cleaning, ema
         const section = add(body, 'div', '', 'private-card');
         const fold = add(section, 'details');
         add(fold, 'summary', tr('boat') + ' · ' + tr('documents') + ' · ' + serviceText(language, 'request'));
-        add(fold, 'p', tr(emailConfigured ? 'ask' : 'staffCodeHelp'), 'private-muted');
-        if (emailConfigured) addEmailAction(fold);
+        add(fold, 'p', tr(emailConfigured ? 'ask' : 'mailError'), 'private-muted');
+        if (!emailConfigured) return;
+        addEmailAction(fold);
         const form = add(fold, 'form');
         const input = add(add(form, 'label', tr('code')), 'input');
         input.required = true;
@@ -411,16 +413,15 @@ function mount(root, language, request, staff, close, unavailable, cleaning, ema
 
     function showTools() {
         tools.replaceChildren();
+        const staffTitle = root.hasAttribute('data-portal-management') ? 'access' : 'records';
         const title = heading(root, tools, tr,
-            staff ? 'records' : 'boat',
+            staff ? staffTitle : 'boat',
             staff ? 'instructions' : 'helpBoat'
         );
         if (staff) {
-            control(title, tr('close'), close);
+            if (root.matches('dialog')) control(title, tr('close'), close);
             const actions = add(tools, 'div', '', 'private-actions');
-            control(actions, tr('issue'), () => confirm('issue', tr('instructions'), 'PRIVATE_ISSUE', {}));
             control(actions, tr('revoke'), () => confirm('revoke', tr('revokeHelp'), 'PRIVATE_LOCK', {}), 'mc-button mc-button--destructive');
-            add(tools, 'div', '', 'private-code').role = 'status';
         } else {
             control(title, tr('lock'), () => lock());
         }
@@ -503,19 +504,7 @@ function mount(root, language, request, staff, close, unavailable, cleaning, ema
                     download(result.pdf);
                     return;
                 }
-                if (result.code) {
-                    const output = tools.querySelector('.private-code');
-                    const end = new Date(result.until).toLocaleTimeString(locale);
-                    output.replaceChildren();
-                    add(output, 'span', tr('code') + ' · ');
-                    add(output, 'bdi', result.code).dir = 'ltr';
-                    add(output, 'span', ' · ' + end);
-                    clearTimeout(codeTimer);
-                    codeTimer = setTimeout(() => output.replaceChildren(), Math.max(0, result.until - Date.now()));
-                    return;
-                }
                 if (action === 'PRIVATE_LOCK') {
-                    tools.querySelector('.private-code').replaceChildren();
                     status.replaceChildren();
                     add(status, 'p', tr('ended'), 'private-red');
                     return;
@@ -644,6 +633,10 @@ export function privateOwnerPanel(element, language, call, token, unavailable, c
     };
 }
 
+export function mountPortalManagement(root, language, request, close) {
+    return mount(root, language, request, true, close);
+}
+
 export function staffRecordDialog(language, request) {
     const root = add(document.body, 'dialog', '', 'private-records');
     root.setAttribute('aria-label', recordLabels(language)('records'));
@@ -701,6 +694,7 @@ export async function workshopReview(element, status, language, call, link) {
     try {
         const {data} = await call({action:'REVIEW',link});
         if (!active) return;
+        displayBrand(data.branding || {name:data.marina});
         status.textContent = '';
         const card = add(root,'section','','private-card');
         add(card,'h2',data.marina + ' · ' + data.job + ' · r' + data.revision);

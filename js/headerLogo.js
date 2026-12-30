@@ -171,3 +171,25 @@ export async function previousLinkBrand(token) {
     }
     return null;
 }
+
+export function displayBrand(branding) {
+    const image = document.getElementById('memberLogo');
+    const fallback = './assets/icons/marina_logo.png';
+    const slot = image.parentElement;
+    const label = document.getElementById('memberMarina');
+    const name = branding?.name || 'MarinaControl';
+    const local = branding?.clientId && !branding.configured ? readHeaderLogo(branding.clientId) : null;
+    const custom = branding?.logo || (local?.enabled && local.image);
+    slot.querySelector('.topbar-white-wordmark')?.remove();
+    label.textContent = name;
+    image.onload = () => {
+        if (image.src.startsWith('data:image/png;base64,')) {
+            addWhiteWordmark(image, slot, null, name);
+        }
+    };
+    image.onerror = () => {
+        image.onerror = null;
+        image.src = fallback;
+    };
+    image.src = custom && custom.startsWith('data:image/png;base64,') ? custom : fallback;
+}
