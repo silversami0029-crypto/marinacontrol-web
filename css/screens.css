@@ -3095,6 +3095,18 @@ body {
     align-items: center;
     flex-wrap: wrap;
 }
+.workshop [data-workshop-billing] {
+    margin: 8px 0 0;
+    width: 100%;
+    padding: 0;
+    overflow-wrap: anywhere;
+}
+.workshop [data-workshop-billing] [role="status"]:empty {
+    display: none;
+}
+.workshop [data-workshop-billing] .ws-bar > strong {
+    min-width: 0;
+}
 .workshop .ws-bar .bkr-header-row {
     margin-inline-end: auto;
 }

@@ -1,4 +1,4 @@
-import {isXeroDemoPaid, invoiceStatusText, xeroBalanceText} from '../util/XeroInvoiceBalance.js';
+import {outstandingInvoiceAmount, isXeroDemoPaid, invoiceStatusText, xeroBalanceText} from '../util/XeroInvoiceBalance.js';
 import { xeroContext, xeroContextCurrent, xeroError, xeroRequest } from '../util/XeroDemo.js';
 import { money } from '../util/BillingCurrency.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
@@ -50,6 +50,8 @@ export function showInvoiceDetail(inv, demoBalance, bankSandboxPaid = false, onB
 </div>
 
     <div class="md-body">
+      ${inv.workshopJobId ? `<div class="md-line"><bdi class="md-value">${escapeHtml(inv.invoiceNumber)}</bdi></div>
+      <div class="md-line"><span class="md-label">${tr('Outstanding')}</span> <span class="md-value">${money(outstandingInvoiceAmount(inv), inv.currency, uiLocale())}</span></div>` : ''}
       <div class="md-line"><span class="md-label">${tr("Customer:")}</span> <span class="md-value">${escapeHtml(inv.clientName || '—')}</span></div>
       <div class="md-line"><span class="md-label">${tr("Boat:")}</span> <span class="md-value">${escapeHtml(inv.boatName || '—')}</span></div>
       ${inv.description ? `<div class="md-line"><span class="md-label">${tr("Description:")}</span> <span class="md-value">${escapeHtml(inv.description)}</span></div>` : ''}

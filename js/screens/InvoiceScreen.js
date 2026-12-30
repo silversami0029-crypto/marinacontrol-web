@@ -11,7 +11,7 @@ import { toast } from '../ui/toast.js';
 import { showInvoiceDetail } from './InvoiceDetailSheet.js';
 import { goCardlessSandbox, showInvoicePaymentSheet } from './InvoicePaymentSheet.js';
 import {
-  collection, query, where, onSnapshot
+  collection, query, where, onSnapshot, getDocsFromServer
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { db } from '../firebase.js';
 
@@ -263,6 +263,62 @@ async function showMonthPicker() {
   sheet.querySelector('#ivMonthClose').addEventListener('click', close);
 }
 
+function invoiceRecord(d) {
+    const data = d.data();
+    return {
+      _docId: d.id,
+      id: Number(data.id || 0),
+      clientId: Number(data.clientId || 0),
+      customerId: Number(data.customerId || 0),
+      boatId: Number(data.boatId || 0),
+      boatName: data.boatName || '',
+      clientName: data.clientName || '',
+      invoiceNumber: data.invoiceNumber || '',
+      description: data.description || '',
+      category: data.category || 'GENERAL',
+      issueDate: Number(data.issueDate || 0),
+      createdAt: Number(data.createdAt?.toMillis?.() ?? data.createdAt) || 0,
+      dueDate: Number(data.dueDate || 0),
+      amount: Number(data.amount || 0),
+      currency: savedCurrency(data.currency),
+      berthingBookingUuid: data.berthingBookingUuid || null,
+      bookingServiceId: data.bookingServiceId || null,
+      workshopJobId: data.workshopJobId || null,
+      ownerServiceQuoteId: data.ownerServiceQuoteId || null,
+      boatServiceRequestId: data.boatServiceRequestId || null,
+      yardPackageId:data.yardPackageId||null,
+      yardPackageName:data.yardPackageName||'',
+      yardEstimateId:data.yardEstimateId||null,
+      yardEstimateRevision:data.yardEstimateRevision||null,
+      xeroLiveBalance: data.xeroLiveBalance,
+      vat: data.vat,
+      status: (data.status || 'PENDING').toUpperCase()
+    };
+}
+
+export async function openWorkshopInvoice(row, current) {
+    const clientId = Number(store.activeClientId);
+    if (!current() || !clientId || !row.id) throw Error('Invalid Workshop context');
+    const scoped = where('clientId', '==', clientId);
+    const snapshot = await getDocsFromServer(query(collection(db, 'invoices'), scoped, where('workshopJobId', '==', row.id)));
+    if (!current()) return;
+    const matches = snapshot.docs.map(invoiceRecord).filter(inv => inv.workshopJobId === row.id && inv.clientId === clientId);
+    const [inv] = matches;
+    if (matches.length !== 1 || inv.invoiceNumber !== row.invoiceNumber || inv.boatId !== row.boatId ||
+        inv.customerId !== row.customerId || (row.invoiceDocId && inv._docId !== row.invoiceDocId)) {
+        throw Error('Check Workshop invoice');
+    }
+    const balances = await getDocsFromServer(query(collection(db, 'xero_invoice_balances'), scoped, where('invoiceDocId', '==', inv._docId)));
+    if (!current()) return;
+    const demo = balances.docs.map(doc => matchingXeroBalance(inv, doc.data(), 'DEMO')).find(Boolean);
+    let paid = false;
+    if (inv.currency === 'GBP' && !inv.xeroLiveBalance && store.activeRole === 'admin') {
+        const {data} = await goCardlessSandbox({clientId, action:'balances'});
+        paid = data.paid?.some(item => item.invoiceDocId === inv._docId && item.amountMinor === Math.round(inv.amount * 100));
+    }
+    if (current()) showInvoiceDetail(inv, demo, paid);
+}
+
 function subscribeToInvoices(urlCustomerId, visitId, sourceField) {
   const clientId = Number(store.activeClientId);
   if (!clientId) {
@@ -295,38 +351,7 @@ function subscribeToInvoices(urlCustomerId, visitId, sourceField) {
 
   unsubscribe = onSnapshot(q, (snap) => {
     currentItems = snap.docs
-      .map(d => {
-        const data = d.data();
-        return {
-          _docId: d.id,
-          id: Number(data.id || 0),
-          clientId: Number(data.clientId || 0),
-          customerId: Number(data.customerId || 0),
-          boatId: Number(data.boatId || 0),
-          boatName: data.boatName || '',
-          clientName: data.clientName || '',
-          invoiceNumber: data.invoiceNumber || '',
-          description: data.description || '',
-          category: data.category || 'GENERAL',
-          issueDate: Number(data.issueDate || 0),
-          createdAt: Number(data.createdAt?.toMillis?.() ?? data.createdAt) || 0,
-          dueDate: Number(data.dueDate || 0),
-          amount: Number(data.amount || 0),
-          currency: savedCurrency(data.currency),
-          berthingBookingUuid: data.berthingBookingUuid || null,
-          bookingServiceId: data.bookingServiceId || null,
-          workshopJobId: data.workshopJobId || null,
-          ownerServiceQuoteId: data.ownerServiceQuoteId || null,
-          boatServiceRequestId: data.boatServiceRequestId || null,
-          yardPackageId:data.yardPackageId||null,
-          yardPackageName:data.yardPackageName||'',
-          yardEstimateId:data.yardEstimateId||null,
-          yardEstimateRevision:data.yardEstimateRevision||null,
-          xeroLiveBalance: data.xeroLiveBalance,
-          vat: data.vat,
-          status: (data.status || 'PENDING').toUpperCase()
-        };
-      })
+      .map(invoiceRecord)
       .filter(inv => !urlCustomerId || inv.customerId === urlCustomerId)
       .filter(inv => !visitId || inv[sourceField] === visitId)
       .sort((a, b) => (b.createdAt || b.issueDate) - (a.createdAt || a.issueDate) || b.id - a.id);

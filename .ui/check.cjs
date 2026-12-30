@@ -204,13 +204,15 @@ const server = http.createServer(async (request, response) => {
                 export const setDoc = () => { throw Error("Unexpected write"); };
                 export const addDoc = () => { throw Error("Unexpected creation"); };
                 export const doc=(db,name,id)=>id,updateDoc=async(id,data)=>window.notificationUpdate(id,data),deleteDoc=()=>{throw Error("Unexpected deletion")};
-                export const collection=(db,name)=>name,where=(field,op,value)=>value,query=(name,client)=>({name,client});
+                export const collection=(db,name)=>name,where=(field,op,value)=>value,query=(name,client,job)=>({name,client,job});
                 export function getDocFromServer(){throw Error("Unexpected single document read")};
                 export function getDoc(){throw Error("Unexpected read")}; export const getDocs=async query=>window.reportDocs(query);
                 export const orderBy=field=>field,limit=n=>n;
                 export function runTransaction(){throw Error("Unexpected write");}
                 export function serverTimestamp(){throw Error("Unexpected timestamp");}
                 export async function getDocsFromServer(query) {
+                    if (query.name === 'invoices' && query.client === 5 && query.job) return window.reportDocs(query);
+                    if (query.name === 'xero_invoice_balances' && query.client === 5) return {docs:[]};
                     if (query.name !== 'customers' || query.client !== 5) throw Error("Unexpected server read");
                     return {docs:[{id:'member',data:()=>({name:'Sarah'})}]};
                 }

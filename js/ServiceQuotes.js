@@ -308,7 +308,14 @@ export function serviceQuotes(options) {
     function workshopBilling(job, data) {
         section.hidden = false;
         const {finance, pricing, revision} = data;
-        financialLine(content, finance.financialStatus);
+        section.classList.remove('private-card');
+        if (pricing) financialLine(content, finance.financialStatus);
+        else {
+            content.className = 'ws-bar';
+            const status = add(content, 'span', tr(finance.financialStatus));
+            status.dataset.financial = finance.financialStatus;
+            status.setAttribute('aria-label', tr('financial') + ' · ' + status.textContent);
+        }
         if (!pricing && !finance.invoiceNumber) return;
         const service = pricing ? {
             currency: pricing.currency,
@@ -316,7 +323,7 @@ export function serviceQuotes(options) {
         } : {};
         if (pricing) add(content, 'strong', common('workshopTotal') + ' · ' + money(service, pricing.totalMinor));
         visitBilling(content, {
-            ...finance, id: job.jobId, workshop: true, pricing, revision, service,
+            ...finance, id: job.jobId, customerId: job.customerId, invoiceDocId: job.invoiceDocId, workshop: true, pricing, revision, service,
             owner: job.memberName, boatId: job.boatId, quote: {total: pricing?.totalMinor}
         }, job.reference + ' · ' + job.boatName);
     }
@@ -325,10 +332,28 @@ export function serviceQuotes(options) {
         if (row.financialStatus === 'review') return;
         if (row.invoiceNumber) {
             add(card, 'strong', tr('invoiceNumber') + ' · ' + row.invoiceNumber);
-            const actions = add(card, 'div', '', 'private-actions');
-            const view = control(actions, tr('viewVisit'), () => {
-                if (current()) location.hash = '#/invoices?' + (row.workshop ? 'workshop=' : cleaning ? 'cleaning=' : 'visit=') + encodeURIComponent(row.id);
+            const actions = row.workshop ? card : add(card, 'div', '', 'private-actions');
+            const view = control(actions, tr('viewVisit'), async () => {
+                if (!current() || view.disabled) return;
+                if (!row.workshop) {
+                    location.hash = '#/invoices?' + (cleaning ? 'cleaning=' : 'visit=') + encodeURIComponent(row.id);
+                    return;
+                }
+                view.disabled = true;
+                notice.textContent = '';
+                try {
+                    const {openWorkshopInvoice} = await import('./screens/InvoiceScreen.js');
+                    await openWorkshopInvoice(row, current);
+                } catch {
+                    if (current()) notice.textContent = common('error');
+                } finally {
+                    view.disabled = false;
+                }
             }, 'mc-button');
+            if (row.workshop) {
+                view.classList.add('mc-button--secondary');
+                card.prepend(view);
+            }
             view.dataset.action = 'invoice';
             return;
         }

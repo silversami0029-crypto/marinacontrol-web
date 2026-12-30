@@ -73,7 +73,7 @@ export async function checkWorkshop({viewer,root,waitFor,check,filterFile,worksh
                 throw Error('timeout');
             }
             verify(first.requestId === payload.requestId && payload.boatKey === 'b' && payload.memberKey === 'm','retry identity');
-            jobs.push({...payload,jobId:payload.requestId,reference:'WS-0001',boatName:'Shark',memberName:'Sarah',createdAt:1810000000000});
+            jobs.push({...payload,customerId:1,boatId:7,jobId:payload.requestId,reference:'WS-0001',boatName:'Shark',memberName:'Sarah',createdAt:1810000000000});
             return {data:jobs[0]};
         }
         if (payload.action === 'PLAN') return {data:{items,crew,finance:{financialStatus:'unfinished'}}};
@@ -473,6 +473,19 @@ export async function checkWorkshop({viewer,root,waitFor,check,filterFile,worksh
     verify(billed.total === 140000 && billed.currency === 'AED' && billed.jobId === first.requestId &&
         billed.costs[0] === '100' && !find('[name=invoiceNumber]') && !find('[data-add-item]'),'one approved invoice');
     verify(viewBill.clientWidth > 0 && viewBill.scrollWidth <= viewBill.clientWidth + 1,'view invoice clips');
+    const estimateRef = find('[data-ws=estimate]');
+    const summary = estimateRef.closest('article');
+    const billRow = viewBill.closest('.ws-bar');
+    verify(summary.contains(viewBill) && billRow && billRow.textContent.includes(billed.invoiceNumber),
+        'invoice must sit in the job summary');
+    const estimateBox = estimateRef.getBoundingClientRect();
+    const invoiceBox = viewBill.getBoundingClientRect();
+    verify(Math.abs(invoiceBox.left - estimateBox.left) < 1 && invoiceBox.top - estimateBox.bottom <= 12 &&
+        billRow.scrollWidth <= billRow.clientWidth + 1 && (innerWidth < 900 || billRow.offsetHeight <= estimateBox.height + 2),
+        'compact invoice alignment');
+    for (const prop of [...workshopProperties,'padding','borderRadius','whiteSpace','textAlign']) {
+        verify(getComputedStyle(viewBill)[prop] === getComputedStyle(estimateRef)[prop], 'invoice vs estimate ' + prop);
+    }
     check(board(),'Workshop billed');
     const previousUrl = location.href;
     const previousDocs = window.reportDocs;
@@ -487,12 +500,29 @@ export async function checkWorkshop({viewer,root,waitFor,check,filterFile,worksh
         {id:'5_1',data:()=>({...invoice,id:1})},
         {id:'5_2',data:()=>({...invoice,id:2,invoiceNumber:'Berth',workshopJobId:null})}
     ] : []});
+    const sheetStyle = node => workshopProperties.map(key => getComputedStyle(node)[key]).join('|');
     viewBill.click();
-    verify(location.hash === '#/invoices?workshop=' + billed.jobId,'Finance job route');
+    verify(location.href === previousUrl, 'View invoice must stay on Workshop');
+    const closeInvoice = await waitFor('#ivDetailClose');
+    const directdetails = closeInvoice.closest('.sheet');
+    verify(location.href === previousUrl && !document.querySelector('#ivList') && directdetails.textContent.includes(billed.invoiceNumber) &&
+        directdetails.textContent.includes('Shark') && directdetails.textContent.includes('WS-0001') && directdetails.querySelector('#ivPayNow'),
+        'direct Workshop invoice');
+    const directstyle = sheetStyle(closeInvoice);
+    const directfields = directdetails.querySelector('.md-body').textContent;
+    closeInvoice.click();
+    await new Promise(resolve => setTimeout(resolve,260));
+    verify(!directdetails.isConnected && viewBill.isConnected && location.href === previousUrl,'close retains job');
+    history.replaceState(null,'','#/invoices?workshop=' + billed.jobId);
     invoices.mountInvoiceScreen();
     const number = await waitFor('#ivList .iv-number');
     verify(number.textContent === billed.invoiceNumber && root.querySelectorAll('.iv-number').length === 1 &&
         find('.iv-description').textContent.includes('WS-0001') && find('.iv-pay-btn'),'Finance linked invoice');
+    number.click();
+    const financeClose = await waitFor('#ivDetailClose');
+    verify(sheetStyle(financeClose) === directstyle && financeClose.closest('.sheet').querySelector('.md-body').textContent === directfields,
+        'Finance directdetails and dates match Workshop');
+    financeClose.click();
     const {memberRevenue} = await import('./js/screens/MemberRevenue.js');
     const desk = {clientId:5,requests:[],rows:[]};
     const revenue = row => memberRevenue(5,[row],new Map(),desk,()=>true);

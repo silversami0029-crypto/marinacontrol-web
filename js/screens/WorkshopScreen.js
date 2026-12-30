@@ -225,9 +225,9 @@ export function mountWorkshop() {
                 </div></article>`).join('') || '<p>' + text('emptyPlan') + '</p>'}`;
             if (data.finance) {
                 const billing = document.createElement('section');
-                billing.className = 'private-records';
+                if (data.pricing) billing.className = 'private-records';
                 billing.dataset.workshopBilling = '';
-                host.before(billing);
+                find('[data-approval]').closest('article').append(billing);
                 const active = () => billing.isConnected && current();
                 const issue = async (action, fields) => {
                     if (!active() || action !== 'ISSUE_VISIT_INVOICE') throw Error('Unavailable');

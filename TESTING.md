@@ -1,6 +1,10 @@
 # MarinaControl verification history
 
-### 8A.4 — Workshop billing, local only
+### 8A.4 — Workshop billing
+
+- Direct Workshop invoice popup, local only. Corrected a test variable collision. Previous screen in isolation failed the stay-on-Workshop assertion at both English widths. Two final npm test runs each passed 23,009 general, 2,114 portal and 140 Staff Work checks across seven languages at 390 and 1366. Mocked invoice lookup, verified unchanged URL and job after closing, compared shared Finance fields, dates and close button styles and checked payment control availability and legacy routing. Live reads, payment, provider integration and offline failures untested.
+
+- User screenshot shows WS-0001 Completed and Invoiced. Local compact layout pending release. Isolated original screen failed the new containment check at 390 and 1366 in English. Two npm test runs passed with 22,967 general, 2,114 member and 140 Staff Work checks each. Mock browser tests across seven languages and two widths compare View invoice with Estimate (font, colour, padding, alignment and wrapping), verify compact desktop height, invoice number, no overflow and Finance navigation. No live performance or availability measurement.
 
 - WS-0001 read-only check showed a completed task and Staff Work with matching reciprocal links but no workshopJobId on the work copy. Logging API returned 429. npm run build, node test/staffWorkList.cjs and demo-mc-workshop Firestore emulator test/workshop.cjs passed. Missing work ID with intact task links enabled billing. Conflicting job and mismatched task pointer were rejected. Reassignment preservation inspected in source, not exercised live. Backend only, pending release.
 
