@@ -6148,6 +6148,13 @@ body:not(.drawer-page-hidden) .bottomnav {
   padding: 0;
 }
 
+.dw-sheet .dw-open-viewer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 12px auto;
+}
+
 .dw-sheet select {
   color-scheme: dark;
   background-color: var(--color-surface);

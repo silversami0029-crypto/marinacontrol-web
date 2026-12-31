@@ -1,5 +1,6 @@
 // Turkish interface translations.
 export const tr = {
+    "Open viewer": "Görüntüleyiciyi aç",
   "Language": "Dil",
   "Interface language": "Arayüz dili",
   "My Account": "Hesabım",

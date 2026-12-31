@@ -2,6 +2,7 @@ import {showDocumentWork} from './js/screens/DocumentWorkSheet.js';
 import {showEquipmentWork} from './js/screens/EquipmentWorkSheet.js';
 import {showInventoryWork} from './js/screens/InventoryWorkSheet.js';
 import {mountWorkshop} from './js/screens/WorkshopScreen.js';
+import {workshopText} from './js/screens/WorkshopLabels.js';
 import {getLocale,t} from './js/i18n.js';
 import {backControl} from './checklist-back.js';
 
@@ -26,6 +27,19 @@ export async function checkWorkshop({viewer,root,waitFor,check,filterFile,worksh
         verify(dialog && dialog.querySelectorAll('.help-step').length >= 5,'numbered help');
         helpParts.forEach((selector,index) => verify(helpStyles(dialog.querySelector(selector)) === bookingHelpStyles[index],selector));
         const scroll = dialog.querySelector('.help-scroll');
+        const guide = scroll.querySelector('[data-estimate-guide]');
+        verify(guide && guide.querySelectorAll('.help-step').length === 8, 'estimate and approval steps');
+        for (const key of ['estimateHow', 'openEstimate', 'draftTitle', 'lineHelp', 'costHelp', 'draftHelp',
+            'exampleHelp', 'approvalHow', 'sendHelp', 'decisionHelp', 'revisionHelp', 'invoiceHelp']) {
+            const label = workshopText(key);
+            verify(label && guide.textContent.includes(label), 'estimate help ' + key);
+        }
+        verify(guide.textContent.includes('2 × 150 + 80 = 380 AED'), 'estimate example total');
+        verify(scroll.scrollWidth <= scroll.clientWidth + 1, 'help fits horizontally');
+        const original = scroll.querySelector('.help-step-text');
+        for (const line of guide.querySelectorAll('.help-step-text')) {
+            verify(helpStyles(line) === helpStyles(original), 'estimate matches job instructions');
+        }
         const footer = dialog.querySelector('.help-gotit');
         const before = footer.getBoundingClientRect().top;
         scroll.scrollTop = scroll.scrollHeight;

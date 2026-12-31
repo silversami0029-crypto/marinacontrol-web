@@ -1,5 +1,6 @@
 // French interface strings. Operational records preserve their original values.
 export const fr = {
+    "Open viewer": "Ouvrir la caméra",
   " Ask a marina administrator or manager to configure the yard.": " Demandez à un administrateur ou gestionnaire de marina de configurer le chantier.",
   " berths selected · drag any highlighted berth, then Align pier.": " Espaces d’amarrage sélectionnés · faire glisser n’importe quel place d’amarrage en surbrillance, puis aligner la jetée.",
   " Retry uses the same request.": " Reessayer utilise la même requête.",

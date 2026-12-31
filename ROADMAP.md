@@ -227,3 +227,9 @@ Consider partner registration and approval, recording who introduced each marina
 
 ### Pacific banner clock
 Replace New York with Los Angeles (US Pacific) on Home and My Yacht. Keep London primary, default San Mateo Harbor Home to Pacific and Bandar to Muscat, preserve other options and isolate saved choices. Check localised clocks at both browser widths.
+
+### Workshop estimate help
+Extend existing Workshop help in seven languages with job-to-draft instructions, internal cost versus selling rate, AED 150 × 2 plus AED 80 = AED 380 excluding tax, written approval, revisions, duplicate checks and billing distinction. Preserve job steps, fixed close action, permissions and business logic. Verify in empty and populated Workshop at both widths and retain staff lock checks.
+
+### Dock Walk CCTV viewer
+Show a distinct localised Open viewer action for a valid saved HTTPS link, with or without a camera name. Keep the saved name, existing edit controls, external viewer authentication, safe new tab and per-browser user/marina/berth isolation. No launch for missing or unsafe links. Check the actual sheet at 390 and 1366 in seven languages.

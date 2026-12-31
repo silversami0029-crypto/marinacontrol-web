@@ -1,7 +1,7 @@
 import {getFunctions, httpsCallable} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
 import {app} from '../firebase.js';
 import {store} from '../store.js';
-import {getLanguage, getLocale, t} from '../i18n.js';
+import {getLanguage, getLocale, italianUI, t} from '../i18n.js';
 import {esc} from '../utils.js';
 import {choiceLabel} from '../CatalogueChoices.js';
 import {searchable} from '../ui/SearchableRecord.js';
@@ -81,6 +81,22 @@ export function mountWorkshop() {
                 ${step(2,text('description'),text('detailsHelp'))}
                 ${step(3,text('create'),text('saveHelp'))}
                 ${step(4,text('items'),text('planHelp'))}
+                <div data-estimate-guide>
+                    <div class="help-divider"></div>
+                    <div class="help-section-title">${text('estimateHow')}</div>
+                    ${step(1,text('estimate'),text('openEstimate'))}
+                    ${step(2,italianUI('Create estimate'),text('draftTitle'))}
+                    ${step(3,italianUI('Add line'),text('lineHelp'))}
+                    ${step(4,text('unitCost'),text('costHelp'))}
+                    ${step(5,italianUI('Save draft'),text('draftHelp'))}
+                    <div class="help-tips">${text('exampleHelp')}<br><bdi dir="ltr">2 × 150 + 80 = 380 AED</bdi></div>
+                    <div class="help-divider"></div>
+                    <div class="help-section-title">${text('approvalHow')}</div>
+                    ${step(1,text('send'),text('sendHelp'))}
+                    ${step(2,text('estimate'),text('decisionHelp'))}
+                    ${step(3,italianUI('Create revision'),text('revisionHelp'))}
+                    <div class="help-tips">${text('invoiceHelp')}</div>
+                </div>
                 <div class="help-divider"></div>
                 <div class="help-section-title">${t("💡 Pro Tips")}</div>
                 <div class="help-tips">${text('tip')}</div>`);

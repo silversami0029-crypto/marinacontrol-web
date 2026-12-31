@@ -232,6 +232,25 @@ const server = http.createServer(async (request, response) => {
         if (/^js\/((screens|ui|util|models)\/)?[a-zA-Z0-9.-]+\.js$/.test(name)) {
             const code = read(name).replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-functions\.js/g, prefix + 'mock.js')
                 .replace('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js', prefix + 'notification-store.js');
+            if (name === 'js/screens/DockWalkScreen.js') {
+                const screen = code.replace(/^import .*from '.*(?:DockWalkLocalStore|DockWalkOffline|firebase|firebase-storage|notification-store|MaintenanceDetailSheet|roles)\.js';$/gm, '');
+                return send('text/javascript', screen + `
+                    const auth = {currentUser:{uid:'demo'}};
+                    const db = {};
+                    const collection = (_, name) => name;
+                    const query = name => name;
+                    const where = () => {};
+                    const listDockWalkDrafts = async () => [];
+                    const getDockWalkSnapshot = async () => null;
+                    const syncDockWalkPending = async () => {};
+                    const saveDockWalkSnapshot = async () => {};
+                    function onSnapshot(name, options, next) {
+                        const berth = {id:'3', data:()=>({id:3, berthNumber:'C3', dockName:'East Dock'})};
+                        next({docs:name === 'berths' ? [berth] : []});
+                        return () => {};
+                    }
+                `);
+            }
             if (name === 'js/screens/AddTaskSheet.js') {
                 return send('text/javascript', code
                     .replace(/^import .* from '.*(?:BoatLifecycle|history)\.js';$/gm,'')

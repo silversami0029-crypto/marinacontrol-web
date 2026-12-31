@@ -1146,6 +1146,7 @@ export const arabicLabels = {
   "Open Assign inspection to enter an assignee and, if useful, a due date. The assignee appears beside the event.": "فتح التفتيش الموقعي لدخول محال اليه، وإذا كان ذلك مفيدا، موعدا مناسبا، ويبدو أن المحال اليه بجانب الحدث.",
   "Open BitPay Sandbox Checkout": "»افتح »بيت بي ساندبوكس",
   "Open Booking Requests to match this reply.": "افتح طلبات الحجز لربط هذا الرد بالطلب الصحيح.",
+    "Open viewer": "فتح العارض",
   "Open CCTV viewer": "منظّم تلفزيوني مفتوح",
   "Open Day planner → Planner settings & equipment and set the marina time zone first.": "مخطّط لليوم المفتوح يُعدّ مُعدّات للمُخططين ويُحدّد منطقة (مارينا) الزمنية أولاً.",
   "Open Estimates, agree the customer’s charges and record approval first. Add agreed extras through a revised estimate before invoicing.": "التقديرات المفتوحة، يوافقون على رسوم الزبون ويسجلون الموافقة أولا.",

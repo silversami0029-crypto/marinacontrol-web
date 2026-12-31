@@ -1,5 +1,6 @@
 // Italian UI only. Stored values, user content and import/export schemas are unchanged.
 export const it = {
+    "Open viewer": "Apri visualizzatore",
     "Los Angeles (US Pacific)": "Los Angeles (ora del Pacifico)",
   "Shore power": "Alimentazione elettrica in banchina",
   "Shore power specification": "Specifiche dell’alimentazione elettrica in banchina",

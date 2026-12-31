@@ -235,6 +235,7 @@ if (page === 'owner') {
     }
 } else if (page === 'staff') {
     await checkHomeClocks();
+    await checkDockCamera();
     const {checkStaffWork} = await import('./staff-work.js');
     staffWorkChecks = await checkStaffWork(waitFor);
     const services = await import('./js/screens/BoatServiceRequests.js');
@@ -1519,6 +1520,65 @@ if (page === 'staff') {
         helpStyles,bookingStyles,helpParts,bookingHelpStyles,modal});
 }
 parent.postMessage({count,portalChecks,staffWorkChecks,errors:[...issues]},location.origin);
+
+async function checkDockCamera() {
+    const {store} = await import('./js/store.js');
+    const {t} = await import('./js/i18n.js');
+    const {mountDockWalkScreen, unmountDockWalkScreen} = await import('./js/screens/DockWalkScreen.js');
+    const screen = document.createElement('div');
+    screen.id = 'screen';
+    document.body.append(screen);
+    const original = {...store};
+    const key = 'marinacontrol.cctv:["demo",510,3]';
+    const href = 'https://example.org/view?dock=C&berth=3';
+    const viewer = () => find('.dw-sheet a[href]');
+    function openCamera(id, role) {
+        store.activeClientId = id;
+        store.activeRole = role;
+        mountDockWalkScreen();
+        screen.querySelector('[data-options]').click();
+        find('[data-action="cctv"]').click();
+    }
+    try {
+        localStorage.removeItem(key);
+        openCamera(510, 'admin');
+        if (viewer()) throw Error('Empty camera has a link');
+        const form = find('.dw-sheet form');
+        form.elements.camera.value = 'Harbor C3';
+        form.elements.url.value = href;
+        form.requestSubmit();
+        const link = viewer();
+        if (!link || link.textContent.trim() !== t('Open viewer') || !find('.dw-sheet').textContent.includes('Harbor C3')) {
+            throw Error('Missing explicit Open viewer for named C3 camera');
+        }
+        if (link.href !== href || link.target !== '_blank' || !link.relList.contains('noopener') || !link.relList.contains('noreferrer')) {
+            throw Error('Unsafe camera navigation');
+        }
+        const reference = document.createElement('button');
+        reference.className = 'mc-button mc-button--primary';
+        reference.textContent = link.textContent;
+        link.after(reference);
+        for (const property of ['fontSize','fontWeight','color','backgroundColor','padding','textAlign','whiteSpace','borderRadius']) {
+            if (getComputedStyle(link)[property] !== getComputedStyle(reference)[property]) throw Error('Viewer style ' + property);
+        }
+        if (link.offsetHeight < 40 || link.scrollWidth > link.clientWidth + 1) throw Error('Viewer dimensions');
+        openCamera(511, 'admin');
+        if (viewer()) throw Error('Camera leaked across marinas');
+        openCamera(510, 'readonly');
+        if (viewer()?.href !== href || find('.dw-sheet form')) throw Error('Camera read-only state');
+        localStorage.setItem(key, JSON.stringify({url:href, name:''}));
+        openCamera(510, 'admin');
+        if (viewer()?.textContent.trim() !== t('Open viewer')) throw Error('Unnamed camera');
+        localStorage.setItem(key, JSON.stringify({url:'http://example.org'}));
+        openCamera(510, 'admin');
+        if (viewer()) throw Error('Unsafe saved camera link');
+    } finally {
+        unmountDockWalkScreen();
+        screen.remove();
+        localStorage.removeItem(key);
+        Object.assign(store, original);
+    }
+}
 
 async function checkHomeClocks() {
     const {store} = await import('./js/store.js');

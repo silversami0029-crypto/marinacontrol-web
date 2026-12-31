@@ -1,5 +1,6 @@
 // Greek interface strings. Operational records preserve their original values.
 export const el = {
+    "Open viewer": "Άνοιγμα προβολής",
   " Ask a marina administrator or manager to configure the yard.": " Ζητήστε από ένα διαχειριστή μαρίνα ή διαχειριστή για να ρυθμίσετε το ναυπηγείο.",
   " berths selected · drag any highlighted berth, then Align pier.": " Χώροι αγκυροβολίας επιλεγμένοι · σύρετε οποιοδήποτε επισημασμένο χώρο αγκυροβολίας, στη συνέχεια Align προβλήτα.",
   " Retry uses the same request.": " Ξαναπροσπάθησε να χρησιμοποιήσεις το ίδιο αίτημα.",

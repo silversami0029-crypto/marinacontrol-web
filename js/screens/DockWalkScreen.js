@@ -522,7 +522,9 @@ export function mountDockWalkScreen() {
     const lastInspection = daily().find(record => record.berthId === berth.id);
     const panel = sheet(t('View CCTV'), row('Berth', berth.berthNumber) + row('Dock', berth.dockName) +
       row('Inspection time', dateText(lastInspection?.inspectionDate)) +
-      (url ? `<a class="sheet-item" href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">${esc(saved.name || t('Open CCTV viewer'))}</a>` :
+      (url ? `${saved.name ? row('Camera name', saved.name) : ''}
+        <a class="mc-button mc-button--primary dw-open-viewer" href="${esc(url.href)}"
+            target="_blank" rel="noopener noreferrer">${label('Open viewer')}</a>` :
         `<p>${label('No CCTV viewer configured in this browser.')}</p>`) +
       (writable() ? `<form class="add-form">
         <label class="add-label">${label('Camera name')}<input class="add-input" name="camera" value="${esc(saved.name)}"></label>

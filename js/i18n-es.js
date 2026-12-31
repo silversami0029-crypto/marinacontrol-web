@@ -1,4 +1,5 @@
 export const es = {
+    "Open viewer": "Abrir visor",
     " Ask a marina administrator or manager to configure the yard.": " Pídale a un administrador o gerente de la marina que configure el patio.",
     " Retry uses the same request.": " Retry utiliza la misma petición.",
     " berths selected · drag any highlighted berth, then Align pier.": " Amarres seleccionados · arrastre cualquier amarre resaltado y, a continuación, Alinee el muelle.",
