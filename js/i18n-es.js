@@ -2296,7 +2296,7 @@ export const es = {
     "New Quantity": "Nueva cantidad",
     "New Review Date": "Nueva fecha de revisión",
     "New York (Eastern Time)": "Nueva York (hora del Este)",
-    "New York (US Eastern)": "Nueva York (Estados Unidos del Este)",
+    "Los Angeles (US Pacific)": "Los Ángeles (hora del Pacífico)",
     "New berth booking request": "Nueva solicitud de reserva de amarre",
     "New label": "Nueva etiqueta",
     "New marina not yet visible": "Nuevo puerto deportivo aún no visible",

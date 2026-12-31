@@ -234,6 +234,7 @@ if (page === 'owner') {
         trip.hide();
     }
 } else if (page === 'staff') {
+    await checkHomeClocks();
     const {checkStaffWork} = await import('./staff-work.js');
     staffWorkChecks = await checkStaffWork(waitFor);
     const services = await import('./js/screens/BoatServiceRequests.js');
@@ -1518,3 +1519,59 @@ if (page === 'staff') {
         helpStyles,bookingStyles,helpParts,bookingHelpStyles,modal});
 }
 parent.postMessage({count,portalChecks,staffWorkChecks,errors:[...issues]},location.origin);
+
+async function checkHomeClocks() {
+    const {store} = await import('./js/store.js');
+    const {mountHomeScreen, unmountHomeScreen} = await import('./js/screens/HomeScreen.js');
+    const {getLocale, t} = await import('./js/i18n.js');
+    const original = {...store};
+    const screen = document.createElement('div');
+    screen.id = 'screen';
+    document.body.append(screen);
+    const key = 'marinacontrol.webapp.secondClock.910';
+    localStorage.removeItem(key);
+    store.activeRole = 'staff';
+    let reference;
+    function verify(name, id, expected) {
+        store.activeMarina = {name};
+        store.activeClientId = id;
+        mountHomeScreen();
+        const select = screen.querySelector('.mc-home-clock-zone');
+        if (select.value !== expected || select.querySelector('[value="America/New_York"]')) {
+            throw Error(name + ' unexpected zone ' + select.value);
+        }
+        for (const [clock, timeZone] of [['london','Europe/London'], ['secondary',expected]]) {
+            const time = screen.querySelector('[data-clock="' + clock + '"]');
+            const formatted = new Intl.DateTimeFormat(getLocale(), {
+                timeZone, weekday:'short', day:'numeric', month:'short',
+                hour:'2-digit', minute:'2-digit', hourCycle:'h23'
+            }).format(new Date(time.dateTime));
+            if (time.textContent !== formatted) throw Error(name + ' incorrect ' + clock);
+        }
+        const style = getComputedStyle(select);
+        const appearance = [style.font, style.fontWeight, style.color, style.padding, style.textAlign, style.whiteSpace].join('|');
+        reference ??= appearance;
+        if (appearance !== reference) throw Error('Clock selector style changed');
+        return select;
+    }
+    try {
+        store.activeClientId = 910;
+        store.activeMarina = {name:'SAN MATEO HARBOR'};
+        mountHomeScreen();
+        const css = find('#homeOverviewCss');
+        if (!css.sheet) await new Promise(resolve => css.onload = resolve);
+        const pacific = verify('SAN MATEO HARBOR', 910, 'America/Los_Angeles');
+        if (pacific.selectedOptions[0].textContent !== t('Los Angeles (US Pacific)')) throw Error('Pacific label');
+        pacific.value = 'Europe/Istanbul';
+        pacific.dispatchEvent(new Event('change'));
+        verify('Bandar Al Rowdha', 911, 'Asia/Muscat');
+        verify('San Mateo Harbor', 912, 'America/Los_Angeles');
+        verify('San Mateo Harbor', 910, 'Europe/Istanbul');
+    } finally {
+        unmountHomeScreen();
+        Object.assign(store, original);
+        screen.remove();
+        find('#homeOverviewCss')?.remove();
+        localStorage.removeItem(key);
+    }
+}

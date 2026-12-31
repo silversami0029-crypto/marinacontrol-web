@@ -1,5 +1,5 @@
 import { italianUI as itUI } from '../i18n.js';
-import { isBandarHomeMarina, startHomeBanner } from './HomeBanner.js';
+import { isBandarHomeMarina, isSanMateoHomeMarina, startHomeBanner } from './HomeBanner.js';
 import { store } from '../store.js';
 import { t, getLocale } from '../i18n.js';
 import { db } from '../firebase.js';
@@ -15,7 +15,7 @@ const secondClockZones = [
   ['Asia/Dubai', 'Dubai'],
   ['Asia/Muscat', 'Muscat'],
   ['Europe/Istanbul', 'Türkiye'],
-  ['America/New_York', 'New York (US Eastern)']
+  ['America/Los_Angeles', 'Los Angeles (US Pacific)']
 ];
 export function unmountHomeScreen() {
   generation++;
@@ -105,11 +105,17 @@ export function mountHomeScreen() {
     ])
   );
   const bandar = isBandarHomeMarina();
-  const preferenceKey = bandar ? `${clockPreferenceKey}.${clientId}` : clockPreferenceKey;
-  if (bandar) zoneSelect.value = 'Asia/Muscat';
+    const sanMateo = isSanMateoHomeMarina();
+    const preferenceKey = bandar || sanMateo ? `${clockPreferenceKey}.${clientId}` : clockPreferenceKey;
+    if (bandar) zoneSelect.value = 'Asia/Muscat';
+    if (sanMateo) zoneSelect.value = 'America/Los_Angeles';
   try {
     const savedZone = localStorage.getItem(preferenceKey);
-    if (secondClockZones.some(([zone]) => zone === savedZone)) zoneSelect.value = savedZone;
+    if (savedZone === 'America/New_York') {
+        zoneSelect.value = 'America/Los_Angeles';
+    } else if (secondClockZones.some(([zone]) => zone === savedZone)) {
+        zoneSelect.value = savedZone;
+    }
   } catch {
     // The selector still works without browser storage.
   }

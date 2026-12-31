@@ -1007,7 +1007,7 @@ export const arabicLabels = {
   "Network error. Check your connection.": "خطأ في الشبكة تحقق من اتصالك",
   "Never": "أبداً",
   "New York (Eastern Time)": "نيويورك (التوقيت الشرقي)",
-  "New York (US Eastern)": "نيويورك (توقيت شرق الولايات المتحدة)",
+    "Los Angeles (US Pacific)": "لوس أنجلوس (توقيت المحيط الهادئ)",
   "New berth booking request": "طلب حجز رصيف جديد",
   "New label": "بطاقة جديدة",
   "New task": "المهمة الجديدة",

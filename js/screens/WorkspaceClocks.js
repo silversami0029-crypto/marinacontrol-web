@@ -4,7 +4,7 @@ const clockPreferenceKey = 'marinacontrol.webapp.secondClock';
 const secondClockZones = [
   ['Asia/Dubai', 'Dubai'],
   ['Europe/Istanbul', 'Türkiye'],
-  ['America/New_York', 'New York (US Eastern)']
+  ['America/Los_Angeles', 'Los Angeles (US Pacific)']
 ];
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -36,7 +36,11 @@ export function startWorkspaceClocks(root) {
   );
   try {
     const savedZone = localStorage.getItem(clockPreferenceKey);
-    if (secondClockZones.some(([zone]) => zone === savedZone)) zoneSelect.value = savedZone;
+    if (savedZone === 'America/New_York') {
+        zoneSelect.value = 'America/Los_Angeles';
+    } else if (secondClockZones.some(([zone]) => zone === savedZone)) {
+        zoneSelect.value = savedZone;
+    }
   } catch {
     // The selector still works without browser storage.
   }

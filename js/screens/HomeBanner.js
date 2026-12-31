@@ -18,6 +18,15 @@ const bandarPhotos = [
 export function isBandarHomeMarina() {
   return store.activeMarina?.name?.trim().toLowerCase() === 'bandar al rowdha';
 }
+const sanMateoPhotos = [
+    'assets/images/sm-harbor_1.png',
+    'assets/images/sm-harbor_2.png',
+    'assets/images/sm-harbor_3.png'
+];
+
+export function isSanMateoHomeMarina() {
+    return store.activeMarina?.name?.trim().toLowerCase() === 'san mateo harbor';
+}
 
 function showBannerPhoto(layer, photo) {
   if (typeof photo === 'string') {
@@ -41,7 +50,13 @@ function showBannerPhoto(layer, photo) {
 
 // Decorative photos only; the heading and clock remain stationary.
 export function startHomeBanner(header) {
-  const sources = isBandarHomeMarina() ? bandarPhotos : defaultPhotos;
+ let sources = defaultPhotos;
+
+if (isBandarHomeMarina()) {
+    sources = bandarPhotos;
+} else if (isSanMateoHomeMarina()) {
+    sources = sanMateoPhotos;
+}
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let disposed = false, paused = false, timer = null, index = 0, ready = [];
   const layers = sources.map(() => {

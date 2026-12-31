@@ -2250,7 +2250,7 @@ export const el = {
   "New Review Date": "Νέα ημερομηνία αναθεώρησης",
   "New task": "Νέα εργασία",
   "New York (Eastern Time)": "Νέα Υόρκη (Ανατολική Ώρα)",
-  "New York (US Eastern)": "Νέα Υόρκη (Ανατολική Αμερική)",
+    "Los Angeles (US Pacific)": "Λος Άντζελες (ώρα Ειρηνικού)",
   "NEW, REVIEWING, APPROVED or DECLINED": "ΝΕΑ, ΕΠΑΝΕΞΕΤΑΣΗ, ΕΓΚΕΚΡΙΜΕΝΗ ή ΠΡΟΣΔΙΟΡΙΖΟΜΕΝΗ",
   "Next 12 months": "Οι επόμενοι 12 μήνες",
   "Next 3 months": "Οι επόμενοι 3 μήνες",

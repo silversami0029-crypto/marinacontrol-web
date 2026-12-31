@@ -2250,7 +2250,7 @@ export const fr = {
   "New Review Date": "Nouvelle date d’examen",
   "New task": "Nouvelle tâche",
   "New York (Eastern Time)": "New York (heure de l’Est)",
-  "New York (US Eastern)": "New York (États-Unis-Est)",
+    "Los Angeles (US Pacific)": "Los Angeles (heure du Pacifique)",
   "NEW, REVIEWING, APPROVED or DECLINED": "NOUVEAU, EXAMEN, APPROUVÉ ou DÉCLINÉ",
   "Next 12 months": "Les 12 prochains mois",
   "Next 3 months": "3 prochains mois",

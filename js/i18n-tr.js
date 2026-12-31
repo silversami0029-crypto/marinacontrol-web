@@ -355,7 +355,7 @@ export const tr = {
   "No items needing attention": "İlgilenilmesi gereken kayıt yok",
   "Available berths": "Müsait bağlama yerleri",
   "No available berths": "Müsait bağlama yeri yok",
-  "New York (US Eastern)": "New York (ABD Doğu Saati)",
+    "Los Angeles (US Pacific)": "Los Angeles (Pasifik Saati)",
   "Not inspected today": "Bugün denetlenmedi",
   "Remaining": "Kalan",
   "Last inspection": "Son denetim",

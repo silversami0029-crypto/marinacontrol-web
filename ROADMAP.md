@@ -224,3 +224,6 @@ Consider partner registration and approval, recording who introduced each marina
 - Firebase confirmed deployment of guestBoatService and boatServiceStaff for recurring services and notifications, then boatServiceStaff for the directory.
 - On 23 December 2026 the user released the website and WebApp together using deploy.ps1. Firebase confirmed release. Eight hosted WebApp files matched local source, including the Member Portal shortcut, directory, labels and chronological visit ordering. See TESTING.md for coverage limits.
 - Preserve uncommitted work in both repositories. Deployment, commits and pushes require explicit approval.
+
+### Pacific banner clock
+Replace New York with Los Angeles (US Pacific) on Home and My Yacht. Keep London primary, default San Mateo Harbor Home to Pacific and Bandar to Muscat, preserve other options and isolate saved choices. Check localised clocks at both browser widths.

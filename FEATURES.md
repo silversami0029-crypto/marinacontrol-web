@@ -109,3 +109,6 @@ WhatsApp text alerts (corrected wording confirmed by user screenshot). In Protec
 | Finance | Existing invoicing for members, including service, berthing and utility charges, outstanding balances and portal PDF access. Finance handles issuing an invoice separately from approving recurring work. | js/screens/AddInvoiceSheet.js, js/screens/InvoiceScreen.js, functions/src/ownerInvoices.ts |
 
 WebApp paths are relative to this repository. Firebase paths are relative to the separate FethiyeMarina repository. Android work is on hold. Member benefits belong on the public website.
+
+### Home and My Yacht clocks
+London stays primary. Select Los Angeles (US Pacific) for California time, including daylight saving. Saved New York choices now display Los Angeles. Home defaults to Pacific for San Mateo Harbor and Muscat for Bandar Al Rowdha, with separate browser preferences by client ID for these marinas. Other Home and My Yacht clocks retain the shared preference. See HomeScreen.js, HomeBanner.js and WorkspaceClocks.js under js/screens and Pacific banner clock in TESTING.md. Local only.
