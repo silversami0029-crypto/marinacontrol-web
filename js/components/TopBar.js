@@ -3,15 +3,57 @@ import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 import { t } from '../i18n.js';
 // js/components/TopBar.js
-import { renderHeaderLogo } from '../headerLogo.js';
+import { readHeaderLogo, renderHeaderLogo, saveHeaderLogo } from '../headerLogo.js';
 import { store } from '../store.js';
 import { toggleDrawer, goHome } from './Drawer.js';
 import {
-  collection, onSnapshot, query, where
+  collection, doc, onSnapshot, query, where
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { db } from '../firebase.js';
 
 let notificationUnsubscribe = null;
+let headerWatch = null;
+
+function stopHeaderWatch() {
+    const previous = headerWatch;
+    headerWatch = null;
+    previous?.unsubscribe?.();
+    renderHeaderLogo(0);
+}
+
+function syncHeaderLogo() {
+    const uid = store.authUser?.uid;
+    const clientId = Number(store.activeClientId);
+    if (!uid || store.marinaSwitching || !Number.isSafeInteger(clientId) || clientId <= 0) {
+        stopHeaderWatch();
+        return;
+    }
+    if (headerWatch?.uid === uid && headerWatch.clientId === clientId) return;
+
+    stopHeaderWatch();
+    renderHeaderLogo(clientId);
+    const watch = {uid, clientId};
+    headerWatch = watch;
+    const current = () => headerWatch === watch && store.authUser?.uid === uid
+        && !store.marinaSwitching && Number(store.activeClientId) === clientId;
+    const header = doc(db, 'clients', String(clientId), 'branding', 'header');
+    watch.unsubscribe = onSnapshot(header, {includeMetadataChanges:true}, snapshot => {
+        // Keep the browser fallback offline and for marinas without a published choice.
+        if (!current() || snapshot.metadata.fromCache || !snapshot.exists()) return;
+        const logo = snapshot.data().logo;
+        if (typeof logo !== 'string' || logo.length > 900000) return;
+        if (logo && !/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(logo)) return;
+        const saved = readHeaderLogo(clientId);
+        saveHeaderLogo(clientId, {image:logo || saved.image, enabled:Boolean(logo)});
+        renderHeaderLogo(clientId);
+    }, error => {
+        if (!current()) return;
+        headerWatch = null;
+        if (error.code === 'permission-denied' || error.code === 'unauthenticated') {
+            renderHeaderLogo(0);
+        }
+    });
+}
 let notificationKey = '';
 
 const TITLES = {
@@ -28,7 +70,7 @@ export function renderTopBar(route) {
   if (titleEl) titleEl.textContent = store.activeMarina?.name || TITLES[route] || itUI('MarinaControl');
 
   wireDrawerButton();
-  renderHeaderLogo(store.authUser ? store.activeClientId : 0);
+  syncHeaderLogo();
   wireHomeLinks();
   renderMarinaSelector();
   const syncEl = document.getElementById('topbarSync');
@@ -219,7 +261,7 @@ function renderMarinaSelector() {
 }
 
 export function resetTopBarNotifications() {
-  renderHeaderLogo(0);
+  stopHeaderWatch();
   notificationUnsubscribe?.();
   notificationUnsubscribe = null;
   notificationKey = '';

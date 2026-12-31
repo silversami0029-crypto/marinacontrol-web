@@ -236,6 +236,7 @@ if (page === 'owner') {
 } else if (page === 'staff') {
     await checkHomeClocks();
     await checkDockCamera();
+    await checkSharedHeader();
     const {checkStaffWork} = await import('./staff-work.js');
     staffWorkChecks = await checkStaffWork(waitFor);
     const services = await import('./js/screens/BoatServiceRequests.js');
@@ -1520,6 +1521,80 @@ if (page === 'staff') {
         helpStyles,bookingStyles,helpParts,bookingHelpStyles,modal});
 }
 parent.postMessage({count,portalChecks,staffWorkChecks,errors:[...issues]},location.origin);
+
+async function checkSharedHeader() {
+    const {store} = await import('./js/store.js');
+    const {markup, watches} = await import('./js/header-fixture.js');
+    const {renderTopBar, resetTopBarNotifications} = await import('./js/components/TopBar.js');
+    const original = {...store};
+    const root = document.createElement('div');
+    root.innerHTML = markup;
+    root.querySelector('#topbarSync').removeAttribute('id');
+    document.body.append(root);
+    const canvas = document.createElement('canvas');
+    canvas.width = 150;
+    canvas.height = 32;
+    canvas.getContext('2d').fillRect(0, 0, 150, 32);
+    const logo = canvas.toDataURL();
+    const key = 'marinacontrol.headerLogo.901';
+    const brand = () => root.querySelector('#topbarLogo img');
+    const desktop = root.querySelector('#btnTopMenu');
+    function open(id) {
+        store.activeClientId = id;
+        store.activeMarina = {id, name:'Marina ' + id};
+        renderTopBar('/dock-walk');
+        const watch = watches.at(-1);
+        if (watch?.path !== 'clients/' + id + '/branding/header') throw Error('Missing shared header subscription');
+        return watch;
+    }
+    function notify(watch, image, fromCache = false) {
+        watch.next({metadata:{fromCache}, exists:()=>true, data:()=>({logo:image})});
+    }
+    try {
+        localStorage.removeItem(key);
+        const first = open(901);
+        notify(first, logo);
+        await waitFor('#topbar.has-marina-wordmark');
+        if (brand()?.src !== logo || desktop.querySelector('img')?.src !== logo) throw Error('Fresh browser logo');
+        if (open(901) !== first) throw Error('Duplicate header listener');
+        const second = open(902);
+        notify(first, logo);
+        if (!first.stopped || brand()) throw Error('Stale logo after marina switch');
+        const returned = open(901);
+        notify(returned, '', true);
+        if (brand()?.src !== logo || !second.stopped) throw Error('Offline logo recovery');
+        notify(returned, '');
+        if (brand()) throw Error('Shared logo reset ignored');
+        notify(returned, logo);
+        resetTopBarNotifications();
+        notify(returned, logo);
+        if (!returned.stopped || brand()) throw Error('Logo after logout');
+        const restored = open(901);
+        restored.next({metadata:{fromCache:false}, exists:()=>false});
+        if (brand()?.src !== logo) throw Error('Missing legacy fallback');
+        restored.fail({code:'permission-denied'});
+        if (brand()) throw Error('Logo still visible after permission denial');
+        const retry = open(901);
+        notify(retry, '');
+        const write = Storage.prototype.setItem;
+        try {
+            Storage.prototype.setItem = function (name, value) {
+                if (name === key) throw new DOMException('Quota', 'QuotaExceededError');
+                return write.call(this, name, value);
+            };
+            notify(retry, logo);
+            if (brand()?.src !== logo) throw Error('Shared logo needs writable storage');
+        } finally {
+            Storage.prototype.setItem = write;
+        }
+        notify(retry, '');
+    } finally {
+        resetTopBarNotifications();
+        root.remove();
+        localStorage.removeItem(key);
+        Object.assign(store, original);
+    }
+}
 
 async function checkDockCamera() {
     const {store} = await import('./js/store.js');

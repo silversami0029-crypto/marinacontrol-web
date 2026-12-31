@@ -233,3 +233,6 @@ Extend existing Workshop help in seven languages with job-to-draft instructions,
 
 ### Dock Walk CCTV viewer
 Show a distinct localised Open viewer action for a valid saved HTTPS link, with or without a camera name. Keep the saved name, existing edit controls, external viewer authentication, safe new tab and per-browser user/marina/berth isolation. No launch for missing or unsafe links. Check the actual sheet at 390 and 1366 in seven languages.
+
+### Shared WebApp header logo
+One successful administrator upload in Manage Marinas must supply the existing header on fresh authorised WebApp browsers and update open sessions. Reuse clients/{id}/branding/header and portal publishing. Allow only exact reads by active workspace members of open marinas. Keep client writes/listing denied. Honour explicit default, offline cache, legacy local logos when no record exists, safe switching, logout, late events and storage failures. Verify with real header markup, seven languages at both widths and Firebase rules emulator. No deployment or production mutation.

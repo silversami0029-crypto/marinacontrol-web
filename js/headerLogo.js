@@ -1,7 +1,10 @@
 const key = clientId => `marinacontrol.headerLogo.${clientId}`;
 const defaultLogo = new URL('../assets/icons/marina_logo.png', import.meta.url).href;
+const temporaryLogos = new Map();
 
 export function readHeaderLogo(clientId) {
+    const temporary = temporaryLogos.get(key(clientId));
+    if (temporary) return temporary;
   try {
     const value = JSON.parse(localStorage.getItem(key(clientId)));
     if (typeof value?.image === 'string' && value.image.startsWith('data:image/png;base64,')) {
@@ -14,7 +17,16 @@ export function readHeaderLogo(clientId) {
 }
 
 export function saveHeaderLogo(clientId, value) {
-  localStorage.setItem(key(clientId), JSON.stringify(value));
+    const cacheKey = key(clientId);
+    try {
+        localStorage.setItem(cacheKey, JSON.stringify(value));
+        temporaryLogos.delete(cacheKey);
+        return true;
+    } catch {
+        // Storage quota or privacy settings must not block the admin upload.
+        temporaryLogos.set(cacheKey, value);
+        return false;
+    }
 }
 
 const isWordmark = image => image.naturalWidth >= 2 * image.naturalHeight;

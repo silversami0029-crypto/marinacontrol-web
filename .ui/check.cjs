@@ -188,6 +188,26 @@ const server = http.createServer(async (request, response) => {
         if (name === 'js/store.js') return send('text/javascript', "export const store={marinas:[],activeRole:'admin',activeClientId:5,activeMarina:{},authUser:{uid:'demo'},subscribe:()=>()=>{}}");
         if (name === 'js/db.js') return send('text/javascript', 'export const assignCustomerToBoat=()=>{throw Error()},getMyMarinas=async()=>[],listenForBookingRequests=(id,next)=>window.listenBookings(id,next);');
         if (name === 'js/components/InvoiceHelpDialog.js') return send('text/javascript', read(name));
+        if (name === 'js/components/TopBar.js') {
+            return send('text/javascript', read(name)
+                .replace("from './Drawer.js'", "from '../header-fixture.js'")
+                .replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-firestore\.js/g, prefix + 'js/header-fixture.js'));
+        }
+        if (name === 'js/header-fixture.js') {
+            const markup = read('index.html').match(/<header id="topbar"[\s\S]*?<\/header>/)[0];
+            return send('text/javascript', `
+                export const markup = ${JSON.stringify(markup)};
+                export const toggleDrawer = () => {}, goHome = () => {};
+                export const collection = () => {}, query = () => {}, where = () => {};
+                export const doc = (_, ...parts) => parts.join('/');
+                export const watches = [];
+                export function onSnapshot(path, options, next, fail) {
+                    const entry = {path, next, fail, stopped:false};
+                    watches.push(entry);
+                    return () => { entry.stopped = true; };
+                }
+            `);
+        }
         if (name === 'js/components/AssignCustomerSheet.js') return send('text/javascript', read(name));
         if (name === 'js/screens/BookingServices.js') return send('text/javascript','export const showBookingServices=()=>{},canManageBookingServices=()=>false,bookingServicesTitle=()=>"";');
         if (name === 'js/screens/BookingRequestMember.js') return send('text/javascript','export function mountBookingRequestMember(){}');

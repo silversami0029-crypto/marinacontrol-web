@@ -27,13 +27,13 @@ function detailText(key) {
 }
 
 const logoNotices = {
-    en: 'Selecting a logo also updates the member portal and security emails.',
-    fr: 'Le logo choisi apparaît aussi sur le portail membre et dans les e-mails de sécurité.',
-    es: 'El logotipo elegido también se usa en el portal de socios y los correos de seguridad.',
-    it: 'Il logo scelto appare anche nel portale soci e nelle email di sicurezza.',
-    tr: 'Seçilen logo üye portalında ve güvenlik e-postalarında da kullanılır.',
-    el: 'Το λογότυπο εμφανίζεται επίσης στην πύλη μελών και στα email ασφαλείας.',
-    ar: 'يظهر الشعار المحدد أيضًا في بوابة الأعضاء ورسائل الأمان.'
+    en: 'Publishing updates this marina’s logo for all WebApp users, the member portal and security emails.',
+    fr: 'La publication met à jour le logo de cette marina pour tous les utilisateurs de la WebApp, le portail membre et les e-mails de sécurité.',
+    es: 'Al publicar se actualiza el logotipo de esta marina para todos los usuarios de la WebApp, el portal de socios y los correos de seguridad.',
+    it: 'La pubblicazione aggiorna il logo del porto per tutti gli utenti della WebApp, il portale soci e le email di sicurezza.',
+    tr: 'Yayınlama, bu marinanın logosunu tüm WebApp kullanıcıları, üye portalı ve güvenlik e-postaları için günceller.',
+    el: 'Η δημοσίευση ενημερώνει το λογότυπο της μαρίνας για όλους τους χρήστες της WebApp, την πύλη μελών και τα email ασφαλείας.',
+    ar: 'يحدّث النشر شعار هذه المارينا لجميع مستخدمي تطبيق الويب وفي بوابة الأعضاء ورسائل الأمان.'
 };
 
 const localLogoNotices = {
@@ -530,7 +530,7 @@ export function showManageMarinasSheet() {
             || target.archived || target.lifecycle === 'DELETING') {
             throw new Error(t('This marina is no longer available for editing.'));
         }
-        saveHeaderLogo(clientId, value);
+        const cached = saveHeaderLogo(clientId, value);
         renderHeaderLogo(store.activeClientId);
         let published = false;
         try {
@@ -547,7 +547,9 @@ export function showManageMarinasSheet() {
         validSession();
         showHeaderLogoForm(target, false);
         form.querySelector(control)?.focus({ preventScroll: true });
-        const localNotice = localLogoNotices[getLanguage()] || localLogoNotices.en;
+        const localNotice = cached
+            ? localLogoNotices[getLanguage()] || localLogoNotices.en
+            : t('Could not save. Try again.');
         status(published ? t(message) : localNotice, !published);
         $('#mmStatus').scrollIntoView({ block: 'nearest' });
     }

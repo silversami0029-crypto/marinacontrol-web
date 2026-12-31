@@ -115,3 +115,6 @@ WebApp paths are relative to this repository. Firebase paths are relative to the
 
 ### Home and My Yacht clocks
 London stays primary. Select Los Angeles (US Pacific) for California time, including daylight saving. Saved New York choices now display Los Angeles. Home defaults to Pacific for San Mateo Harbor and Muscat for Bandar Al Rowdha, with separate browser preferences by client ID for these marinas. Other Home and My Yacht clocks retain the shared preference. See HomeScreen.js, HomeBanner.js and WorkspaceClocks.js under js/screens and Pacific banner clock in TESTING.md. Local only.
+
+### Shared WebApp header logo (local only)
+Manage Marinas → Header Logo. An admin publishes the selected logo or default using the existing portal and email branding callable. TopBar.js subscribes to the active workspace header, including changes from other browsers. headerLogo.js keeps the last choice for offline use and preserves legacy local choices if there is no published document. A failed publish requires retry. Only WebApp staff headers are added here. Requires the matching Firestore get rule from FethiyeMarina/firestore.rules.resilience before the WebApp release. See TESTING.md, Shared WebApp header logo.
