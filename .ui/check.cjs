@@ -253,6 +253,15 @@ const server = http.createServer(async (request, response) => {
                 }
             `);
         }
+        if (name === 'js/screens/AccountScreen.js') {
+            const source = read(name);
+            const icons = source.slice(source.indexOf('const ICONS ='), source.indexOf('};', source.indexOf('const ICONS =')) + 2);
+            const logout = source.match(/export async function onLogout\(\)[^]*?\n}/)[0];
+            return send('text/javascript', "import {t} from '../i18n.js'; import {confirmSheet} from '../ui/confirm.js';" + icons + logout);
+        }
+        if (name === 'account-auth.js') {
+            return send('text/javascript', 'export const EmailAuthProvider={}, reauthenticateWithCredential=null, signOut=null;');
+        }
         if (name === 'mock.js') return send('text/javascript', 'export const getFunctions=()=>({}),httpsCallable=(app,name)=>args=>window.mock(args,name);');
         if (name === 'css/yard-storage.css') {
             return setTimeout(() => send('text/css',read(name)), 180);
@@ -261,6 +270,9 @@ const server = http.createServer(async (request, response) => {
         if (/^js\/((screens|ui|util|models)\/)?[a-zA-Z0-9.-]+\.js$/.test(name)) {
             const code = read(name).replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-functions\.js/g, prefix + 'mock.js')
                 .replace('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js', prefix + 'notification-store.js');
+            if (name === 'js/screens/AccountDeletionSheet.js') {
+                return send('text/javascript', code.replace('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js', prefix + 'account-auth.js'));
+            }
             if (name === 'js/screens/DockWalkScreen.js') {
                 const screen = code.replace(/^import .*from '.*(?:DockWalkLocalStore|DockWalkOffline|firebase|firebase-storage|notification-store|MaintenanceDetailSheet|roles)\.js';$/gm, '');
                 return send('text/javascript', screen + `

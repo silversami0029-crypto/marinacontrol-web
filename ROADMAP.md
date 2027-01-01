@@ -254,3 +254,12 @@ Show a distinct localised Open viewer action for a valid saved HTTPS link, with 
 
 ### Shared WebApp header logo
 One successful administrator upload in Manage Marinas must supply the existing header on fresh authorised WebApp browsers and update open sessions. Reuse clients/{id}/branding/header and portal publishing. Allow only exact reads by active workspace members of open marinas. Keep client writes/listing denied. Honour explicit default, offline cache, legacy local logos when no record exists, safe switching, logout, late events and storage failures. Verify with real header markup, seven languages at both widths and Firebase rules emulator. No deployment or production mutation.
+
+### Android delete confirmation parity
+Shared destructive confirmation sheets including Delete All Berths must match the red warning circle with white solid bins and bold white action text. Preserve Cancel, other actions and deletion guards. Verify across UI matrix before release.
+
+### Account action spacing and eligibility errors
+Centre Logout and Delete Account controls with shared spacing and icons. Preserve eligibility, acknowledgement, reauthentication and cancellation. Show a translated failure on preview error. Test actual sheets in seven languages at both widths.
+
+### Delete Account first view
+Show the account name, warning, Cancel and Delete before eligibility checks. Delete starts preview only. Allow retry on failure and keep final submit hidden until eligible. Preserve existing safeguards and leave Logout untouched.

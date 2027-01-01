@@ -854,6 +854,101 @@ if (page === 'staff') {
     const modal = document.createElement('div');
     modal.id = 'modalRoot';
     document.body.append(modal);
+    {
+        const {onLogout} = await import('./js/screens/AccountScreen.js');
+        const {showAccountDeletionSheet} = await import('./js/screens/AccountDeletionSheet.js');
+        const {auth} = await import('./js/firebase.js');
+        const {store} = await import('./js/store.js');
+        const saved = [auth.currentUser, store.authUser, window.mock];
+        const user = {uid:'test-account', providerData:[{providerId:'password'}]};
+        auth.currentUser = user;
+        store.authUser = user;
+        function checkRow(sheet) {
+            const buttons = [...sheet.querySelectorAll('button:not([data-sheet-close])')].filter(b => b.offsetWidth);
+            const rects = buttons.map(b => b.getBoundingClientRect());
+            const bounds = sheet.getBoundingClientRect();
+            const left = Math.min(...rects.map(r => r.left));
+            const right = Math.max(...rects.map(r => r.right));
+            if (Math.abs(left + right - bounds.left - bounds.right) > 2 ||
+                !sheet.querySelector('.confirm-warn-circle svg') ||
+                buttons.some(b => b.scrollWidth > b.clientWidth + 1)) {
+                issues.add('Account action spacing or icon ' + sheet.className + JSON.stringify([bounds.width, left - bounds.left, bounds.right - right]));
+            }
+            if (buttons.length === 2 && (Math.abs(rects[0].top - rects[1].top) > 1 ||
+                Math.abs(Math.abs(rects[0].left - rects[1].left) - rects[0].width - 12) > 1 ||
+                getComputedStyle(buttons[1]).backgroundColor !== 'rgb(255, 68, 68)')) {
+                issues.add('Account action row gap or colour ' + JSON.stringify(rects));
+            }
+            count++;
+        }
+        const logout = onLogout();
+        const dialog = modal.querySelector('.confirm-sheet');
+        checkRow(dialog);
+        dialog.querySelector('.confirm-btn--cancel').click();
+        await logout;
+        dialog.remove();
+        user.displayName = 'Test Member';
+        for (const allowed of [null, false, true]) {
+            let previews = 0;
+            window.mock = async (_, name) => {
+                previews++;
+                if (name !== 'getAccountDeletionPreview') throw Error('Unexpected account action');
+                if (allowed === null) throw Error('internal');
+                return {data:{canDelete:allowed, blockers:allowed ? [] : [{name:'Demo', reason:'admin'}]}};
+            };
+            await showAccountDeletionSheet();
+            const sheet = modal.querySelector('[data-account-deletion]');
+            checkRow(sheet);
+            const start = sheet.querySelector('[data-deletion-start]');
+            const cancel = sheet.querySelector('[data-deletion-close]');
+            if (!start?.offsetWidth || previews || start.disabled || start.offsetWidth !== cancel.offsetWidth ||
+                !sheet.querySelector('[data-deletion-title]').textContent.includes(store.userProfile?.name || user.displayName) ||
+                sheet.querySelector('[data-delete-submit]').offsetWidth) {
+                throw Error('Delete Account first view missing name or visible Delete action');
+            }
+            start.click();
+            await delay();
+            checkRow(sheet);
+            if (previews !== 1 || (allowed === null && (!start.offsetWidth || start.disabled))) {
+                issues.add('Delete Account preview or retry unavailable');
+            }
+            if (sheet.innerText.includes('internal') || !!sheet.querySelector('[data-delete-submit]').offsetWidth !== !!allowed ||
+                !sheet.querySelector('[name=password]').required || !sheet.querySelector('[name=confirm]').required) {
+                issues.add('Account eligibility or preview error');
+            }
+            sheet.querySelector('[data-deletion-close]').click();
+            sheet.remove();
+        }
+        [auth.currentUser, store.authUser, window.mock] = saved;
+    }
+    {
+        const {confirmSheet} = await import('./js/ui/confirm.js');
+        const {t} = await import('./js/i18n.js');
+        const result = confirmSheet({
+            title: 'Delete All Berths',
+            message: 'Delete ALL berths? This cannot be undone. All berths and their assignments will be removed.',
+            confirmText: t('Delete'),
+            cancelText: t('Cancel')
+        });
+        const sheet = modal.querySelector('.confirm-sheet');
+        const button = sheet.querySelector('[data-confirm-action]');
+        const cancel = sheet.querySelector('.confirm-btn--cancel');
+        const style = getComputedStyle(button);
+        const circle = getComputedStyle(sheet.querySelector('.confirm-warn-circle'));
+        const reference = getComputedStyle(cancel);
+        if (style.backgroundColor !== circle.backgroundColor || style.backgroundColor !== 'rgb(255, 68, 68)' ||
+            style.color !== 'rgb(255, 255, 255)' || Number(style.fontWeight) < 700 ||
+            sheet.querySelectorAll('svg[fill="#fff"]').length < 2 ||
+            style.fontFamily !== reference.fontFamily || style.padding !== reference.padding ||
+            style.textAlign !== 'center' || button.scrollWidth > button.clientWidth + 1) {
+            throw Error('Delete All Berths action must match warning circle and shared button layout');
+        }
+        cancel.click();
+        if (await result) throw Error('Cancel confirmed berth deletion');
+        while (sheet.isConnected) await delay();
+        count++;
+    }
+
     rows = [{...sample, externalMessageId:'external'}];
     const raw = {clientId:5, source:'WHATSAPP', status:'NEW', receivedAt:time, senderPhone:'12345678'};
     window.listenBookings = (id,next) => {

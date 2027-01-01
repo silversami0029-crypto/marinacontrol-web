@@ -3,24 +3,9 @@ import { italianUI as itUI } from '../i18n.js';
 // js/ui/confirm.js
 // Delete confirmation bottom sheet — mirrors bottomsheet_delete_boat_confirmation.xml
 
-const WARN_ICON = `
-<svg viewBox="0 0 24 24" width="24" height="24" fill="none"
-     stroke="#FFFFFF" stroke-width="1.8"
-     stroke-linecap="round" stroke-linejoin="round">
-  <path d="M3 6h18"/>
-  <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-  <path d="M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"/>
-  <line x1="10" y1="11" x2="10" y2="17"/>
-  <line x1="14" y1="11" x2="14" y2="17"/>
-</svg>`;
-
-const TRASH_ICON = `
-<svg viewBox="0 0 24 24" width="16" height="16" fill="none"
-     stroke="#FFFFFF" stroke-width="2"
-     stroke-linecap="round" stroke-linejoin="round">
-  <path d="M3 6h18"/>
-  <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-  <path d="M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"/>
+export const TRASH_ICON = `
+<svg viewBox="0 0 24 24" width="16" height="16" fill="#fff" aria-hidden="true">
+    <path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12ZM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4Z"/>
 </svg>`;
 
 /**
@@ -60,7 +45,7 @@ export function confirmSheet(opts) {
     sheet.innerHTML = `
       ${sheetCloseButton()}
 
-      ${neutralAction ? '' : `<div class="confirm-warn-circle">${actionIcon || WARN_ICON}</div>`}
+      ${neutralAction ? '' : `<div class="confirm-warn-circle">${actionIcon || TRASH_ICON}</div>`}
 
       <div class="confirm-title">${escapeHtml(itUI(title))}</div>
       <div class="confirm-message">${escapeHtml(itUI(message))}</div>

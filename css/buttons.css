@@ -132,3 +132,73 @@
         transition: none;
     }
 }
+
+/* Match Android's warning badge only on destructive confirmation sheets. */
+#modalRoot .confirm-sheet:not(.confirm-sheet--archive, .confirm-sheet--approve, .marina-lifecycle-safe) .confirm-btn--confirm:not(.marina-lifecycle-safe *) {
+    --mc-button-danger: #ff4444;
+    --mc-button-danger-ink: #fff;
+    font-weight: 700;
+}
+
+.confirm-actions {
+    justify-content: center;
+}
+
+[data-account-deletion] {
+    max-height: 88vh;
+    overflow-y: auto;
+}
+
+#modalRoot [data-account-deletion] .confirm-actions {
+    margin-top: 16px;
+}
+
+#modalRoot [data-account-deletion] [data-delete-submit][hidden] {
+    display: none;
+}
+
+[data-account-deletion] [data-deletion-status] {
+    text-align: center;
+}
+
+[data-account-deletion] [data-deletion-blockers]:empty {
+    display: none;
+}
+
+#modalRoot [data-account-deletion] {
+    display: flex;
+    flex-direction: column;
+}
+
+#modalRoot [data-account-deletion] .add-scroll {
+    min-height: 0;
+}
+
+#modalRoot [data-account-deletion] > :not(.add-scroll) {
+    flex-shrink: 0;
+}
+
+#modalRoot .confirm-actions > button.confirm-btn {
+    max-width: min(100%, calc((100% - 12px) / 2));
+}
+
+#modalRoot [data-account-deletion] [data-deletion-start][hidden],
+[data-account-deletion] [data-deletion-status]:empty {
+    display: none;
+}
+
+[data-account-deletion] [data-deletion-title] {
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+    margin-bottom: 20px;
+}
+
+[data-account-deletion] [data-consequence] {
+    margin-bottom: 12px;
+    text-wrap: balance;
+}
+
+#modalRoot [data-account-deletion] .confirm-actions > button.confirm-btn {
+    flex: 1 1 0;
+    max-width: calc((100% - 12px) / 2);
+}
