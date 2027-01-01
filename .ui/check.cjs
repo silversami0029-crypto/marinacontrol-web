@@ -164,6 +164,8 @@ const server = http.createServer(async (request, response) => {
             if (received.size === cases.length) setTimeout(() => finish(), 200);
             return;
         }
+        if (['js/components/BerthMapGeometry.js', 'js/components/BerthLayoutCanvas.js'].includes(name)) return send('text/javascript', read(name));
+        if (name === 'pillar-point.jpg') return send('image/jpeg', fs.readFileSync(path.join(root, '.ui/pillar-point.jpg')));
         if (name === 'staff-work.js') return send('text/javascript', read('.ui/staff-work.js'));
         if (name === 'member-portal.js') return send('text/javascript', read('.ui/member-portal.js'));
         if (name === 'run.js') return send('text/javascript', read('.ui/run.js'));

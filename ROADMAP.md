@@ -263,3 +263,6 @@ Centre Logout and Delete Account controls with shared spacing and icons. Preserv
 
 ### Delete Account first view
 Show the account name, warning, Cancel and Delete before eligibility checks. Delete starts preview only. Allow retry on failure and keep final submit hidden until eligible. Preserve existing safeguards and leave Logout untouched.
+
+### Pillar Point original drawing
+Upload and match must place the 369 demo IDs on the supplied 1128 × 475 JPG for Pillar Point only. Preserve the original artwork and both marinas' logos. Keep normal scanning elsewhere, preview, undo and explicit publication. Positions are illustrative.

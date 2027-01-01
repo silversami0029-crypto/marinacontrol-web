@@ -855,6 +855,52 @@ if (page === 'staff') {
     modal.id = 'modalRoot';
     document.body.append(modal);
     {
+        const {showBerthMapEditor} = await import('./js/screens/BerthMapEditor.js');
+        const {simpleBerthGrid} = await import('./js/components/BerthMapGeometry.js');
+        const records = [];
+        for (const [dock, size] of Object.entries({A:54,B:46,C:41,D:36,E:25,F:66,G:56,H:45})) {
+            for (let n = 1; n <= size; n++) {
+                const skip = dock === 'C' && n > 36 ? 5 : dock === 'E' && n > 18 ? 7 : 0;
+                records.push({_docId:'demo' + records.length, berthNumber:dock + (n + skip), dockName:'Dock ' + dock});
+            }
+        }
+        const originalId = viewer.activeClientId;
+        viewer.activeClientId = 17;
+        const sheet = document.createElement('section');
+        const dialog = (_, html) => {
+            sheet.innerHTML = '<div class="ys-sheet-body">' + html + '</div>';
+            modal.append(sheet);
+            return sheet;
+        };
+        const calls = [];
+        const call = async name => {
+            calls.push(name);
+            return {canEdit:true, berths:records, published:simpleBerthGrid(records), labels:[]};
+        };
+        await showBerthMapEditor({records,dialog,call});
+        const input = sheet.querySelector('input[type=file]');
+        const transfer = new DataTransfer();
+        const image = await (await fetch('./pillar-point.jpg')).blob();
+        transfer.items.add(new File([image], 'original.jpg', {type:'image/jpeg'}));
+        input.files = transfer.files;
+        input.onclick = event => event.preventDefault();
+        sheet.querySelector('[data-auto-place]').click();
+        await input.onchange();
+        const markers = [...sheet.querySelectorAll('[data-space-id]')];
+        if (calls.length !== 1 || markers.length !== 369 || !sheet.querySelector('svg image') ||
+            sheet.querySelector('[data-preview]').disabled || !sheet.querySelector('[data-save-state]').textContent.includes('369')) {
+            throw Error('Original Pillar Point plan placement failed ' + calls + ' ' + sheet.querySelector('[data-save-state]').textContent);
+        }
+        if (markers.some(node => node.getBBox().width < 8 || !node.querySelector('text').textContent)) {
+            throw Error('Missing berth label or invalid size');
+        }
+        sheet.querySelector('[data-undo]').click();
+        if (sheet.querySelector('svg image')) throw Error('Plan undo failed');
+        sheet.remove();
+        viewer.activeClientId = originalId;
+        count++;
+    }
+    {
         const {onLogout} = await import('./js/screens/AccountScreen.js');
         const {showAccountDeletionSheet} = await import('./js/screens/AccountDeletionSheet.js');
         const {auth} = await import('./js/firebase.js');
