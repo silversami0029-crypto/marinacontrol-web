@@ -24,8 +24,28 @@ const sanMateoPhotos = [
     'assets/images/sm-harbor_3.png'
 ];
 
+const oysterPhotos = [
+    { src: 'assets/images/oyster_1.png', width: 2170, height: 725, cropTop: 64, cropBottom: 65 },
+    'assets/images/oyster_2.png',
+    'assets/images/oyster_3.png'
+];
+
+function districtPhotos() {
+    switch (store.activeMarina?.name?.trim().toLowerCase()) {
+        case 'oyster point':
+        case 'oyster point marina':
+            return oysterPhotos;
+        case 'pillar point harbor':
+        case 'pillar point harbour':
+        case 'san mateo harbor':
+            return sanMateoPhotos;
+        default:
+            return null;
+    }
+}
+
 export function isSanMateoHomeMarina() {
-    return store.activeMarina?.name?.trim().toLowerCase() === 'san mateo harbor';
+    return Boolean(districtPhotos());
 }
 
 function showBannerPhoto(layer, photo) {
@@ -33,11 +53,11 @@ function showBannerPhoto(layer, photo) {
     layer.style.backgroundImage = `url("${photo}")`;
     return;
   }
-  // Keep the original PNGs and crop the website headline out of the visible area.
+  // Crop headlines or borders without editing the original PNGs.
   const ns = 'http://www.w3.org/2000/svg';
-  const {src, width, height, cropTop} = photo;
+  const {src, width, height, cropTop, cropBottom = 0} = photo;
   const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', `0 ${cropTop} ${width} ${height - cropTop}`);
+  svg.setAttribute('viewBox', `0 ${cropTop} ${width} ${height - cropTop - cropBottom}`);
   svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
   svg.style.cssText = 'display:block;width:100%;height:100%;overflow:hidden;border-radius:inherit';
   const image = document.createElementNS(ns, 'image');
@@ -50,13 +70,7 @@ function showBannerPhoto(layer, photo) {
 
 // Decorative photos only; the heading and clock remain stationary.
 export function startHomeBanner(header) {
- let sources = defaultPhotos;
-
-if (isBandarHomeMarina()) {
-    sources = bandarPhotos;
-} else if (isSanMateoHomeMarina()) {
-    sources = sanMateoPhotos;
-}
+    const sources = isBandarHomeMarina() ? bandarPhotos : districtPhotos() ?? defaultPhotos;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let disposed = false, paused = false, timer = null, index = 0, ready = [];
   const layers = sources.map(() => {

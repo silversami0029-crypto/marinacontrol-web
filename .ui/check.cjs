@@ -174,6 +174,9 @@ const server = http.createServer(async (request, response) => {
             if (!reference) throw Error('Missing Checklists back control');
             return send('text/javascript','export const backControl=' + JSON.stringify(reference[0]));
         }
+        if (/^assets\/images\/(oyster|sm-harbor)_[123]\.png$/.test(name)) {
+            return send('image/png', fs.readFileSync(path.join(root, name)));
+        }
         if (name === 'assets/icons/marina_logo.png') return send('image/png', fs.readFileSync(path.join(root, name)));
         if (name === 'assets/fonts/DejaVuSans.ttf') return send('font/ttf', fs.readFileSync(path.join(root, name)));
         if (name === 'js/screens/InspectionReportView.js') {
@@ -186,7 +189,12 @@ const server = http.createServer(async (request, response) => {
             ));
         }
         if (name === 'js/store.js') return send('text/javascript', "export const store={marinas:[],activeRole:'admin',activeClientId:5,activeMarina:{},authUser:{uid:'demo'},subscribe:()=>()=>{}}");
-        if (name === 'js/db.js') return send('text/javascript', 'export const assignCustomerToBoat=()=>{throw Error()},getMyMarinas=async()=>[],listenForBookingRequests=(id,next)=>window.listenBookings(id,next);');
+        if (name === 'js/db.js') return send('text/javascript', `
+            export const assignCustomerToBoat = () => {throw Error()};
+            export const getMyMarinas = async () => window.portfolioTest?.memberships ?? [];
+            export const getMarinaStats = async id => window.portfolioTest.stats(id);
+            export const listenForBookingRequests = (id,next) => window.listenBookings(id,next);
+        `);
         if (name === 'js/components/InvoiceHelpDialog.js') return send('text/javascript', read(name));
         if (name === 'js/components/TopBar.js') {
             return send('text/javascript', read(name)
@@ -258,8 +266,9 @@ const server = http.createServer(async (request, response) => {
                     const auth = {currentUser:{uid:'demo'}};
                     const db = {};
                     const collection = (_, name) => name;
-                    const query = name => name;
-                    const where = () => {};
+                    const query = (name, id) => window.portfolioTest ? id : name;
+                    const where = (key, op, id) => id;
+                    const getDocs = async id => window.portfolioTest.issues(id);
                     const listDockWalkDrafts = async () => [];
                     const getDockWalkSnapshot = async () => null;
                     const syncDockWalkPending = async () => {};

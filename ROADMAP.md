@@ -225,6 +225,12 @@ Consider partner registration and approval, recording who introduced each marina
 - On 23 December 2026 the user released the website and WebApp together using deploy.ps1. Firebase confirmed release. Eight hosted WebApp files matched local source, including the Member Portal shortcut, directory, labels and chronological visit ordering. See TESTING.md for coverage limits.
 - Preserve uncommitted work in both repositories. Deployment, commits and pushes require explicit approval.
 
+### Mixed-role portfolio
+Operations → Dashboard must show Oyster Point alone (10/28) for its admin with Pillar Point staff access. Exclude restricted memberships before filters, totals and Dock Walk reads. Preserve eligible multi-marina views, empty state and separate staff access. Check role changes on remount.
+
+### Oyster Point Home banner
+Use oyster_1 through oyster_3 for Oyster Point Marina and Oyster Point, cropping the first image's black borders. Keep San Mateo Harbor photos for Pillar Point Harbor. Verify separate Pacific clock preferences and correct photo sets after switching, preserving Bandar and default behaviour.
+
 ### Pacific banner clock
 Replace New York with Los Angeles (US Pacific) on Home and My Yacht. Keep London primary, default San Mateo Harbor Home to Pacific and Bandar to Muscat, preserve other options and isolate saved choices. Check localised clocks at both browser widths.
 

@@ -235,6 +235,7 @@ if (page === 'owner') {
     }
 } else if (page === 'staff') {
     await checkHomeClocks();
+    await checkPortfolioRoles();
     await checkDockCamera();
     await checkSharedHeader();
     const {checkStaffWork} = await import('./staff-work.js');
@@ -1655,6 +1656,50 @@ async function checkDockCamera() {
     }
 }
 
+async function checkPortfolioRoles() {
+    const {mountDashboardScreen} = await import('./js/screens/DashboardScreen.js');
+    const screen = document.createElement('div');
+    screen.id = 'screen';
+    document.body.append(screen);
+    const oyster = {id:11, name:'Oyster Point Marina', role:'admin', countryCode:'US'};
+    const pillar = {id:17, name:'Pillar Point Harbor', role:'staff', countryCode:'US'};
+    const reads = [];
+    window.portfolioTest = {
+        memberships: [oyster, pillar],
+        stats(id) {
+            reads.push(id);
+            if (id === 17 && pillar.role === 'staff') throw Error('Restricted berth read');
+            return {total:28, occupied:10, occupancyRate:36};
+        },
+        issues(id) {
+            reads.push(id);
+            return {docs:[]};
+        }
+    };
+    try {
+        await mountDashboardScreen();
+        if (reads.includes(17) || find('#pfBerthsValue').textContent.trim() !== '10 / 28' ||
+            find('.pf-row-name')?.textContent.trim() !== oyster.name || find('#pfDockValue').textContent !== '0') {
+            throw Error('Staff membership interfered with admin dashboard');
+        }
+        const style = getComputedStyle(find('.pf-row-name'));
+        const reference = [style.font, style.color, style.padding, style.textAlign, style.whiteSpace].join('|');
+        pillar.role = 'admin';
+        await mountDashboardScreen();
+        const other = getComputedStyle(find('[data-marina-id="17"] .pf-row-name'));
+        if ([other.font, other.color, other.padding, other.textAlign, other.whiteSpace].join('|') !== reference ||
+            find('#pfBerthsValue').textContent.trim() !== '20 / 56') throw Error('Two admin marinas');
+        reads.length = 0;
+        oyster.role = 'staff';
+        pillar.role = 'staff';
+        await mountDashboardScreen();
+        if (reads.length || find('#pfEmpty').hidden || find('.pf-row')) throw Error('Restricted portfolio');
+    } finally {
+        delete window.portfolioTest;
+        screen.remove();
+    }
+}
+
 async function checkHomeClocks() {
     const {store} = await import('./js/store.js');
     const {mountHomeScreen, unmountHomeScreen} = await import('./js/screens/HomeScreen.js');
@@ -1702,6 +1747,27 @@ async function checkHomeClocks() {
         verify('Bandar Al Rowdha', 911, 'Asia/Muscat');
         verify('San Mateo Harbor', 912, 'America/Los_Angeles');
         verify('San Mateo Harbor', 910, 'Europe/Istanbul');
+        async function verifyBanner(name, id, prefix, zone = 'America/Los_Angeles') {
+            verify(name, id, zone);
+            await waitFor('#screen .mc-home-photo.is-visible');
+            const layers = [...screen.querySelectorAll('.mc-home-photo')].reverse();
+            if (layers.length !== 3) throw Error(name + ' banner count');
+            layers.forEach((layer, index) => {
+                const src = layer.querySelector('image')?.getAttribute('href') || layer.style.backgroundImage;
+                if (!src.includes('assets/images/' + prefix + '_' + (index + 1) + '.png') ||
+                    layer.classList.contains('is-visible') !== (index === 0)) {
+                    throw Error(name + ' incorrect photo ' + (index + 1));
+                }
+            });
+            if (prefix === 'oyster' && layers[0].querySelector('svg')?.getAttribute('viewBox') !== '0 64 2170 596') {
+                throw Error('Oyster Point photo borders');
+            }
+        }
+        await verifyBanner('Oyster Point Marina', 913, 'oyster');
+        await verifyBanner('Pillar Point Harbor', 910, 'sm-harbor', 'Europe/Istanbul');
+        await verifyBanner(' Oyster Point ', 913, 'oyster');
+        await verifyBanner('Pillar Point Harbor', 912, 'sm-harbor');
+        await verifyBanner('SAN MATEO HARBOR', 912, 'sm-harbor');
     } finally {
         unmountHomeScreen();
         Object.assign(store, original);

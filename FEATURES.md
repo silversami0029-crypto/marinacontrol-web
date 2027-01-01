@@ -1,5 +1,7 @@
 # MarinaControl feature register
 
+**Operations → Dashboard (local only)**. Portfolio totals, comparison, filters and Dock Walk counts use marina memberships with admin, manager or viewer roles. Staff, dockmaster, inspector and yacht operator workspaces remain outside this view. Memberships and permissions are unchanged. An unexpected berth read failure on an eligible marina can still interrupt the portfolio. See Mixed-role portfolio in TESTING.md.
+
 Workshop estimate editor (local only) — index.html loads the shared Yard stylesheet before opening Workshop estimates, including the first draft. Operations → Workshop → job → Estimate → Edit draft. Unit uses the Category selector style with Job, Each, Hours, Lot and Other. Custom units must contain a letter. Existing values remain on file until staff edit and save. No changes to Yard units, amounts, issued copies or backend validation. See TESTING.md for browser evidence.
 
 Operations → Workshop → Help (local only) covers creating an estimate, costs and rates, saving a draft, written approval and revisions in seven languages. The AED 380 calculation is a fixed example excluding tax, independent of marina currency. See Workshop estimate help in TESTING.md.
@@ -114,6 +116,8 @@ WhatsApp text alerts (corrected wording confirmed by user screenshot). In Protec
 WebApp paths are relative to this repository. Firebase paths are relative to the separate FethiyeMarina repository. Android work is on hold. Member benefits belong on the public website.
 
 ### Home and My Yacht clocks
+Home also defaults to Pacific for Oyster Point Marina (or Oyster Point) and Pillar Point Harbor (or Harbour). HomeBanner.js selects three oyster images for Oyster Point and the existing San Mateo set for Pillar Point by trimmed, case-insensitive name. See Oyster Point Home banner in TESTING.md. Local only.
+
 London stays primary. Select Los Angeles (US Pacific) for California time, including daylight saving. Saved New York choices now display Los Angeles. Home defaults to Pacific for San Mateo Harbor and Muscat for Bandar Al Rowdha, with separate browser preferences by client ID for these marinas. Other Home and My Yacht clocks retain the shared preference. See HomeScreen.js, HomeBanner.js and WorkspaceClocks.js under js/screens and Pacific banner clock in TESTING.md. Local only.
 
 ### Shared WebApp header logo (local only)

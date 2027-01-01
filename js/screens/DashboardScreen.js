@@ -13,7 +13,16 @@ let allMarinas = [];
 let selectedCountry = null;
 let selectedMarinaId = -1;
 
+function hasPortfolioAccess(marina) {
+    return marina.clientType !== 'yacht_operator' &&
+        ['admin', 'manager', 'viewer'].includes(marina.role);
+}
+
 export async function mountDashboardScreen() {
+    allMarinas = [];
+    selectedCountry = null;
+    selectedMarinaId = -1;
+
   const screen = document.getElementById('screen');
 
   screen.innerHTML = `
@@ -126,10 +135,10 @@ export async function mountDashboardScreen() {
       }
     });
 
-  await loadData();
+  await loadData(screen.querySelector('.pf-wrap'));
 }
 
-async function loadData() {
+async function loadData(portfolio) {
   const firebaseUid =
     store.authUser?.uid ||
     store.userProfile?.firebaseUid ||
@@ -138,7 +147,9 @@ async function loadData() {
   const userId = store.userProfile?.userId || 0;
 
   try {
-    allMarinas = await getMyMarinas(firebaseUid, userId);
+    const memberships = await getMyMarinas(firebaseUid, userId);
+    if (!portfolio.isConnected) return;
+    allMarinas = memberships.filter(hasPortfolioAccess);
 
     renderContext();
 
@@ -147,6 +158,7 @@ async function loadData() {
       renderPortfolioStats()
     ]);
   } catch (err) {
+    if (!portfolio.isConnected) return;
     console.error('[dashboard] load failed', err);
 
     document.getElementById('pfComparisonList').innerHTML = `
@@ -335,6 +347,7 @@ function renderContext() {
 }
 
 async function renderPortfolioStats() {
+  const card = document.getElementById('pfBerthsValue');
   const visible = getVisibleMarinas();
 
   if (!visible.length) {
@@ -355,6 +368,7 @@ async function renderPortfolioStats() {
 
   for (const marina of visible) {
     const stats = await getMarinaStats(marina.id);
+    if (!card.isConnected) return;
 
     totalBerths += stats.total;
     occupiedBerths += stats.occupied;
