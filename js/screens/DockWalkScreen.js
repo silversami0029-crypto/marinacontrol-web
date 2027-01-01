@@ -1,6 +1,7 @@
 import {ensureWorkInputStyles} from '../util/WorkFormFeedback.js';
 const canReviewDockWalk=()=>['admin','manager'].includes(store.activeRole);
 import { isDockMaster } from '../roles.js';
+import { confirmSheet } from '../ui/confirm.js';
 import { sheetCloseButton } from '../ui/sheetClose.js';
 import { store } from '../store.js';
 import { Berth } from '../models/Berth.js';
@@ -78,6 +79,7 @@ export function mountDockWalkScreen() {
   let failed = false;
   let closeSheet = () => {};
   let localWorkPanel = null;
+  let draftConfirmation = null;
   let sheetGeneration = 0;
   const draftKey = berth => JSON.stringify([uid, Number(clientId), Number(berth.id)]);
   const context = {uid, clientId:Number(clientId)};
@@ -253,9 +255,17 @@ export function mountDockWalkScreen() {
       remove.dataset.deleteLocal = '';
       remove.disabled = syncing;
       remove.onclick = async () => {
-        if (syncing || !current() || !confirm(t('Delete this browser copy? This cannot undo an inspection already received by the server.'))) {
-          return;
-        }
+        if (syncing || !current() || draftConfirmation) return;
+        draftConfirmation = new AbortController();
+        const confirmed = await confirmSheet({
+            title: t('Delete local copy') + ' · ' + (item.berthNumber || item.berthId),
+            message: t('Delete this browser copy? This cannot undo an inspection already received by the server.'),
+            confirmText: t('Delete'),
+            cancelText: t('Cancel'),
+            signal: draftConfirmation.signal
+        });
+        draftConfirmation = null;
+        if (!confirmed || syncing || !current() || !remove.isConnected) return;
         remove.disabled = true;
         remove.setAttribute('aria-busy', 'true');
         try {
@@ -369,10 +379,13 @@ export function mountDockWalkScreen() {
     panel.innerHTML = `${sheetCloseButton()}<div class="sheet-title">${esc(title)}</div>
       <div class="md-body">${body}</div><button class="md-close-btn" data-close>${label('Close')}</button>`;
     const previous = document.activeElement;
-    const keydown = event => { if (event.key === 'Escape') close(); };
+    const keydown = event => {
+        if (event.key === 'Escape' && !draftConfirmation) close();
+    };
     const close = () => {
       sheetGeneration++;
       if (localWorkPanel === panel) {
+        draftConfirmation?.abort();
         localWorkPanel = null;
       }
       backdrop.remove();
@@ -725,9 +738,8 @@ export function mountDockWalkScreen() {
       row('Damage description', item.damageDescription) + row('Notes', item.notes) +
       row('Assigned to', item.assignedTo || t('Unassigned')) +
       (item.photoStoragePath === expectedPhoto ? button('photo', 'Inspection photo') : '') +
-      (!isDockMaster() && (linked ? button('maintenance', 'View maintenance') :
-        canReviewDockWalk() && writable() && faults(item).length ? button('create', 'Review issue') : '')) +
-      '' +
+      (isDockMaster() ? '' : linked ? button('maintenance', 'View maintenance') :
+        canReviewDockWalk() && writable() && faults(item).length ? button('create', 'Review issue') : '') +
       button('history', 'Inspection history') + '<p role="status"></p>');
     on(panel, 'history', () => berthSheet(berth));
     on(panel, 'photo', async () => {

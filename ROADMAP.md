@@ -269,3 +269,9 @@ Upload and match must place the 369 demo IDs on the supplied 1128 × 475 JPG for
 
 ### Bandar 220 wet berths
 Reuse the clean original demo PNG and existing Upload and match control for Bandar ID 5. Match 220 unique wet berth IDs A–E, preserve the 52 demo keys, check non-overlap and Undo. Leave Pillar Point, other uploads, logos and stored data unchanged. Demo coordinates only.
+
+### Dock Walk inspection details
+Hide stray false and maintenance actions for Dock Masters. Preserve photo, history and admin linked maintenance. Leave permissions and records unchanged.
+
+### Dock Walk local deletion and assignment identity
+Use shared confirmation with berth, cancel and stale-context protection for browser copies only. Show verified self name or stored name in maintenance, dash for unresolved staff IDs. Preserve original data and permissions.

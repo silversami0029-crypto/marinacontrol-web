@@ -388,3 +388,9 @@ Local Chrome npm test. Corrected missing map components in the browser fixture. 
 
 ### Bandar 220 wet berths
 Isolated prior editor with empty mocked OCR returned 0 placed / 220 unmatched. Local Chrome npm test passed 42 cases with 24843 button/accessibility, 2170 member portal and 140 Staff Work checks. Real map editor with mocked layout calls tested 220 Bandar and 369 Pillar Point placements, label presence, preview enabled and Undo in seven languages at 390 and 1366 px. Node tested the real CSV parser, top-up plus prior 52 keys equals full 220, bounds and separation, rejection of another client, changed file, incomplete and duplicate records. No live database reads, writes, authentication, concurrency, offline recovery or deployment verified. Official wet capacity only, no surveyed berth positions.
+
+### Dock Walk inspection details
+Isolated original npm test reproduced stray false in 14/14 staff cases. Sandbox browser startup failed. Local Chrome npm test outside sandbox passed 42 cases with mock data, seven languages at 390 and 1366 px. C3 history checks adjacent photo and history actions, matching styles and no false for Dock Master, plus linked maintenance for admin. Diff confirms no record or permission changes. Live auth, tenant enforcement, sync and deployment untested.
+
+### Dock Walk local deletion and assignment identity
+Original isolated npm test caught both defects in all 14 staff cases. First patched run timed out at 39/42. Removing fixed waits caused a Staff Work polling assertion failure. Waiting for dialog removal restored all 42 Chrome cases (seven languages at 390/1366). Mock A22 cancel retains local copy, confirmation removes it, completed maintenance displays self name, unresolved dash and legacy name. Source review confirms scope checks after confirmation and no backend changes. Live identity, sync races and marina switching during confirmation untested. No deployment.

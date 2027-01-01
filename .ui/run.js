@@ -1827,7 +1827,84 @@ async function checkDockCamera() {
         localStorage.setItem(key, JSON.stringify({url:'http://example.org'}));
         openCamera(510, 'admin');
         if (viewer()) throw Error('Unsafe saved camera link');
+        for (const role of ['admin', 'dockmaster']) {
+            unmountDockWalkScreen();
+            store.activeRole = role;
+            window.walkFixture = {
+                berthId: 3, completed: true, inspectionDate: Date.now(),
+                inspectorName: 'Demo', photoStoragePath: 'tenants/510/inspections/walk/evidence.jpg',
+                maintenanceTaskId: role === 'admin' ? 12 : null
+            };
+            mountDockWalkScreen();
+            screen.querySelector('[data-history-open]').click();
+            find('.dw-sheet [data-history]').click();
+            const sheet = find('.dw-sheet');
+            const photo = sheet.querySelector('[data-action="photo"]');
+            const history = sheet.querySelector('[data-action="history"]');
+            const maintenance = sheet.querySelector('[data-action="maintenance"]');
+            if (!photo || !history || Boolean(maintenance) !== (role === 'admin')) {
+                throw Error('Incorrect inspection actions for ' + role);
+            }
+            if (role === 'dockmaster' && (sheet.textContent.includes('false') || photo.nextElementSibling !== history)) {
+                throw Error('Dock Master inspection contains stray output');
+            }
+            for (const style of ['fontSize', 'fontWeight', 'color', 'padding', 'textAlign', 'whiteSpace']) {
+                if (getComputedStyle(photo)[style] !== getComputedStyle(history)[style]) {
+                    throw Error('Inspection action style mismatch ' + style);
+                }
+            }
+        }
+        unmountDockWalkScreen();
+        const {showMaintenanceDetail} = await import('./js/screens/MaintenanceDetailSheet.js');
+        const uid = 'b'.repeat(28);
+        store.authUser = {uid};
+        store.userProfile = {name: 'Demo Manager'};
+        const errors = [];
+        for (const [assignedBy, expected] of [[uid, 'Demo Manager'], ['c'.repeat(28), '—'], ['Jane Doe', 'Jane Doe']]) {
+            showMaintenanceDetail({assignedBy, assignedTo: 'Crew', status: 'COMPLETED', type: 'A1'});
+            const modal = find('#modalRoot').lastElementChild;
+            const values = [...modal.querySelectorAll('.md-value')];
+            const value = values.find(node => node.textContent === expected);
+            if (!value || (assignedBy.length === 28 && modal.textContent.includes(assignedBy))) {
+                errors.push('Assignment identity ' + expected);
+            } else if (getComputedStyle(value).fontWeight !== getComputedStyle(values.find(node => node.textContent === 'Crew')).fontWeight) {
+                errors.push('Assignment style');
+            }
+            modal.querySelector('#mdClose').click();
+        }
+        store.authUser = original.authUser;
+        store.userProfile = original.userProfile;
+        window.walkDrafts = [{cloudId:'local', berthNumber:'A22', state:'DRAFT', updatedAt:Date.now()}];
+        mountDockWalkScreen();
+        await delay();
+        screen.querySelector('[data-local-work]').click();
+        const browserConfirm = window.confirm;
+        window.confirm = () => false;
+        try {
+            find('[data-delete-local]').click();
+        } finally {
+            window.confirm = browserConfirm;
+        }
+        const dialog = find('.confirm-sheet');
+        if (!dialog || !dialog.textContent.includes('A22')) errors.push('Missing berth delete sheet');
+        if (errors.length) throw Error(errors.join(', '));
+        await waitFor('.confirm-sheet.is-open');
+        const action = dialog.querySelector('[data-confirm-action]');
+        if (!action.querySelector('svg') || action.textContent.trim() !== t('Delete')) throw Error('Delete action');
+        dialog.querySelector('.confirm-btn--cancel').click();
+        await delay();
+        if (!window.walkDrafts.length) throw Error('Cancelled draft deletion');
+        find('[data-delete-local]').click();
+        find('#modalRoot').lastElementChild.querySelector('[data-confirm-action]').click();
+        await delay();
+        if (window.walkDrafts.length || find('[data-delete-local]')) throw Error('Draft still present');
+        for (let frame = 0; frame < 60 && find('.confirm-sheet, #mdClose'); frame++) {
+            await delay();
+        }
+        if (find('.confirm-sheet, #mdClose')) throw Error('Inspection dialogs still open');
     } finally {
+        delete window.walkDrafts;
+        delete window.walkFixture;
         unmountDockWalkScreen();
         screen.remove();
         localStorage.removeItem(key);

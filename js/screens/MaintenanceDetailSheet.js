@@ -1,4 +1,5 @@
 import { italianUI as itUI } from '../i18n.js';
+import { store } from '../store.js';
 import {launchLabel} from '../util/YardWorkPackageApi.js';
 import { maintenanceColours, maintenanceStatusColour } from '../util/MaintenanceState.js';
 import { t as tr, getLocale as uiLocale, dockWalkRecordLabel } from '../i18n.js';
@@ -58,6 +59,16 @@ ${escapeHtml(tr(dockWalkRecordLabel(item.type) || itUI('Maintenance Details')))}
 /* ============================================================
    BODY BUILDER
    ============================================================ */
+function assignmentName(item) {
+    const actor = String(item.assignedBy).trim();
+    if (actor === store.authUser?.uid) {
+        return store.userProfile?.name?.trim() || store.authUser.displayName?.trim() || '—';
+    }
+    // Staff Work saves a UID. Older manual assignments can contain a display name.
+    if (item.staffWorkId || /^[A-Za-z0-9_-]{28}$/.test(actor)) return '—';
+    return actor;
+}
+
 function buildDetailBody(item) {
   const parts = [];
   if (item.archived === true) parts.push(row(itUI('Archived'), tr('Yes'), maintenanceColours.archived));
@@ -67,7 +78,7 @@ function buildDetailBody(item) {
   // --- Assigned To ---
   if (item.assignedTo) {
     parts.push(row(itUI('Assigned To'), item.assignedTo));
-    if (item.assignedBy) parts.push(row(itUI('Assigned By'), item.assignedBy));
+    if (item.assignedBy) parts.push(row(itUI('Assigned By'), assignmentName(item)));
     if (item.assignedAt > 0) {
       parts.push(row(itUI('Assigned'), getRelativeTime(item.assignedAt)));
       parts.push(row('', `(${formatTimestamp(item.assignedAt)})`));

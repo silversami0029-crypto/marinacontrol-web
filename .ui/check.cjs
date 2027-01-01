@@ -277,7 +277,7 @@ const server = http.createServer(async (request, response) => {
                 return send('text/javascript', code.replace('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js', prefix + 'account-auth.js'));
             }
             if (name === 'js/screens/DockWalkScreen.js') {
-                const screen = code.replace(/^import .*from '.*(?:DockWalkLocalStore|DockWalkOffline|firebase|firebase-storage|notification-store|MaintenanceDetailSheet|roles)\.js';$/gm, '');
+                const screen = code.replace(/^import .*from '.*(?:DockWalkLocalStore|DockWalkOffline|firebase|firebase-storage|notification-store|MaintenanceDetailSheet)\.js';$/gm, '');
                 return send('text/javascript', screen + `
                     const auth = {currentUser:{uid:'demo'}};
                     const db = {};
@@ -285,13 +285,18 @@ const server = http.createServer(async (request, response) => {
                     const query = (name, id) => window.portfolioTest ? id : name;
                     const where = (key, op, id) => id;
                     const getDocs = async id => window.portfolioTest.issues(id);
-                    const listDockWalkDrafts = async () => [];
+                    const listDockWalkDrafts = async () => window.walkDrafts || [];
+                    const deleteDockWalkDraft = async (context, id) => {
+                        window.walkDrafts = window.walkDrafts.filter(row => row.cloudId !== id);
+                    };
                     const getDockWalkSnapshot = async () => null;
                     const syncDockWalkPending = async () => {};
                     const saveDockWalkSnapshot = async () => {};
                     function onSnapshot(name, options, next) {
                         const berth = {id:'3', data:()=>({id:3, berthNumber:'C3', dockName:'East Dock'})};
-                        next({docs:name === 'berths' ? [berth] : []});
+                        const records = name === 'inspections' && window.walkFixture
+                            ? [{id:'walk', data:()=>window.walkFixture}] : [];
+                        next({docs:name === 'berths' ? [berth] : records});
                         return () => {};
                     }
                 `);
