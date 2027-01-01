@@ -1,3 +1,4 @@
+import { bandarMarkers } from '../util/BandarMarkers.js';
 import { pillarPointMarkers } from '../util/PillarPointMarkers.js';
 import {berthPlanLabelKey,matchBerthPlan} from '../util/BerthPlanMatching.js?v=small-labels';
 import { getLanguage, italianUI as itUI } from '../i18n.js';
@@ -377,7 +378,8 @@ canvasFrame.style.setProperty('--be-plan-ratio',layout.width/layout.height);cons
  file.onchange=async()=>{const f=file.files[0];if(!f)return;let bitmap;try{if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>15*1024*1024)throw Error('Choose a PNG, JPEG or WebP image under 15 MB.');lock(true);setStatus(itUI('Preparing background image…'));bitmap=await createImageBitmap(f);if(bitmap.width>20000||bitmap.height>20000)throw Error('Image dimensions are too large.');const budget=Math.min(136000,210000-JSON.stringify({...layout,background:''}).length);if(budget<10000)throw Error('This layout is too large for a background image.');let width=Math.min(1600,bitmap.width),url='';const canvas=document.createElement('canvas');while(width>=200){canvas.width=Math.round(width);canvas.height=Math.max(1,Math.round(width*bitmap.height/bitmap.width));const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);url=canvas.toDataURL('image/jpeg',.65);if(url.length<=budget)break;width*=.75;}if(url.length>budget)throw Error('Choose a simpler or smaller background image.');if(!active())return;const h=Math.max(200,Math.min(20000,Math.round(3200*bitmap.height/bitmap.width)));resize(3200,h);layout.background=url;layout.backgroundWidth=layout.width;layout.backgroundHeight=layout.height;if(!scanOnUpload){record();draw();setStatus(itUI('Plan added to draft. Drag berths into position.'));}
  if(scanOnUpload){
    try {
-        const markers = await pillarPointMarkers(f, bitmap, clientId, state.berths);
+        const markers = await bandarMarkers(f, bitmap, clientId, state.berths) ??
+            await pillarPointMarkers(f, bitmap, clientId, state.berths);
         if (!active()) return;
         if (markers) {
             for (const item of layout.items) {

@@ -266,3 +266,6 @@ Show the account name, warning, Cancel and Delete before eligibility checks. Del
 
 ### Pillar Point original drawing
 Upload and match must place the 369 demo IDs on the supplied 1128 × 475 JPG for Pillar Point only. Preserve the original artwork and both marinas' logos. Keep normal scanning elsewhere, preview, undo and explicit publication. Positions are illustrative.
+
+### Bandar 220 wet berths
+Reuse the clean original demo PNG and existing Upload and match control for Bandar ID 5. Match 220 unique wet berth IDs A–E, preserve the 52 demo keys, check non-overlap and Undo. Leave Pillar Point, other uploads, logos and stored data unchanged. Demo coordinates only.

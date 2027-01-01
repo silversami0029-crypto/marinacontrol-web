@@ -854,18 +854,22 @@ if (page === 'staff') {
     const modal = document.createElement('div');
     modal.id = 'modalRoot';
     document.body.append(modal);
-    {
+    for (const marina of [17, 5]) {
+        const bandar = marina === 5;
+        const total = bandar ? 220 : 369;
+        const fileName = bandar ? 'bandar-plan.png' : 'pillar-point.jpg';
+        const counts = bandar ? {A:34,B:48,C:46,D:58,E:34} : {A:54,B:46,C:41,D:36,E:25,F:66,G:56,H:45};
         const {showBerthMapEditor} = await import('./js/screens/BerthMapEditor.js');
         const {simpleBerthGrid} = await import('./js/components/BerthMapGeometry.js');
         const records = [];
-        for (const [dock, size] of Object.entries({A:54,B:46,C:41,D:36,E:25,F:66,G:56,H:45})) {
+        for (const [dock, size] of Object.entries(counts)) {
             for (let n = 1; n <= size; n++) {
-                const skip = dock === 'C' && n > 36 ? 5 : dock === 'E' && n > 18 ? 7 : 0;
+                const skip = bandar ? 0 : dock === 'C' && n > 36 ? 5 : dock === 'E' && n > 18 ? 7 : 0;
                 records.push({_docId:'demo' + records.length, berthNumber:dock + (n + skip), dockName:'Dock ' + dock});
             }
         }
         const originalId = viewer.activeClientId;
-        viewer.activeClientId = 17;
+        viewer.activeClientId = marina;
         const sheet = document.createElement('section');
         const dialog = (_, html) => {
             sheet.innerHTML = '<div class="ys-sheet-body">' + html + '</div>';
@@ -880,16 +884,16 @@ if (page === 'staff') {
         await showBerthMapEditor({records,dialog,call});
         const input = sheet.querySelector('input[type=file]');
         const transfer = new DataTransfer();
-        const image = await (await fetch('./pillar-point.jpg')).blob();
-        transfer.items.add(new File([image], 'original.jpg', {type:'image/jpeg'}));
+        const image = await (await fetch('./' + fileName)).blob();
+        transfer.items.add(new File([image], fileName, {type:bandar ? 'image/png' : 'image/jpeg'}));
         input.files = transfer.files;
         input.onclick = event => event.preventDefault();
         sheet.querySelector('[data-auto-place]').click();
         await input.onchange();
         const markers = [...sheet.querySelectorAll('[data-space-id]')];
-        if (calls.length !== 1 || markers.length !== 369 || !sheet.querySelector('svg image') ||
-            sheet.querySelector('[data-preview]').disabled || !sheet.querySelector('[data-save-state]').textContent.includes('369')) {
-            throw Error('Original Pillar Point plan placement failed ' + calls + ' ' + sheet.querySelector('[data-save-state]').textContent);
+        if (calls.length !== 1 || markers.length !== total || !sheet.querySelector('svg image') ||
+            sheet.querySelector('[data-preview]').disabled || !sheet.querySelector('[data-save-state]').textContent.includes(String(total))) {
+            throw Error(fileName + ' placement failed ' + calls + ' ' + sheet.querySelector('[data-save-state]').textContent);
         }
         if (markers.some(node => node.getBBox().width < 8 || !node.querySelector('text').textContent)) {
             throw Error('Missing berth label or invalid size');
