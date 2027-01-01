@@ -241,6 +241,7 @@ if (page === 'owner') {
     const {checkStaffWork} = await import('./staff-work.js');
     staffWorkChecks = await checkStaffWork(waitFor);
     const services = await import('./js/screens/BoatServiceRequests.js');
+    await checkCatalogueDrafts(services);
     const {t} = await import('./js/i18n.js');
     const {showDepartures} = await import('./js/screens/Departures.js');
     const {showRenewals} = await import('./js/RenewalDesk.js');
@@ -1653,6 +1654,73 @@ async function checkDockCamera() {
         screen.remove();
         localStorage.removeItem(key);
         Object.assign(store, original);
+    }
+}
+
+async function checkCatalogueDrafts(services) {
+    const {store} = await import('./js/store.js');
+    const original = {...store};
+    const mock = window.mock;
+    const saved = [];
+    const marina = 'Test Harbor';
+    const entry = {name:'Ice enquiry', category:'Provisioning', requestHint:'Quantity and collection time', active:true, visible:true};
+    window.mock = async input => {
+        if (input.action === 'CATALOGUE_SAVE') saved.push(input);
+        return {data:{clientId:5, supportsRequestHint:true, currency:'USD', digits:2, vat:false, services:[...saved]}};
+    };
+    store.activeMarina = {id:5, name:marina};
+    store.activeRole = 'staff';
+    try {
+        services.showServiceCatalogue();
+        if (find('[data-catalogue]')) throw Error('Staff catalogue access');
+        store.activeRole = 'admin';
+        services.showServiceCatalogue();
+        const panel = await waitFor('[data-catalogue] [data-cmd=add]:enabled');
+        const root = panel.closest('[data-catalogue]');
+        const load = root.querySelector('[data-cmd=loadDrafts]');
+        if (!load) throw Error('Missing catalogue draft loader');
+        const reference = getComputedStyle(root.querySelector('[data-cmd=refresh]'));
+        const style = getComputedStyle(load);
+        for (const key of ['font','fontWeight','color','padding','textAlign','whiteSpace','borderRadius']) {
+            if (style[key] !== reference[key]) throw Error('Draft control ' + key);
+        }
+        if (load.scrollWidth > load.clientWidth) throw Error('Draft label overflow');
+        async function upload(clientId, name) {
+            const data = new DataTransfer();
+            const pack = {clientId, marina:name, services:[entry,entry]};
+            data.items.add(new File([JSON.stringify(pack)], 'test.json'));
+            const input = root.querySelector('input[type=file]');
+            input.files = data.files;
+            input.dispatchEvent(new Event('change'));
+            await waitFor('[data-cmd=loadDrafts]:enabled');
+        }
+        for (const [id,name] of [[17,marina],[5,'Other']]) {
+            await upload(id,name);
+            if (root.querySelector('[data-template]') || !root.querySelector('[role=status]').textContent) throw Error('Wrong marina draft');
+        }
+        await upload(5,marina);
+        if (saved.length || root.querySelectorAll('[data-template]').length !== 1) throw Error('Draft duplicates or auto-save');
+        root.querySelector('[data-template] [data-cmd=edit]').click();
+        const form = root.querySelector('form');
+        const fields = form.elements;
+        if (fields.requestHint?.value !== entry.requestHint || fields.description.value) throw Error('Draft request hint');
+        const hintStyle = getComputedStyle(fields.requestHint);
+        const nameStyle = getComputedStyle(fields.namedItem('name'));
+        for (const key of ['font','fontWeight','color','padding','textAlign','whiteSpace','borderRadius']) {
+            if (hintStyle[key] !== nameStyle[key]) throw Error('Hint field ' + key);
+        }
+        if (fields.active.checked || fields.visible.checked || fields.recurring.checked ||
+            fields.mode.value !== 'quote' || fields.namedItem('name').value !== entry.name) throw Error('Draft defaults');
+        form.requestSubmit();
+        await waitFor('[data-catalogue] [data-service]');
+        if (saved.length !== 1 || saved[0].clientId !== 5 || saved[0].active || saved[0].visible ||
+            saved[0].requestHint !== entry.requestHint || saved[0].category !== entry.category ||
+            root.querySelector('[data-template]')) throw Error('Draft save scope');
+    } finally {
+        find('.marina-services .mc-work-header > button')?.click();
+        Object.assign(store, original);
+        window.mock = mock;
+        await delay();
     }
 }
 

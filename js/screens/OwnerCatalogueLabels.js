@@ -1,4 +1,10 @@
 export const labels = {
+    requestHint: ['Request hint', 'Indication pour la demande', 'Sugerencia para la solicitud', 'Suggerimento per la richiesta', 'Talep ipucu', 'Υπόδειξη αιτήματος', 'تلميح الطلب'],
+    hintUnavailable: ['Update the server to save request hints.', 'Mettez le serveur à jour pour enregistrer les indications.', 'Actualiza el servidor para guardar sugerencias.', 'Aggiorna il server per salvare i suggerimenti.', 'İpuçlarını kaydetmek için sunucuyu güncelleyin.', 'Ενημερώστε τον διακομιστή για αποθήκευση υποδείξεων.', 'حدّث الخادم لحفظ التلميحات.'],
+    loadDrafts: ['Load drafts', 'Charger les brouillons', 'Cargar borradores', 'Carica bozze', 'Taslakları yükle', 'Φόρτωση προσχεδίων', 'تحميل المسودات'],
+    drafts: ['Unsaved drafts', 'Brouillons non enregistrés', 'Borradores sin guardar', 'Bozze non salvate', 'Kaydedilmemiş taslaklar', 'Μη αποθηκευμένα προσχέδια', 'مسودات غير محفوظة'],
+    invalidDrafts: ['Choose a valid JSON file for this marina.', 'Choisissez un fichier JSON valide pour cette marina.', 'Selecciona un archivo JSON válido para este puerto.', 'Scegli un file JSON valido per questo porto.', 'Bu marina için geçerli bir JSON dosyası seçin.', 'Επιλέξτε έγκυρο αρχείο JSON για αυτή τη μαρίνα.', 'اختر ملف JSON صالحًا لهذا المرسى.'],
+    noDrafts: ['No new services in this file.', 'Aucun nouveau service dans ce fichier.', 'No hay servicios nuevos en este archivo.', 'Nessun nuovo servizio nel file.', 'Dosyada yeni hizmet yok.', 'Δεν υπάρχουν νέες υπηρεσίες στο αρχείο.', 'لا توجد خدمات جديدة في الملف.'],
     recurring: ['Allow recurring bookings', 'Autoriser les réservations récurrentes', 'Permitir reservas periódicas', 'Consenti prenotazioni ricorrenti', 'Tekrarlanan rezervasyonlara izin ver', 'Να επιτρέπονται επαναλαμβανόμενες κρατήσεις', 'السماح بالحجوزات المتكررة'],
     frequency: ['Frequency', 'Fréquence', 'Frecuencia', 'Frequenza', 'Sıklık', 'Συχνότητα', 'التكرار'],
     once: ['One-off', 'Une seule fois', 'Una vez', 'Una volta', 'Bir kez', 'Μία φορά', 'مرة واحدة'],

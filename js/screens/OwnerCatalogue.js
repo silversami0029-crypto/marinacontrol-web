@@ -4,7 +4,27 @@ import {esc} from '../utils.js';
 import {labels} from './OwnerCatalogueLabels.js';
 import {t} from '../i18n.js';
 
-export function attachCatalogue(sheet, request, language) {
+function readDrafts(pack, clientId, marinaName) {
+    const normalise = value => value.trim().toLowerCase();
+    if (!Number.isSafeInteger(clientId) || pack.clientId !== clientId || !marinaName?.trim() ||
+        normalise(pack.marina) !== normalise(marinaName) || !Array.isArray(pack.services) ||
+        !pack.services.length || pack.services.length > 150) throw Error('Invalid catalogue');
+
+    const unique = new Map();
+    for (const item of pack.services) {
+        const name = item.name.trim();
+        const category = item.category.trim();
+        const description = (item.description ?? '').trim();
+        const requestHint = (item.requestHint ?? '').trim();
+        if (!name || name.length > 80 || !category || category.length > 60 ||
+            description.length > 500 || requestHint.length > 120) throw Error('Invalid service');
+        const key = normalise(name);
+        if (!unique.has(key)) unique.set(key, {name, category, description, requestHint, mode:'quote', active:false, visible:false});
+    }
+    return [...unique.values()];
+}
+
+export function attachCatalogue(sheet, request, language, marinaName, current) {
     const index = ['en', 'fr', 'es', 'it', 'tr', 'el', 'ar'].indexOf(language);
     const label = key => labels[key][index] || labels[key][0];
     const button = key => `<button type="button" class="bs-button mc-button mc-button--${key === 'add' ? 'primary' : 'secondary'}" data-cmd="${key}">${label(key)}</button>`;
@@ -14,10 +34,12 @@ export function attachCatalogue(sheet, request, language) {
     panel.style.minWidth = "0";
     panel.style.overflowWrap = 'anywhere';
     panel.innerHTML = `
-        <div class="bs-actions mc-work-tools">${button('refresh')}${button('add')}</div>
+        <div class="bs-actions mc-work-tools">${button('refresh')}${button('add')}${button('loadDrafts')}</div>
+        <input hidden type="file" accept=".json,application/json">
         <p>${serviceText(language, 'guide')}</p>
         <p role="status"></p>
         <form hidden></form>
+        <div data-drafts hidden></div>
         <div data-list></div>`;
     sheet.querySelector('[data-body]').before(panel);
     const list = panel.querySelector('[data-list]');
@@ -26,6 +48,45 @@ export function attachCatalogue(sheet, request, language) {
     const progress = sheet.querySelector('[data-status]');
     const refreshButton = panel.querySelector('[data-cmd=refresh]');
     const add = panel.querySelector('[data-cmd=add]');
+    const load = panel.querySelector('[data-cmd=loadDrafts]');
+    const file = panel.querySelector('input[type=file]');
+    const previews = panel.querySelector('[data-drafts]');
+    let templates = [];
+    let loadingFile = false;
+    let selectedTemplate;
+    load.disabled = true;
+
+    function showDrafts() {
+        load.disabled = Boolean(draft) || loadingFile;
+        const existing = new Set(state.services.map(item => item.name.trim().toLowerCase()));
+        templates = templates.filter(item => !existing.has(item.name.toLowerCase()));
+        previews.hidden = Boolean(draft) || !templates.length;
+        previews.innerHTML = templates.length ? `
+            <p>${label('drafts')}</p>
+            ${templates.map((item, index) => serviceCard(item, index)).join('')}` : '';
+        list.hidden = Boolean(draft) || (templates.length > 0 && !state.services.length);
+    }
+
+    file.onchange = async () => {
+        const source = file.files[0];
+        file.value = '';
+        if (!source || !state || draft || loadingFile || !current()) return;
+        loadingFile = true;
+        load.disabled = true;
+        try {
+            if (source.size > 512 * 1024) throw Error('File size');
+            const pack = JSON.parse(await source.text());
+            if (!panel.isConnected || !current() || draft) return;
+            templates = readDrafts(pack, state.clientId, marinaName);
+            showDrafts();
+            message.textContent = templates.length ? '' : label('noDrafts');
+        } catch {
+            message.textContent = label('invalidDrafts');
+        } finally {
+            loadingFile = false;
+            load.disabled = Boolean(draft);
+        }
+    };
     let state;
     let draft;
     let choices;
@@ -50,8 +111,14 @@ export function attachCatalogue(sheet, request, language) {
         state = next;
         add.disabled = Boolean(draft);
         if (!changed) return;
-        list.innerHTML = state.services.map(service => `
-            <article class="bs-card" data-service="${esc(service.id)}">
+        showDrafts();
+        list.innerHTML = state.services.map(service => serviceCard(service)).join('') || `<p>${label('empty')}</p>`;
+    }
+
+    function serviceCard(service, templateIndex = null) {
+        const attribute = templateIndex === null ? `data-service="${esc(service.id)}"` : `data-template="${templateIndex}"`;
+        return `
+            <article class="bs-card" ${attribute}>
                 <div class="bs-header">
                     <h3>${esc(service.name)}</h3>
                     <span class="bs-stage">${label(service.active ? 'active' : 'off')}</span>
@@ -63,7 +130,7 @@ export function attachCatalogue(sheet, request, language) {
                     ${button('edit')}
                     <small>${label(service.active && service.visible ? 'visible' : 'hidden')}</small>
                 </div>
-            </article>`).join('') || `<p>${label('empty')}</p>`;
+            </article>`;
     }
 
     async function refresh(background = false) {
@@ -95,15 +162,18 @@ export function attachCatalogue(sheet, request, language) {
 
     function finish() {
         draft = null;
+        selectedTemplate = null;
+        showDrafts();
         choices = null;
         form.hidden = true;
         form.replaceChildren();
-        list.hidden = false;
         add.disabled = false;
     }
 
     function edit(service) {
-        if (draft || !state) return;
+        if (draft || !state || loadingFile) return;
+        load.disabled = true;
+        previews.hidden = true;
         const {currency, digits, vat} = state;
         draft = {id: service?.id || crypto.randomUUID(), revision: service?.revision || 0, currency, vat};
         const field = (key, limit, required = false) => `
@@ -119,6 +189,7 @@ export function attachCatalogue(sheet, request, language) {
                 ${field('name', 80, true)}
                 ${field('category', 60, true)}
                 <label>${label('description')}<textarea name="description" maxlength="500">${esc(service?.description)}</textarea></label>
+                ${field('requestHint', 120)}
                 ${field('availability', 100)}
                 ${field('duration', 60)}
                 <label>${label('mode')}<select name="mode">${options(['fixed', 'from', 'quote'])}</select></label>
@@ -167,7 +238,15 @@ export function attachCatalogue(sheet, request, language) {
     panel.onclick = event => {
         const control = event.target.closest('[data-cmd]');
         if (!control || saving) return;
+        const template = control.closest('[data-template]');
+        if (template && !draft && !loadingFile && current()) {
+            selectedTemplate = templates[Number(template.dataset.template)];
+            edit(selectedTemplate);
+            return;
+        }
+        if (template) return;
         const command = control.dataset.cmd;
+        if (command === 'loadDrafts' && current()) file.click();
         if (command === 'refresh') refresh();
         if (command === 'add') edit();
         if (command === 'cancel') {
@@ -185,6 +264,11 @@ export function attachCatalogue(sheet, request, language) {
         event.stopPropagation();
         if (saving || !draft) return;
         const values = Object.fromEntries(new FormData(form));
+        if (values.requestHint.trim() && !state.supportsRequestHint) {
+            message.textContent = label('hintUnavailable');
+            message.scrollIntoView({block:'nearest'});
+            return;
+        }
         values.category = choices.category();
         values.availability = choices.availability();
         values.recurring = values.mode === 'fixed' && form.elements.recurring.checked;
@@ -196,6 +280,7 @@ export function attachCatalogue(sheet, request, language) {
         controls.disabled = true;
         try {
             const next = await request('CATALOGUE_SAVE', {...draft, ...values});
+            templates = templates.filter(item => item !== selectedTemplate);
             finish();
             render(next);
             message.textContent = label('saved');

@@ -225,6 +225,12 @@ Consider partner registration and approval, recording who introduced each marina
 - On 23 December 2026 the user released the website and WebApp together using deploy.ps1. Firebase confirmed release. Eight hosted WebApp files matched local source, including the Member Portal shortcut, directory, labels and chronological visit ordering. See TESTING.md for coverage limits.
 - Preserve uncommitted work in both repositories. Deployment, commits and pushes require explicit approval.
 
+### Catalogue request hints
+Allow an optional marina-authored hint independently of the description. Preserve existing records and omitted fields, support clearing, show only as the member instructions placeholder and never submit it as instructions. Update the three Pillar Point drafts, use existing controls and localise labels. Verify imports, editor, portal and backend validation without live writes.
+
+### Pillar Point catalogue pilot
+Load a separate marina-bound JSON file into the existing staff Service Catalogue. Match marina ID and name, reject invalid files, skip duplicates and use the normal editor for each proposed enquiry. Default to inactive, hidden, quote only and one-off. No automatic writes. Keep public facilities separate, preserve existing permissions, seven languages, styling and member history.
+
 ### Mixed-role portfolio
 Operations → Dashboard must show Oyster Point alone (10/28) for its admin with Pillar Point staff access. Exclude restricted memberships before filters, totals and Dock Walk reads. Preserve eligible multi-marina views, empty state and separate staff access. Check role changes on remount.
 

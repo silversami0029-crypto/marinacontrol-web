@@ -26,7 +26,7 @@ export async function checkMemberPortal(lang, waitFor, visits, verifyVisits, wor
 
     const service = {
         id: 'wash', revision: 1, name: 'Exterior boat wash', mode: 'quote',
-        category: 'Cleaning', availability: 'Daily', description: 'Wash'
+        category: 'Cleaning', availability: 'Daily', description: 'Wash', requestHint: 'Which areas need washing?'
     };
     const recurring = {...service, id: 'regular', name: 'Regular wash', mode: 'fixed', recurring: true,
         currency: 'EUR', digits: 2, amountMinor: 1500, total: 1500};
@@ -141,6 +141,13 @@ export async function checkMemberPortal(lang, waitFor, visits, verifyVisits, wor
         verifyVisits(document);
         verifyWorkshopHistory(document);
         const menu = find('[data-quote-key] summary');
+        const notes = menu.parentElement.querySelector('[name=instructions]');
+        verify(notes.placeholder === service.requestHint && !notes.value, 'Instructions placeholder');
+        verify(!menu.parentElement.textContent.includes(service.requestHint), 'Hint printed as description');
+        verify(new FormData(notes.form).get('instructions') === '', 'Empty instructions contain hint');
+        notes.value = 'Deck only';
+        verify(new FormData(notes.form).get('instructions') === 'Deck only', 'Typed instructions changed');
+        notes.value = '';
         const title = find('.general-cleaning summary');
         compare(title.querySelector('strong') || title, find('[data-quote-key] summary strong'), 'Cleaning title', type);
         compare(title, menu, 'Service summary', ['paddingBlock', 'marginBlock', 'display']);

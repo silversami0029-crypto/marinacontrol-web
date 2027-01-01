@@ -270,7 +270,8 @@ export function serviceQuotes(options) {
         const form = add(card, 'form');
         const start = field(form, 'preferred', 'date', true);
         if (service.recurring && service.mode === 'fixed') repeatFields(form, start);
-        field(form, 'instructions', 'text');
+        const instructions = field(form, 'instructions', 'text');
+        if (service.requestHint) instructions.placeholder = service.requestHint;
         add(form, 'button', tr('request')).type = 'submit';
         form.onsubmit = event => {
             event.preventDefault();

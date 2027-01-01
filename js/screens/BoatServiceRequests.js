@@ -529,6 +529,6 @@ function openServices(boat, reference, mode, notification = null) {
       disposeManagement = mountPortalManagement(management, language, scopedRequest, close);
   }
   sheet.querySelector('[data-action="close"]').focus();
-  if (catalogue) detachCatalogue = attachCatalogue(sheet, request, language);
+  if (catalogue) detachCatalogue = attachCatalogue(sheet, request, language, store.activeMarina?.name, current);
   else run(null);
 }
