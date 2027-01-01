@@ -76,7 +76,7 @@ async function load() {
     document.getElementById('serviceBoat').textContent = data.boatName;
     status.textContent = '';
     records.show(data.emailConfigured);
-    trip.load();
+    trip.load(branding?.name);
     renewals.load();
     await panel.enable({booking: {}, requests: data.requests});
   } catch (error) {

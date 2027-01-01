@@ -25,6 +25,12 @@ export function tripLabels(language) {
     return key => labels[key][index] || labels[key][0];
 }
 
-export function displayTime(time, language) {
-    return new Date(time).toLocaleString(language, {dateStyle: 'medium', timeStyle: 'short'});
+export function tripZone(name) {
+    const district = ['oyster point', 'oyster point marina', 'san mateo harbor', 'pillar point harbor', 'pillar point harbour'];
+    if (district.includes(name?.trim().toLowerCase())) return 'America/Los_Angeles';
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+export function displayTime(time, language, timeZone) {
+    return new Date(time).toLocaleString(language, {dateStyle: 'medium', timeStyle: 'short', timeZone});
 }

@@ -225,6 +225,9 @@ Consider partner registration and approval, recording who introduced each marina
 - On 23 December 2026 the user released the website and WebApp together using deploy.ps1. Firebase confirmed release. Eight hosted WebApp files matched local source, including the Member Portal shortcut, directory, labels and chronological visit ordering. See TESTING.md for coverage limits.
 - Preserve uncommitted work in both repositories. Deployment, commits and pushes require explicit approval.
 
+### District departures and berth assignment feedback
+Use Pacific time for both District locations in staff and member departures, including displayed timestamps and submitted local return times across daylight saving. Preserve other marina defaults. Announce assignment progress, prevent duplicate saves and restore controls on failure. Keep existing sheet styling and access checks.
+
 ### Multiline service quotation
 Service Requests → Send quote → Quote details uses a multiline field with shared styling. Preserve the 500-character limit, line breaks, acceptance message and email branding.
 

@@ -1449,6 +1449,7 @@ async function onAssignBoat(berth) {
         } catch (err) {
           console.error('[assign boat]', err);
           toast(tr(err?.message || 'Failed to assign boat'), { kind: 'error' });
+          return false;
         }
       }
     });

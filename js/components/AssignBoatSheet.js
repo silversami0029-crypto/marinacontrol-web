@@ -1,6 +1,6 @@
 import { sheetCloseButton } from '../ui/sheetClose.js';
 import { italianUI as itUI } from '../i18n.js';
-import { t as tr, getLocale as uiLocale } from '../i18n.js';
+import { t as tr, getLanguage } from '../i18n.js';
 // js/components/AssignBoatSheet.js
 // Assign boat to berth — mirrors AlertDialog in showAssignDialogLocked()
 
@@ -48,12 +48,15 @@ export function showAssignBoatSheet(opts) {
   }
 
   document.getElementById('modalRoot').append(backdrop, sheet);
-  requestAnimationFrame(() => {
+  const opening = requestAnimationFrame(() => {
     backdrop.classList.add('is-open');
     sheet.classList.add('is-open');
   });
 
+  let assigning = false;
   const close = () => {
+    if (assigning) return;
+    cancelAnimationFrame(opening);
     backdrop.classList.remove('is-open');
     sheet.classList.remove('is-open');
     setTimeout(() => { backdrop.remove(); sheet.remove(); }, 220);
@@ -64,15 +67,36 @@ export function showAssignBoatSheet(opts) {
 
   const list = sheet.querySelector('#assignBoatList');
   if (list) {
+    const title = sheet.querySelector('.assign-title');
+    title.setAttribute('role', 'status');
+    const original = title.textContent;
+    const progress = {
+        en: 'Assigning berth…', fr: 'Attribution de la place…', es: 'Asignando amarre…',
+        it: 'Assegnazione ormeggio…', tr: 'Bağlama yeri atanıyor…',
+        el: 'Ανάθεση θέσης…', ar: 'جارٍ تخصيص المرسى…'
+    };
     list.querySelectorAll('.assign-row').forEach(row => {
       row.addEventListener('click', async () => {
         const boatId = Number(row.dataset.boatId);
         const boat = boats.find(b => b.id === boatId);
-        close();
+        if (assigning || !boat) return;
+        assigning = true;
+        title.textContent = progress[getLanguage()] || progress.en;
+        const controls = sheet.querySelectorAll('button:enabled');
+        controls.forEach(control => control.disabled = true);
+        let saved = false;
         try {
-          await onAssign(boat);
+            saved = (await onAssign(boat)) !== false;
         } catch (err) {
-          console.error('[assign boat] failed', err);
+            console.error('[assign boat] failed', err);
+        } finally {
+            assigning = false;
+            if (saved) {
+                close();
+            } else {
+                title.textContent = original;
+                controls.forEach(control => control.disabled = false);
+            }
         }
       });
     });

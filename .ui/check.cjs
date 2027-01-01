@@ -216,6 +216,7 @@ const server = http.createServer(async (request, response) => {
                 }
             `);
         }
+        if (name === 'js/components/AssignBoatSheet.js') return send('text/javascript', read(name));
         if (name === 'js/components/AssignCustomerSheet.js') return send('text/javascript', read(name));
         if (name === 'js/screens/BookingServices.js') return send('text/javascript','export const showBookingServices=()=>{},canManageBookingServices=()=>false,bookingServicesTitle=()=>"";');
         if (name === 'js/screens/BookingRequestMember.js') return send('text/javascript','export function mountBookingRequestMember(){}');

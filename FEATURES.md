@@ -1,5 +1,7 @@
 # MarinaControl feature register
 
+**District departures and berth assignment feedback (local only)**. Member Portal and staff Boat Departures & Returns use America/Los_Angeles for Oyster Point Marina, Oyster Point, Pillar Point Harbor/Harbour and San Mateo Harbor by name. Other names use the browser zone. TripLabels.js and OwnerTrip.js handle timestamps and local return entry. Berth Management → Assign boat keeps the existing picker visible with localised progress during a save and allows retry after failure. See TESTING.md.
+
 **Service quotations (local only)**. Quick Actions → Service Requests → Send quote → Quote details accepts up to 500 characters in four visible rows. Confirmation and quote cards display line breaks. Acceptance, scheduling and payment behaviour unchanged. See Multiline service quotation in TESTING.md.
 
 **Operations → Dashboard (local only)**. Portfolio totals, comparison, filters and Dock Walk counts use marina memberships with admin, manager or viewer roles. Staff, dockmaster, inspector and yacht operator workspaces remain outside this view. Memberships and permissions are unchanged. An unexpected berth read failure on an eligible marina can still interrupt the portfolio. See Mixed-role portfolio in TESTING.md.

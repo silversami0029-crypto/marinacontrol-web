@@ -226,15 +226,27 @@ if (page === 'owner') {
     element.remove();
     const {ownerTrip} = await import('./js/OwnerTrip.js');
     for (const away of [false,true]) {
-        const trip = ownerTrip(find('#anchor'), lang, async () => ({data:{...example,eligible:true,away}}), 'demo', () => {});
-        await trip.load();
+        let submitted;
+        const expected = Date.UTC(2038, 0, 15, 19, 30);
+        const trip = ownerTrip(find('#anchor'), lang, async input => {
+            submitted = input;
+            return {data:{...example,eligible:true,away,expected}};
+        }, 'demo', () => {});
+        await trip.load(away ? 'Pillar Point Harbor' : 'Oyster Point Marina');
         const panel = find('.guest-services:not([hidden])');
         if (!panel?.querySelector('button[type=submit]')) throw Error('Missing departure action');
         check(panel, 'Owner');
+        if (!panel.textContent.includes('America/Los_Angeles')) throw Error('Member departure zone');
+        const input = panel.querySelector('input');
+        if (away && input.value !== '2038-01-15T11:30') throw Error('Pacific winter time');
+        input.value = '2038-07-15T11:30';
+        input.form.requestSubmit();
+        if (submitted.expected !== Date.UTC(2038, 6, 15, 18, 30)) throw Error('Pacific summer submission');
         trip.hide();
     }
 } else if (page === 'staff') {
     await checkHomeClocks();
+    await checkAssignmentFeedback();
     await checkPortfolioRoles();
     await checkDockCamera();
     await checkSharedHeader();
@@ -269,6 +281,9 @@ if (page === 'owner') {
     }
 
     for (const [screen,open,selector] of tests) {
+        const tripStore = (await import('./js/store.js')).store;
+        const previousMarina = tripStore.activeMarina;
+        if (screen === 'Departures') tripStore.activeMarina = {...previousMarina, name:'Oyster Point Marina'};
         open();
         const serviceSheet = screen === 'Requests' || screen === 'Catalogue';
         if (serviceSheet) checkLoading(find('.marina-services [data-status][role=status]'), screen);
@@ -308,6 +323,11 @@ if (page === 'owner') {
                 !panel.querySelector('[data-quotes] .private-actions button')) throw Error('Missing staff series terms');
         }
         if (screen === 'Departures') {
+            const pacific = new Date(example.expected).toLocaleString(lang, {
+                dateStyle:'medium', timeStyle:'short', timeZone:'America/Los_Angeles'
+            });
+            if (!panel.textContent.includes('America/Los_Angeles') ||
+                !panel.querySelector('article').textContent.includes(pacific)) throw Error('Staff departure zone');
             const status = panel.querySelector('[data-status]');
             const refresh = panel.querySelector('[data-refresh]');
             const original = window.mock;
@@ -348,6 +368,7 @@ if (page === 'owner') {
             find('[data-cmd=cancel]').click();
         }
         panel.querySelector('.mc-work-header > button').click();
+        if (screen === 'Departures') tripStore.activeMarina = previousMarina;
         await delay();
     }
 
@@ -1734,6 +1755,41 @@ async function checkCatalogueDrafts(services) {
         window.mock = mock;
         await delay();
     }
+}
+
+async function checkAssignmentFeedback() {
+    const {showAssignBoatSheet} = await import('./js/components/AssignBoatSheet.js');
+    const modal = find('#modalRoot');
+    let finish;
+    let calls = 0;
+    const berth = {berthNumber:'C1'};
+    showAssignBoatSheet({berth, boats:[]});
+    if (!modal.querySelector('.assign-empty')) throw Error('Missing empty assignment');
+    modal.replaceChildren();
+    showAssignBoatSheet({berth, boats:[{id:1,name:'Pacific Breeze'},{id:2,name:'Bella Vita'}], onAssign() {
+        calls++;
+        return new Promise(resolve => finish = resolve);
+    }});
+    const sheet = modal.querySelector('.assign-sheet');
+    const title = sheet.querySelector('.assign-title');
+    const original = title.textContent;
+    const style = getComputedStyle(title);
+    const keys = ['font','color','padding','textAlign','whiteSpace'];
+    const before = keys.map(key => style[key]).join('|');
+    const buttons = sheet.querySelectorAll('.assign-row');
+    buttons[0].click();
+    buttons[1].click();
+    if (calls !== 1 || sheet.querySelector('button:enabled') || !sheet.querySelector('[role=status]') ||
+        title.textContent === original || !title.textContent.trim() || title.scrollWidth > title.clientWidth + 1 ||
+        before !== keys.map(key => style[key]).join('|')) throw Error('Assignment progress or duplicate save');
+    finish(false);
+    await delay();
+    if (title.textContent !== original || buttons[0].disabled) throw Error('Assignment retry');
+    buttons[0].click();
+    finish(true);
+    await delay();
+    if (calls !== 2 || sheet.classList.contains('is-open')) throw Error('Assignment completion');
+    modal.replaceChildren();
 }
 
 async function checkPortfolioRoles() {

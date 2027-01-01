@@ -4,7 +4,7 @@ import {app} from '../firebase.js';
 import {store} from '../store.js';
 import {getLanguage, t} from '../i18n.js';
 import {esc} from '../utils.js';
-import {tripLabels, displayTime} from '../TripLabels.js';
+import {tripLabels, displayTime, tripZone} from '../TripLabels.js';
 import {canManageBoatServices} from './BoatServiceRequests.js';
 
 export function showDepartures() {
@@ -15,7 +15,7 @@ export function showDepartures() {
     const dialog = document.createElement('dialog');
     const language = getLanguage();
     const label = tripLabels(language);
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const zone = tripZone(store.activeMarina?.name);
     dialog.id = 'mc-trips';
     dialog.className = 'mc-work-panel';
     dialog.setAttribute('aria-labelledby', 'mc-trips-title');
@@ -68,8 +68,8 @@ export function showDepartures() {
                 <h3>${esc(row.boatName)}</h3>
                 <strong></strong>
                 <p>${label('berth')} · ${esc(row.berthNumber)}</p>
-                <p>${label('left')} · ${displayTime(row.departed, language)}</p>
-                <p>${label('expected')} · ${displayTime(row.expected, language)}</p>
+                <p>${label('left')} · ${displayTime(row.departed, language, zone)}</p>
+                <p>${label('expected')} · ${displayTime(row.expected, language, zone)}</p>
                 <button class="mc-button mc-button--primary">${label('back')}</button>
             </article>`).join('') : label('none');
         displayed = Array.from(body.querySelectorAll('strong'), (status, index) => ({
