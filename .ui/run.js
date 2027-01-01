@@ -292,6 +292,18 @@ if (page === 'owner') {
             for (const fold of panel.querySelectorAll('details')) fold.open = true;
             verifyVisits(panel);
             const offer = panel.querySelector('[data-quotes] [name=proposed]');
+            const terms = offer.form.elements.terms;
+            if (terms.tagName !== 'TEXTAREA' || terms.rows < 3 || terms.maxLength !== 500 || terms.required) {
+                throw Error('Missing multiline quote details');
+            }
+            const reference = offer.form.elements.amount;
+            for (const key of ['fontFamily','fontSize','fontWeight','color','padding','borderRadius','marginTop','textAlign']) {
+                if (getComputedStyle(terms)[key] !== getComputedStyle(reference)[key]) throw Error('Quote details style ' + key);
+            }
+            terms.value = 'Five bags of ice\nCollect at 7 AM. '.repeat(5);
+            if (new FormData(offer.form).get('terms') !== terms.value || terms.scrollWidth > terms.clientWidth + 1 ||
+                terms.offsetHeight <= reference.offsetHeight) throw Error('Quote details wrapping or submission');
+            terms.value = '';
             if (!offer?.readOnly || !offer.form.elements.amount.readOnly ||
                 !panel.querySelector('[data-quotes] .private-actions button')) throw Error('Missing staff series terms');
         }

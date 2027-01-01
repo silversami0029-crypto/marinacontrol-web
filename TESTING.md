@@ -336,6 +336,9 @@ The user supplied successful deployment output for boatServiceStaff and Hosting.
 - The user showed a local Member Services report and matching PDF with one unpriced Shark cleaning awaiting invoice. This supplements the simulated PDF checks. Live authenticated reporting, payment and invoice creation were not exercised by this release check.
 - Earlier MDL review findings in FEATURES.md are historical capability evidence, not new regression results.
 
+### Multiline service quotation
+Isolated prior code failed the new Quote details assertion in 14 staff cases. Both npm test runs passed 42 local Chrome cases with mock data. Seven languages at 390 and 1366 px checked the optional multiline control, 500-character limit, surrounding field styling, no horizontal overflow and line breaks in FormData. No live quote sent or deployed. Confirmation and saved card line breaks reviewed in source only. Authentication, offline recovery and concurrent server writes were outside this presentation change.
+
 ### Catalogue request hints
 Release follow-up. Firebase predeploy build passed and both boatServiceStaff and guestBoatService updated successfully in firstapp-1bcf1005. Firebase functions:list confirmed both ACTIVE in us-central1 on Node.js 24. Hosting and rules were unchanged. No authenticated production writes or member request tests performed.
 

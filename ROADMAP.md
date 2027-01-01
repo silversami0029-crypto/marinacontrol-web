@@ -225,6 +225,9 @@ Consider partner registration and approval, recording who introduced each marina
 - On 23 December 2026 the user released the website and WebApp together using deploy.ps1. Firebase confirmed release. Eight hosted WebApp files matched local source, including the Member Portal shortcut, directory, labels and chronological visit ordering. See TESTING.md for coverage limits.
 - Preserve uncommitted work in both repositories. Deployment, commits and pushes require explicit approval.
 
+### Multiline service quotation
+Service Requests → Send quote → Quote details uses a multiline field with shared styling. Preserve the 500-character limit, line breaks, acceptance message and email branding.
+
 ### Catalogue request hints
 Allow an optional marina-authored hint independently of the description. Preserve existing records and omitted fields, support clearing, show only as the member instructions placeholder and never submit it as instructions. Update the three Pillar Point drafts, use existing controls and localise labels. Verify imports, editor, portal and backend validation without live writes.
 

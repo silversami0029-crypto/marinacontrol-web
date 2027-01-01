@@ -1,5 +1,7 @@
 # MarinaControl feature register
 
+**Service quotations (local only)**. Quick Actions → Service Requests → Send quote → Quote details accepts up to 500 characters in four visible rows. Confirmation and quote cards display line breaks. Acceptance, scheduling and payment behaviour unchanged. See Multiline service quotation in TESTING.md.
+
 **Operations → Dashboard (local only)**. Portfolio totals, comparison, filters and Dock Walk counts use marina memberships with admin, manager or viewer roles. Staff, dockmaster, inspector and yacht operator workspaces remain outside this view. Memberships and permissions are unchanged. An unexpected berth read failure on an eligible marina can still interrupt the portfolio. See Mixed-role portfolio in TESTING.md.
 
 Workshop estimate editor (local only) — index.html loads the shared Yard stylesheet before opening Workshop estimates, including the first draft. Operations → Workshop → job → Estimate → Edit draft. Unit uses the Category selector style with Job, Each, Hours, Lot and Other. Custom units must contain a letter. Existing values remain on file until staff edit and save. No changes to Yard units, amounts, issued copies or backend validation. See TESTING.md for browser evidence.

@@ -184,7 +184,8 @@ export function serviceQuotes(options) {
 
     function confirm(key, description, action, args) {
         const destructive = key === 'reject' || key === 'refuse';
-        promptBox(root, common, tr(key), description + ' — ' + tr('help'), () => save(action, args), destructive);
+        const review = description + ' — ' + tr('help');
+        promptBox(root, common, tr(key), review.split(/\r?\n/), () => save(action, args), destructive);
     }
 
     function field(form, key, type, required = false) {
@@ -535,7 +536,7 @@ export function serviceQuotes(options) {
                 financialLine(card, row.job === 'COMPLETED' ? row.financialStatus || 'review' : 'unfinished');
             }
             add(card, 'p', (row.job ? tr('SCHEDULED') : tr('proposed')) + ' · ' + renewalDate(quote.proposed, language));
-            if (quote.terms) add(card, 'p', quote.terms);
+            if (quote.terms) add(card, 'p', quote.terms).style.whiteSpace = 'pre-wrap';
             if (!staff && row.status === 'quoted') {
                 const actions = add(card, 'div', '', 'private-actions');
                 for (const key of ['accept', 'reject']) {
@@ -567,7 +568,10 @@ export function serviceQuotes(options) {
                 amount.value = amount.min;
                 amount.readOnly = service.mode === 'fixed';
             }
-            field(offer, 'terms', 'text');
+            const terms = add(add(offer, 'label', tr('terms')), 'textarea');
+            terms.name = 'terms';
+            terms.rows = 4;
+            terms.maxLength = 500;
             add(offer, 'button', tr('send'), 'mc-button mc-button--primary').type = 'submit';
             const refuse = editor(card, 'refuse', ({reason}) => {
                 confirm('refuse', row.boatName + ' · ' + service.name + ' · ' + reason, 'PRIVATE_REFUSE', {id, revision, reason, boatId: row.boatId, scopeKey: row.scopeKey});
