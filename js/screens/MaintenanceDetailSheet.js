@@ -1,3 +1,4 @@
+import {mountRepairEvidence} from './RepairEvidence.js';
 import { italianUI as itUI } from '../i18n.js';
 import { store } from '../store.js';
 import {launchLabel} from '../util/YardWorkPackageApi.js';
@@ -40,6 +41,7 @@ ${escapeHtml(tr(dockWalkRecordLabel(item.type) || itUI('Maintenance Details')))}
   `;
 
   document.getElementById('modalRoot').append(backdrop, sheet);
+    if (item.inspectionId) mountRepairEvidence(sheet, item);
   requestAnimationFrame(() => {
     backdrop.classList.add('is-open');
     sheet.classList.add('is-open');

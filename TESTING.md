@@ -413,3 +413,8 @@ Isolated first fixture had a duplicate identifier, corrected before comparison. 
 
 ### WhatsApp text status and authorised restoration
 Original mocked UI failed text history status in all 14 staff cases. Two npm test runs passed with 25389 UI, 2170 portal and 770 Staff Work checks each across seven languages and both widths. Local wording only. No role or workflow changes. Live create-only restoration verified by rereading the single document, its original communication reference and matching storage metadata. Text entries had no file link. Original loss cause, actual signed-in preview/download and long-term sync unverified.
+
+### Central Dock Walk evidence
+1. Read-only A1 production metadata confirmed reciprocal inspection and maintenance IDs, matching berth, work ID and photo path. Browser fixtures exercised Dock Walk History and Maintenance Details, assignee, approval note, repair image and both photo controls with sample images. Fleet mapping checked by source review.
+2. Dock Master restrictions passed. Final run also checked mismatched marina, berth, maintenance link and offline status. Session guards reviewed. Live image display after deployment and concurrent changes untested. Requires online reciprocal links, with up to 100 Staff Work events.
+3. Isolated prior screen failed missing repair photo in all 14 staff cases. Initial UI standards check rejected an unclassified button. Switched to shared secondary buttons. npm test passed twice with 25389 UI, 2170 portal and 770 Staff Work checks each across seven languages at 390 and 1366. No deployment.

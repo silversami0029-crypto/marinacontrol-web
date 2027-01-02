@@ -1,3 +1,5 @@
+import {mountRepairEvidence} from './RepairEvidence.js';
+import {canManageWork} from '../util/StaffWorkApi.js';
 import {ensureWorkInputStyles} from '../util/WorkFormFeedback.js';
 const canReviewDockWalk=()=>['admin','manager'].includes(store.activeRole);
 import { isDockMaster } from '../roles.js';
@@ -731,26 +733,29 @@ export function mountDockWalkScreen() {
 
   function detail(berth, item) {
     const linked = item.maintenanceTaskCloudId || item.maintenanceTaskId;
+    const linkedEvidence = canManageWork() && !!item.maintenanceTaskCloudId;
     const expectedPhoto = `tenants/${clientId}/inspections/${item.cloudId}/evidence.jpg`;
     const panel = sheet(berth.berthNumber,
       row('Date', dateText(item.inspectionDate)) + row('Inspector', item.inspectorName) +
       checks.map(([key, title]) => row(title, t(status(item, key)))).join('') +
       row('Damage description', item.damageDescription) + row('Notes', item.notes) +
-      row('Assigned to', item.assignedTo || t('Unassigned')) +
+      (linkedEvidence ? '' : row('Assigned to', item.assignedTo || t('Unassigned'))) +
       (item.photoStoragePath === expectedPhoto ? button('photo', 'Inspection photo') : '') +
       (isDockMaster() ? '' : linked ? button('maintenance', 'View maintenance') :
         canReviewDockWalk() && writable() && faults(item).length ? button('create', 'Review issue') : '') +
       button('history', 'Inspection history') + '<p role="status"></p>');
     on(panel, 'history', () => berthSheet(berth));
+    if (linkedEvidence) mountRepairEvidence(panel, null, item);
     on(panel, 'photo', async () => {
       try {
         const url = await getDownloadURL(ref(getStorage(app), expectedPhoto));
-        if (!current() || !panel.isConnected || panel.querySelector('img')) return;
+        if (!current() || !panel.isConnected || panel.querySelector('img[data-inspection-original]')) return;
         const img = new Image();
         img.alt = t('Inspection photo');
         img.style.maxWidth = '100%';
         img.src = url;
-        panel.querySelector('.md-body').append(img);
+        img.dataset.inspectionOriginal = '';
+        panel.querySelector('[data-action="photo"]').after(img);
       } catch (err) { error(panel, err); }
     });
     on(panel, 'maintenance', async () => {

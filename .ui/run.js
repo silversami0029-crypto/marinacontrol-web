@@ -1864,13 +1864,29 @@ async function checkDockCamera() {
         localStorage.setItem(key, JSON.stringify({url:'http://example.org'}));
         openCamera(510, 'admin');
         if (viewer()) throw Error('Unsafe saved camera link');
+        const oldMock = window.mock;
+        const task = {_docId:'repair', clientId:510, inspectionId:'walk', staffWorkId:'work',
+            status:'COMPLETED', assignedTo:'Jane Doe', berthId:3, type:'A1', source:'Dock Walk Inspection'};
+        const imageBytes = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+        window.evidenceURL = path => {
+            if (path !== window.walkFixture.photoStoragePath) throw Error('Wrong inspection');
+            return 'data:image/png;base64,' + imageBytes;
+        };
+        window.evidenceRead = id => ({exists:()=>true, id, data:()=>id === 'walk' ? window.walkFixture : task});
+        window.mock = async (args,name) => {
+            if (name !== 'staffWork') return oldMock(args,name);
+            if (args.clientId !== 510 || args.workId !== 'work') throw Error('Wrong work');
+            if (args.action === 'GET_PHOTO' && args.eventId === 'picture') return {data:{base64:imageBytes}};
+            return {data:{canManage:true,item:{docId:'work',kind:'maintenance',sourceDocId:'repair',assigneeName:'Jane Doe',stage:'COMPLETED'},
+                events:[{action:'APPROVE',note:'Verified repair',createdAt:2000},{action:'PHOTO',photo:true,docId:'picture',createdAt:1000}]}};
+        };
         for (const role of ['admin', 'dockmaster']) {
             unmountDockWalkScreen();
             store.activeRole = role;
             window.walkFixture = {
                 berthId: 3, completed: true, inspectionDate: Date.now(),
                 inspectorName: 'Demo', photoStoragePath: 'tenants/510/inspections/walk/evidence.jpg',
-                maintenanceTaskId: role === 'admin' ? 12 : null
+                clientId:510, maintenanceTaskCloudId:'repair', maintenanceTaskId: role === 'admin' ? 12 : null
             };
             mountDockWalkScreen();
             screen.querySelector('[data-history-open]').click();
@@ -1882,6 +1898,12 @@ async function checkDockCamera() {
             if (!photo || !history || Boolean(maintenance) !== (role === 'admin')) {
                 throw Error('Incorrect inspection actions for ' + role);
             }
+            if (role === 'admin') {
+                const show = await waitFor('.dw-sheet [data-repair-photo]');
+                if (!sheet.textContent.includes('Jane Doe') || !sheet.textContent.includes('Verified repair')) throw Error('Repair summary missing');
+                show.click();
+                await waitFor('.dw-sheet [data-evidence] img');
+            } else if (sheet.querySelector('[data-evidence]')) throw Error('Restricted evidence');
             if (role === 'dockmaster' && (sheet.textContent.includes('false') || photo.nextElementSibling !== history)) {
                 throw Error('Dock Master inspection contains stray output');
             }
@@ -1893,6 +1915,37 @@ async function checkDockCamera() {
         }
         unmountDockWalkScreen();
         const {showMaintenanceDetail} = await import('./js/screens/MaintenanceDetailSheet.js');
+        store.activeRole = 'manager';
+        showMaintenanceDetail(task);
+        const evidenceButton = await waitFor('[data-repair-photo]');
+        const inspectionButton = await waitFor('[data-inspection-photo]');
+        for (const key of ['color','fontSize','fontWeight','padding','textAlign','whiteSpace']) {
+            if (getComputedStyle(evidenceButton)[key] !== getComputedStyle(inspectionButton)[key]) throw Error('Evidence style ' + key);
+        }
+        inspectionButton.click();
+        await waitFor('[data-evidence] img');
+        evidenceButton.click();
+        await waitFor('[data-evidence] img[data-work-image]');
+        find('#mdClose').click();
+        find('#modalRoot').replaceChildren();
+        for (const mismatch of [{clientId:6},{maintenanceTaskCloudId:'different'},{berthId:99}]) {
+            window.evidenceRead = () => ({exists:()=>true,data:()=>({...window.walkFixture,...mismatch})});
+            showMaintenanceDetail(task);
+            await delay();
+            if (find('[data-evidence] button') || find('[data-evidence] img')) throw Error('Mismatched evidence');
+            find('#mdClose').click();
+            find('#modalRoot').replaceChildren();
+        }
+        window.evidenceRead = async () => { throw Error('Offline'); };
+        showMaintenanceDetail(task);
+        await delay();
+        if (!find('[data-evidence] [role=status]')?.textContent.includes(t('Unavailable'))) throw Error('Missing offline state');
+        find('#mdClose').click();
+        find('#modalRoot').replaceChildren();
+        window.mock = oldMock;
+        delete window.evidenceRead;
+        delete window.evidenceURL;
+        store.activeRole = 'dockmaster';
         const uid = 'b'.repeat(28);
         store.authUser = {uid};
         store.userProfile = {name: 'Demo Manager'};

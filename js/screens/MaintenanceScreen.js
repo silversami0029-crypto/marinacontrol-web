@@ -266,6 +266,7 @@ function subscribeToMaintenance(clientId, boatId, fleetOpen = false) {
           workPackageTaskTitle:data.workPackageTaskTitle||'',
           assignedTo: data.assignedTo || '',
           assignedBy: data.assignedBy || '',
+          inspectionId: data.inspectionId,
           staffWorkId: data.staffWorkId,
           assignedAt: Number(data.assignedAt || 0),
           deferReason: data.deferReason || '',

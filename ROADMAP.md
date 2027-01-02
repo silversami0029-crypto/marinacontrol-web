@@ -297,3 +297,8 @@ Provide an admin/manager Saved files shortcut to filtered Fleet Documents, searc
 
 ### WhatsApp text status
 Clarify text-only history status on Booking Requests cards and details in seven languages without changing attachment states or actions. Verify original failure and two browser runs. Restore only the approved Shark record and confirm original file linkage.
+
+### Central Dock Walk evidence
+1. Admins and managers can review the original inspection photo, linked repair photos, assignee, status and recorded approval from Dock Walk history and Maintenance Details. Preserve original inspection and existing controls. Use work photos without inferring which is final.
+2. Use linked records and authorised reads only. Reject cross-marina or mismatched links and late results, preserve restricted roles and handle missing evidence. No file copies or changes to workflow.
+3. Verify original defect and both paths with Chrome across seven locales and two widths, run full suite twice. Distinguish mock and live evidence.

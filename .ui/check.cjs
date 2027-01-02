@@ -248,6 +248,7 @@ const server = http.createServer(async (request, response) => {
         }
         if (name === 'js/analytics/bookingDemand.js') return send('text/javascript','export const DECLINE_REASONS={}');
         if (name === 'js/firebase.js') return send('text/javascript', 'export const app={},auth={app},db={};');
+        if (name === 'mock-storage.js') return send('text/javascript', 'export const getStorage=()=>({}), ref=(_,path)=>path, getDownloadURL=async path=>window.evidenceURL(path)');
         if (name === 'notification-store.js') {
             return send('text/javascript', `
                 export const documentId = () => '__name__';
@@ -258,7 +259,10 @@ const server = http.createServer(async (request, response) => {
                 export const addDoc = () => { throw Error("Unexpected creation"); };
                 export const doc=(db,name,id)=>id,updateDoc=async(id,data)=>window.notificationUpdate(id,data),deleteDoc=()=>{throw Error("Unexpected deletion")};
                 export const collection=(db,name)=>name,where=(field,op,value)=>value,query=(name,client,job)=>({name,client,job});
-                export function getDocFromServer(){throw Error("Unexpected single document read")};
+                export function getDocFromServer(id) {
+                    if (window.evidenceRead) return window.evidenceRead(id);
+                    throw Error("Unexpected single document read");
+                }
                 export function getDoc(){throw Error("Unexpected read")}; export const getDocs=async query=>window.reportDocs(query);
                 export const orderBy=field=>field,limit=n=>n;
                 export function runTransaction(){throw Error("Unexpected write");}
@@ -299,6 +303,9 @@ const server = http.createServer(async (request, response) => {
         if (/^js\/((screens|ui|util|models)\/)?[a-zA-Z0-9.-]+\.js$/.test(name)) {
             const code = read(name).replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-functions\.js/g, prefix + 'mock.js')
                 .replace('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js', prefix + 'notification-store.js');
+            if (name === 'js/screens/RepairEvidence.js') {
+                return send('text/javascript', code.replace('https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js',prefix+'mock-storage.js'));
+            }
             if (name === 'js/screens/DocumentScreen.js') {
                 const screen = code.replace(/^import .* from '.*(?:BoatLifecycle|DocumentMenuSheet|db)\.js';$/gm, '');
                 return send('text/javascript', screen + `
