@@ -275,3 +275,8 @@ Hide stray false and maintenance actions for Dock Masters. Preserve photo, histo
 
 ### Dock Walk local deletion and assignment identity
 Use shared confirmation with berth, cancel and stale-context protection for browser copies only. Show verified self name or stored name in maintenance, dash for unresolved staff IDs. Preserve original data and permissions.
+
+### Safety repair responsibility (local checks passed, live assignment refresh and release pending)
+1. Show the current repair assignee below out-of-service status in fleet and boat Safety, in Fault / repair with repair stage, and below Work details status.
+2. Refresh after assignment changes. Show confirmed unassigned repairs, omit healthy items and never infer ownership from history or failed reads. Preserve manager access boundaries and release checks.
+3. Verify seven locales at both widths with isolated prior failure and two full local runs. Deployment separate.

@@ -1,8 +1,10 @@
+import {safetyRepairOwners} from '../util/SafetyRepairOwners.js';
+import {workOwner, repairStatusLabel} from '../util/WorkOwner.js';
 import {store} from '../store.js';
-import {getLanguage, getLocale} from '../i18n.js';
+import {getLanguage, getLocale, t} from '../i18n.js';
 import {safetyAvailability} from '../util/SafetyAvailability.js';
 import {safetyLabel as L, safetyStateLabel, safetyError} from './SafetyAvailabilityLabels.js';
-import {canManageWork, workEscape as esc} from '../util/StaffWorkApi.js';
+import {stageLabel, canManageWork, workEscape as esc} from '../util/StaffWorkApi.js';
 import {wireBookingDatePicker} from '../ui/BookingDatePicker.js';
 export function showSafetyAvailability(item) {
   const uid = store.authUser?.uid, clientId = Number(store.activeClientId);
@@ -64,12 +66,26 @@ export function showSafetyAvailability(item) {
       }
     }
   }
-  async function refresh() {data = await request('DETAIL'); render();}
+    async function refresh(changed = false) {
+        if (changed) document.getElementById('sfAvailabilityRefresh')?.click();
+        const detail = await request('DETAIL');
+        const owners = await safetyRepairOwners([{
+            ...detail.state,
+            safetyId: item._docId,
+            boatId: Number(item.boatId)
+        }]);
+        if (closed || !current()) return;
+        data = {...detail, repairOwner: owners.get(item._docId)};
+        render();
+    }
   function render() {
     calendar?.close();
     calendar = null;
     const state = data.state, manage = canManageWork(), out = state.availability === 'OUT_OF_SERVICE';
-    body.innerHTML = `<h3>${esc(data.item.title)}</h3><p class="sa-badge${out ? ' sa-out' : ''}">${esc(safetyStateLabel(state.availability))}</p><p class="sa-hint">${esc(L('Expiry dates do not confirm working condition.'))}</p>
+    body.innerHTML = `<h3>${esc(data.item.title)}</h3><p class="sa-badge${out ? ' sa-out' : ''}">${esc(safetyStateLabel(state.availability))}</p>
+      ${out && manage ? workOwner(data.repairOwner) : ''}
+      ${out && manage && data.repairStage ? `<div>${esc(repairStatusLabel())}: ${esc(t(stageLabel(data.repairStage)))}</div>` : ''}
+      <p class="sa-hint">${esc(L('Expiry dates do not confirm working condition.'))}</p>
       ${state.fault ? `<h4>${esc(L('Fault details'))}</h4><p class="sa-note">${esc(state.fault)}</p>` : ''}
       ${out ? `<p class="sa-hint">${esc(L('Completing repair work does not return this item to service. A manager must verify and release it.'))}</p>` : ''}
       ${out && data.repairStage === 'COMPLETED' ? `<p>${esc(L('Repair approved; manager verification required.'))}</p>` : ''}
@@ -85,7 +101,7 @@ export function showSafetyAvailability(item) {
     if (action === 'work') return perform(async () => {
       const {openStaffWorkDetail, openStaffWorkAssign} = await import('./StaffWorkScreen.js');
       if (closed || !current()) return;
-      const changed = () => {if (!closed && current()) perform(refresh);};
+      const changed = () => {if (!closed && current()) perform(() => refresh(true));};
       if (data.workId) await openStaffWorkDetail(data.workId, changed);
       else if (canManageWork()) await openStaffWorkAssign({kind: 'tasks', sourceDocId: data.state.taskDocId, title: data.item.title}, changed);
     }, control);
@@ -105,7 +121,7 @@ export function showSafetyAvailability(item) {
       const note = formElement.elements.note.value, dueDate = formElement.elements.dueDate?.value || '', verified = formElement.elements.verified?.checked === true;
       perform(async () => {
         await request(action, {operationId, revision: data.state.revision, note, dueDate, verified, repairLabel: L('Safety repair')});
-        await refresh();
+        await refresh(true);
       }, formElement.querySelector('[type="submit"]'));
     };
   }

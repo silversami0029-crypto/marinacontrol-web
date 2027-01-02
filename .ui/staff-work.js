@@ -78,6 +78,48 @@ export async function checkStaffWork(waitFor) {
         resume();
         await idle();
         verify(!first(), 'late result crossed marina boundary');
+        store.activeClientId = 5;
+        unmountStaffWorkScreen();
+        const safety = await import('./js/screens/SafetyScreen.js');
+        const {showSafetyAvailability} = await import('./js/screens/SafetyAvailabilitySheet.js');
+        const {openStaffWorkDetail} = await import('./js/screens/StaffWorkScreen.js');
+        const item = {_docId:'radio', clientId:5, boatId:7, title:'VHF', availability:'OUT_OF_SERVICE'};
+        const state = {...item, safetyId:'radio', faultId:'fault', taskDocId:'42'};
+        const task = {clientId:5, boatId:7, safetyItemDocId:'radio', safetyFaultId:'fault',
+            source:'SAFETY_REPAIR', assignedTo:'Jane Doe', staffWorkStatus:'ASSIGNED'};
+        window.repairDocs = ids => ({docs:ids.map(id => ({id,data:()=>task}))});
+        window.mock = async ({action}, name) => ({data:name === 'staffWork'
+            ? {item:{title:'VHF',stage:'ASSIGNED',assigneeName:'Jane Doe'},canManage:true,events:[]}
+            : {clientId:5, states:[state], state, item, events:[], repairStage:'ASSIGNED'}});
+        safety.mountSafetyScreen();
+        safety.listFixture([item,{...item,_docId:'other',availability:'IN_SERVICE'}]);
+        await safety.refreshAvailability();
+        const owner = () => screen.querySelector('#sfList [data-repair-owner]');
+        verify(owner()?.textContent.includes('Jane Doe') && screen.querySelectorAll('[data-repair-owner]').length === 1,'Safety repair owner');
+        const reference = owner().previousElementSibling;
+        for (const prop of ['fontFamily','fontWeight','fontSize','margin','textAlign','whiteSpace']) {
+            verify(getComputedStyle(owner())[prop] === getComputedStyle(reference)[prop], 'Safety owner ' + prop);
+        }
+        verify(getComputedStyle(owner()).color === getComputedStyle(screen.querySelector('.sf-category')).color,'Safety owner colour');
+        showSafetyAvailability(item);
+        await waitFor('[data-sa-body] [data-repair-owner]');
+        verify(document.querySelector('[data-sa-body] [data-repair-owner]').textContent.includes('Jane Doe'),'repair sheet owner');
+        document.querySelector('[data-sa-close]').click();
+        await openStaffWorkDetail('work');
+        verify(document.querySelector('[data-work-body] [data-repair-owner]')?.textContent.includes('Jane Doe'),'work owner');
+        document.querySelector('.staff-work-sheet-header [data-sheet-close]').click();
+        task.assignedTo = 'Maria <Lee>';
+        await safety.refreshAvailability();
+        verify(owner()?.textContent.includes('Maria <Lee>'),'reassignment');
+        task.assignedTo = '';
+        task.staffWorkStatus = 'UNASSIGNED';
+        await safety.refreshAvailability();
+        verify(owner()?.textContent.trim() && !owner().textContent.includes('Maria'),'unassigned');
+        task.clientId = 6;
+        await safety.refreshAvailability();
+        verify(!owner(),'foreign repair');
+        safety.unmountSafetyScreen();
+        delete window.repairDocs;
         return checks;
     } finally {
         store.activeClientId = 5;

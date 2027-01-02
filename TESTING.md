@@ -394,3 +394,8 @@ Isolated original npm test reproduced stray false in 14/14 staff cases. Sandbox 
 
 ### Dock Walk local deletion and assignment identity
 Original isolated npm test caught both defects in all 14 staff cases. First patched run timed out at 39/42. Removing fixed waits caused a Staff Work polling assertion failure. Waiting for dialog removal restored all 42 Chrome cases (seven languages at 390/1366). Mock A22 cancel retains local copy, confirmation removes it, completed maintenance displays self name, unresolved dash and legacy name. Source review confirms scope checks after confirmation and no backend changes. Live identity, sync races and marina switching during confirmation untested. No deployment.
+
+### Safety repair responsibility (local WebApp)
+1. Browser fixtures in .ui/staff-work.js exercise Safety list, Fault / repair and Work details with the VHF assigned to Jane Doe. Compared list metadata font, spacing, alignment, colour and wrapping to adjacent Safety metadata. Source review confirmed stage from DETAIL and shared boat/fleet renderer. Dates unchanged.
+2. Browser checks passed for reassignment on refresh, escaping, unassigned, unaffected equipment and foreign tenant rejection. Separate mocked Node checks passed for 31 repairs in two batches, viewer, signed out, late marina switch, offline and stale fault. Reviewed assignment callbacks and unchanged release gate. Live Firestore access, automatic refresh after real assignment and concurrent edits remain unverified.
+3. Isolated original npm test failed at Safety repair owner in all 14 staff cases. Two updated npm test runs passed each with 24843 button/accessibility, 2170 portal and 322 Staff Work checks across seven languages at 390 and 1366. Mocked services only. No release.

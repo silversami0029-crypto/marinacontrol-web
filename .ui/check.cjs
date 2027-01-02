@@ -233,6 +233,7 @@ const server = http.createServer(async (request, response) => {
         if (name === 'js/firebase.js') return send('text/javascript', 'export const app={},auth={app},db={};');
         if (name === 'notification-store.js') {
             return send('text/javascript', `
+                export const documentId = () => '__name__';
                 export const setDoc = () => { throw Error("Unexpected write"); };
                 export const addDoc = () => { throw Error("Unexpected creation"); };
                 export const doc=(db,name,id)=>id,updateDoc=async(id,data)=>window.notificationUpdate(id,data),deleteDoc=()=>{throw Error("Unexpected deletion")};
@@ -243,6 +244,7 @@ const server = http.createServer(async (request, response) => {
                 export function runTransaction(){throw Error("Unexpected write");}
                 export function serverTimestamp(){throw Error("Unexpected timestamp");}
                 export async function getDocsFromServer(query) {
+                    if (query.name === 'tasks' && query.client === 5) return window.repairDocs(query.job);
                     if (query.name === 'invoices' && query.client === 5 && query.job) return window.reportDocs(query);
                     if (query.name === 'xero_invoice_balances' && query.client === 5) return {docs:[]};
                     if (query.name !== 'customers' || query.client !== 5) throw Error("Unexpected server read");
@@ -308,9 +310,9 @@ const server = http.createServer(async (request, response) => {
             }
             if (['js/screens/TaskScreen.js','js/screens/SafetyScreen.js'].includes(name)) {
                 const screen = code
-                    .replace(/^import .* from '.*(?:BoatLifecycle|SafetyAvailability|MenuSheet|DateSheet)\.js';$/gm, '')
+                    .replace(/^import .* from '.*(?:BoatLifecycle|MenuSheet|DateSheet)\.js';$/gm, '')
                     .replace(/^  resolveBoatAndSubscribe\(urlBoatId.*$/m, '');
-                return send('text/javascript', screen + `
+                return send('text/javascript', screen + (name.endsWith('/SafetyScreen.js') ? 'export {refreshAvailability};' : '') + `
 export function listFixture(items) {
     currentItems = items;
     renderList();

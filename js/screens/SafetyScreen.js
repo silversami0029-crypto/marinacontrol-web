@@ -1,3 +1,5 @@
+import {workOwner} from '../util/WorkOwner.js';
+import {safetyRepairOwners} from '../util/SafetyRepairOwners.js';
 import {safetyAvailability} from '../util/SafetyAvailability.js';
 import {safetyLabel as safetyText, safetyStateLabel} from './SafetyAvailabilityLabels.js';
 import {onActiveBoatRows, boatVisibility} from '../util/BoatLifecycle.js';
@@ -321,7 +323,7 @@ async function refreshAvailability() {
   const active = () => version === availabilityVersion && uid === store.authUser?.uid
     && clientId === Number(store.activeClientId) && boatId === currentBoatId && !!document.getElementById('sfList');
   const message = document.getElementById('sfAvailabilityStatus');
-  currentItems = currentItems.map(item => ({...item, availability: item.availability === 'OUT_OF_SERVICE' ? 'OUT_OF_SERVICE' : 'LOADING'}));
+  currentItems = currentItems.map(item => ({...item, repairOwner: undefined, availability: item.availability === 'OUT_OF_SERVICE' ? 'OUT_OF_SERVICE' : 'LOADING'}));
   renderList();
   if (message) message.textContent = safetyText('Checking availability…');
   try {
@@ -329,6 +331,10 @@ async function refreshAvailability() {
     if (!active()) return;
     const states = new Map(result.states.map(row => [row.safetyId, row]));
     currentItems = currentItems.map(item => ({...item, availability: states.get(item._docId)?.availability || 'UNAVAILABLE'}));
+    renderList();
+    const owners = await safetyRepairOwners(result.states);
+    if (!active()) return;
+    currentItems = currentItems.map(item => ({...item, repairOwner: owners.get(item._docId)}));
     if (message) message.textContent = currentItems.some(item => item.availability === 'UNAVAILABLE')
       ? safetyText('Availability unavailable. Refresh before relying on this status.') : '';
   } catch (error) {
@@ -442,6 +448,7 @@ function renderList() {
             : `<div class="sf-expiry sf-expiry-dim">${tr("No expiry date set")}</div>`}
           <div class="sf-importance sf-imp-${String(item.importance || '').toLowerCase()}">${escapeHtml(tr(item.importance || 'MEDIUM'))}</div>
           <div class="sf-category" style="color:${item.availability === 'OUT_OF_SERVICE' ? '#ffb5ad' : '#b9c4cf'};">${escapeHtml(safetyStateLabel(item.availability))}</div>
+          ${workOwner(item.repairOwner, 'sf-category')}
           ${item.notes ? `<div class="sf-notes">${escapeHtml(item.notes)}</div>` : ''}
         </div>
 

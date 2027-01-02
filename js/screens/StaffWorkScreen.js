@@ -1,3 +1,4 @@
+import {workOwner} from '../util/WorkOwner.js';
 import {ensureWorkInputStyles} from '../util/WorkFormFeedback.js';
 import {clearFieldError,revealFieldErrors} from '../util/WorkFormFeedback.js';
 import {showStaffWorkHelp} from './StaffWorkHelp.js';
@@ -206,6 +207,7 @@ export async function openStaffWorkDetail(workId,onChanged=()=>{}) {
     const result=await staffWork('DETAIL',{workId});if(!sheet.isConnected)return;
     const item=result.item,manage=result.canManage;
     sheet.querySelector('[data-work-body]').innerHTML=`<h3>${esc(dockWalkRecordLabel(item.title))}</h3><p><strong>${L(stageLabel(item.stage))}</strong></p>
+      ${manage ? workOwner(item.assigneeName) : ''}
       ${item.location?`<p>${esc(item.location)}</p>`:''}${item.dueDate?`<p>${L('Due')}: ${esc(item.dueDate)}</p>`:''}<p style="white-space:pre-wrap">${esc(item.instructions)}</p>
       ${item.managerNote?`<p><strong>${L('Manager feedback')}:</strong> ${esc(item.managerNote)}</p>`:''}
       ${manage&&!['COMPLETED','ARCHIVED','DEFERRED'].includes(item.stage)?`<p>${['LINK_CHANGED','ACCESS_CHANGED'].includes(item.delivery)?L('The crew account link or access changed. Check Crew account links, then reassign this task to the current Staff login.'):''}</p><button type="button" class="dash-filter" data-work-reassign>${L('Assign / reassign work')}</button>`:''}
