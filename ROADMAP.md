@@ -288,3 +288,12 @@ Allow all 42 sequential cases to finish beyond 90 seconds while bounding stalls 
 1. WebApp Add/Edit Insurance Policy requires provider, policy number, inception, expiry and coverage type. Optional currency, hull value, liability limit and broker. Show structured details and validate dates on renewal. Preserve existing notes, attachments and other types. No new file storage or claims module.
 2. Show distinct active linked job assignees on fleet and boat lists and details for managers, retaining separate owners. Refresh on reassignment and completion. Respect marina/session changes.
 3. Verify actual views with mocked browser regressions across seven locales and two widths. Check original failure and run npm test twice. Live Firebase and Android round trips pending.
+
+### 360° filed attachments
+Show linked WhatsApp files in Recent Activity even without expiry using last modification. Mark files in both Documents and Recent Activity, preserve ordinary expiry entries and open the exact document with existing authorised controls. Verify across all browser cases. No inferred links or storage changes.
+
+### WhatsApp file retrieval from Booking Requests
+Provide an admin/manager Saved files shortcut to filtered Fleet Documents, searchable by file or boat, with return to all documents. Explain unsupported file recovery. Preserve existing queue, dismissal, session boundaries and preview controls. Verify original failure and full suite twice.
+
+### WhatsApp text status
+Clarify text-only history status on Booking Requests cards and details in seven languages without changing attachment states or actions. Verify original failure and two browser runs. Restore only the approved Shark record and confirm original file linkage.

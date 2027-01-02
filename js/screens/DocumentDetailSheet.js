@@ -7,6 +7,10 @@ import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/screens/DocumentDetailSheet.js
 
+export function hasFiledAttachment(item) {
+    return item.filePath === item._docId && /^wa_[a-f0-9]{64}$/.test(item._docId);
+}
+
 export function showDocumentDetail(item) {
   const backdrop = document.createElement('div');
   backdrop.className = 'sheet-backdrop';
@@ -49,7 +53,7 @@ export function showDocumentDetail(item) {
     current = document;
     sheet.querySelector('.sheet-title').textContent = current.name || tr('Document');
     sheet.querySelector('.md-body').innerHTML = documentDetails(current);
-    if (current.filePath === current._docId && /^wa_[a-f0-9]{64}$/.test(current._docId)) {
+    if (hasFiledAttachment(current)) {
         const host = sheet.ownerDocument.createElement('div');
         host.dataset.waFile = '';
         sheet.querySelector('.md-body').append(host);

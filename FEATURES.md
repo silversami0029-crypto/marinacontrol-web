@@ -22,7 +22,7 @@ Workshop navigation (local WebApp). The dashboard title pill shows the total req
 
 **Boat dashboard → Tasks** (local WebApp, pending release). The task list scrolls independently like Safety, keeping the title, search and filters above it. Its desktop bottom edge aligns with Safety. See TESTING.md under Boat Tasks nested scrolling.
 
-**360° Client View → Recent Activity** (local WebApp, pending release). Five matching entries appear initially. Expand or collapse the rest, including matches beyond the former eight-entry cutoff. Titles open the corresponding Maintenance, Documents or Safety details. The current assignment focuses Berth & Booking in the same profile. Ordering still uses maintenance dates, expiry dates and the current berth assignment date. See TESTING.md under Recent Activity expansion.
+**360° Client View → Recent Activity** (local WebApp, pending release). Five matching entries appear initially. Expand or collapse the rest, including matches beyond the former eight-entry cutoff. Titles open the corresponding Maintenance, Documents or Safety details. The current assignment focuses Berth & Booking in the same profile. Recent Activity and Documents mark filed WhatsApp attachments with a paperclip. Undated filed attachments use last modification time in Recent Activity. Other records use maintenance dates, expiry dates and the current berth assignment date. Opening a filed record uses existing manager/admin preview and download controls. See TESTING.md under Recent Activity expansion.
 
 **360° Client View → Communication History** (local WebApp, pending release). The latest 50 communications are filtered by channel, with the five newest matches visible initially. Expand or collapse older matches using the shared count control. Changing the filter collapses the list. Individual emails retain their own controls. See TESTING.md under Communication History expansion.
 
@@ -39,6 +39,8 @@ All eight website languages cover English, Turkish, Arabic, Italian, Spanish, Fr
 - `/compare-marina-software/` covers MarinaControl and six alternatives with supplier links, demonstration questions and limits on the comparison. The local copy follows the December 2026 Partner Edition.
 
 ## WhatsApp attachment review and filing (7B.2b–d, deployed)
+
+Local follow-up pending deployment. Recorded WhatsApp text is labelled separately from filed attachments on Booking Requests cards and details. Booking Requests → Saved files opens Fleet Documents filtered to filed WhatsApp records for admins and managers. Search by filename or vessel. All returns to the normal document list. Unsupported files prompt a resend. This cannot recover missing document records or rejected bytes. See TESTING.md under 360° filed attachments.
 
 Local WebApp follow-up, pending release. Confirming a save displays Saving… on the disabled button and in the live status until the request finishes. Communication History orders entries with equal receipt times by recorded time, newest first. In 360° Client View, Documents retains expiry priority and expands after five rows. Opening document details directly from this card and changing document sort order remain proposals.
 

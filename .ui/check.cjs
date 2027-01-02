@@ -302,6 +302,7 @@ const server = http.createServer(async (request, response) => {
             if (name === 'js/screens/DocumentScreen.js') {
                 const screen = code.replace(/^import .* from '.*(?:BoatLifecycle|DocumentMenuSheet|db)\.js';$/gm, '');
                 return send('text/javascript', screen + `
+                    const listenForBoats = (id, next) => next([{id:7,name:"Shark"}]);
                     const onActiveBoatRows = (q, id, next) => window.documentRows(next);
                     export function documentListFixture() {
                         fleetScope = true;

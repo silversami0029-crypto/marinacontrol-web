@@ -44,14 +44,24 @@ export function mergeAttachments(requests, rows, clientId) {
 }
 const review = httpsCallable(functions, 'reviewWhatsAppMessage');
 const listMessages = httpsCallable(functions, 'reviewWhatsAppMessage', {timeout: 10000});
+const textHistoryHint = {
+    en:'This entry records the message only. For filed attachments, open Saved files.',
+    ar:'هذا السجل للرسالة فقط. لعرض المرفقات المحفوظة، افتح الملفات المحفوظة.',
+    fr:'Cette entrée contient uniquement le message. Pour les pièces jointes classées, ouvrez Fichiers enregistrés.',
+    es:'Esta entrada solo contiene el mensaje. Consulte los adjuntos archivados en Archivos guardados.',
+    it:'Questa voce contiene solo il messaggio. Per gli allegati archiviati, apri File salvati.',
+    el:'Η καταχώριση περιέχει μόνο το μήνυμα. Για τα συνημμένα ανοίξτε τα Αποθηκευμένα αρχεία.',
+    tr:'Bu kayıt yalnızca mesajı içerir. Dosyalanan ekler için Kayıtlı dosyalar bölümünü açın.'
+};
+
 const labels = {
-    en: ['WhatsApp message','Unassigned','Received','Assign to member','Treat as booking','Dismiss','Saved to history','Retry'],
-    ar: ['رسالة واتساب','غير مسندة','وقت الاستلام','إسناد إلى عضو','معاملة كطلب حجز','استبعاد','حُفظت في السجل','إعادة المحاولة'],
-    fr: ['Message WhatsApp','Non attribué','Reçu le','Attribuer à un membre','Traiter comme réservation','Ignorer','Enregistré dans l’historique','Réessayer'],
-    es: ['Mensaje de WhatsApp','Sin asignar','Recibido','Asignar a un socio','Tratar como reserva','Descartar','Guardado en el historial','Reintentar'],
-    it: ['Messaggio WhatsApp','Non assegnato','Ricevuto','Assegna a un socio','Tratta come prenotazione','Ignora','Salvato nella cronologia','Riprova'],
-    el: ['Μήνυμα WhatsApp','Χωρίς ανάθεση','Ελήφθη','Ανάθεση σε μέλος','Χειρισμός ως κράτηση','Απόρριψη','Αποθηκεύτηκε στο ιστορικό','Επανάληψη'],
-    tr: ['WhatsApp mesajı','Atanmamış','Alındı','Üyeye ata','Rezervasyon olarak işle','Kapat','Geçmişe kaydedildi','Yeniden dene']
+    en: ['WhatsApp message','Unassigned','Received','Assign to member','Treat as booking','Dismiss','Text saved to history','Retry'],
+    ar: ['رسالة واتساب','غير مسندة','وقت الاستلام','إسناد إلى عضو','معاملة كطلب حجز','استبعاد','حُفظ النص في السجل','إعادة المحاولة'],
+    fr: ['Message WhatsApp','Non attribué','Reçu le','Attribuer à un membre','Traiter comme réservation','Ignorer','Texte enregistré dans l’historique','Réessayer'],
+    es: ['Mensaje de WhatsApp','Sin asignar','Recibido','Asignar a un socio','Tratar como reserva','Descartar','Texto guardado en el historial','Reintentar'],
+    it: ['Messaggio WhatsApp','Non assegnato','Ricevuto','Assegna a un socio','Tratta come prenotazione','Ignora','Testo salvato nella cronologia','Riprova'],
+    el: ['Μήνυμα WhatsApp','Χωρίς ανάθεση','Ελήφθη','Ανάθεση σε μέλος','Χειρισμός ως κράτηση','Απόρριψη','Κείμενο στο ιστορικό','Επανάληψη'],
+    tr: ['WhatsApp mesajı','Atanmamış','Alındı','Üyeye ata','Rezervasyon olarak işle','Kapat','Metin geçmişe kaydedildi','Yeniden dene']
 };
 
 export function messageLabels(r) {
@@ -111,6 +121,7 @@ export function messageBody(r, esc) {
         <p>${l.time}</p>
         <div class="bkr-detail-message" dir="auto" style="overflow-wrap:anywhere">${esc(r.message)}</div>
         <p role="status">${r.general.ready ? l.status : r.general.failed ? t('Could not review reply') : t('Loading…')}</p>
+        ${r.general.recorded ? `<p data-text-history>${esc(textHistoryHint[getLanguage()] || textHistoryHint.en)}</p>` : ''}
         <select hidden class="booking-editor-select" aria-label="${l.assign}"></select>
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-block:12px">
             ${r.general.ready ? `

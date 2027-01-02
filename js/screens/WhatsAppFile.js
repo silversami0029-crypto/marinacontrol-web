@@ -1,5 +1,5 @@
 import {searchable} from '../ui/SearchableRecord.js';
-import {reviewButton} from './WhatsAppFileReview.js';
+import {reviewButton, resendHint} from './WhatsAppFileReview.js';
 import {getFunctions, httpsCallable} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js';
 import {store} from '../store.js';
 import {getLanguage, getLocale, t} from '../i18n.js';
@@ -34,7 +34,11 @@ export function mountAttachment(host, file, clientId, saved = false) {
         Number(store.activeClientId) === Number(clientId) && ['admin','manager'].includes(store.activeRole);
     if (!valid()) return;
     const [preview,download,save,done,empty,error,add,hint] = copy[getLanguage()] || copy.en;
-    if (file.status === 'unsupported') host.textContent = hint;
+    if (file.status === 'unsupported') {
+        const explanation = document.createElement('p');
+        explanation.textContent = [hint, resendHint()].filter(Boolean).join('. ');
+        host.replaceChildren(explanation);
+    }
     if (!/^[a-f0-9]{64}$/.test(key)) return;
     const review = () => reviewButton(host,file,clientId,manage,valid,error);
     if (!file.fileName || !file.size) {

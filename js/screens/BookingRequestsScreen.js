@@ -1,5 +1,5 @@
 import { toast } from '../ui/toast.js';
-import {fileFilters,emptyFiles} from './WhatsAppFileReview.js';
+import {fileFilters,emptyFiles,savedFilesLabel} from './WhatsAppFileReview.js';
 import {mountAttachment} from './WhatsAppFile.js';
 import { mountBookingRequestMember } from './BookingRequestMember.js';
 import {showBookingServices, canManageBookingServices, bookingServicesTitle} from './BookingServices.js';
@@ -76,6 +76,7 @@ export function mountBookingRequestsScreen(afterReview = false) {
     <details class="bkr-review-summary" id="bkrReviewDisclosure"><summary><span id="bkrReviewCount">${t("Replies needing review")}</span></summary><div id="bkrReplyReview"></div></details>
     ${['admin','manager'].includes(store.activeRole) ? `<div class="nt-filters" id="attachmentFilters">
         ${fileFilters().map((label,i) => `<button type="button" class="nt-chip filter-chip" data-file-filter="${i}">${esc(label)}</button>`).join('')}
+        <a id="savedWhatsAppFiles" class="nt-chip filter-chip" href="#/documents?scope=fleet&files=whatsapp">${esc(savedFilesLabel())}</a>
     </div>` : ''}
     <div class="bkr-workspace">
     <div class="bkr-list" id="bkrList">

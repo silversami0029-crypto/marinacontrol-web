@@ -211,6 +211,22 @@ export async function checkStaffWork(waitFor) {
         verify(!person() && !details.textContent.includes('Jane Doe'),'completed job');
         docs.unmountDocumentScreen();
         window.notificationUpdate = priorUpdate;
+        const originalHash = location.href;
+        window.history.replaceState(null,'','#/documents?scope=fleet&files=whatsapp');
+        const key = 'wa_' + 'b'.repeat(64);
+        window.documentRows = next => {
+            next({docs:[{id:'policy',data:()=>policy},{id:key,data:()=>({...policy,name:'Certificate',
+                fileName:'proof.jpg',filePath:key,fileSize:1234})}]});
+            return () => {};
+        };
+        docs.mountDocumentScreen();
+        verify(screen.querySelectorAll('.doc-row').length === 1 && screen.textContent.includes('Certificate'),'saved document filter');
+        const search = screen.querySelector('#docSearchInput');
+        search.value = 'proof.jpg';
+        search.dispatchEvent(new Event('input'));
+        verify(screen.querySelector('.doc-clip'),'search attachment name');
+        docs.unmountDocumentScreen();
+        window.history.replaceState(null,'',originalHash);
         delete window.documentTasks;
         delete window.documentRows;
         return checks;

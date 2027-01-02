@@ -14,6 +14,25 @@ const reasons = ['','NOT_DOCUMENT','INCORRECT','DUPLICATE','SPAM','OTHER'];
 const words = () => translations[getLanguage()] || translations.en;
 const date = at => new Date(at).toLocaleString(getLocale(),{dateStyle:'medium',timeStyle:'short'});
 
+export function savedFilesLabel() {
+    return {
+        en:'Saved files', fr:'Fichiers enregistrés', es:'Archivos guardados',
+        it:'File salvati', tr:'Kayıtlı dosyalar', el:'Αποθηκευμένα αρχεία', ar:'الملفات المحفوظة'
+    }[getLanguage()] || 'Saved files';
+}
+
+export function resendHint() {
+    return {
+        en:'Ask the sender to resend the file in a supported format.',
+        fr:'Demandez un nouvel envoi dans un format accepté.',
+        es:'Pida al remitente que reenvíe el archivo en un formato compatible.',
+        it:'Chiedi al mittente di inviare di nuovo il file in un formato supportato.',
+        tr:'Gönderenden dosyayı desteklenen bir biçimde yeniden göndermesini isteyin.',
+        el:'Ζητήστε από τον αποστολέα να στείλει ξανά το αρχείο σε υποστηριζόμενη μορφή.',
+        ar:'اطلب من المرسل إعادة إرسال الملف بتنسيق مدعوم.'
+    }[getLanguage()];
+}
+
 export function fileFilters() {
     return [t('All'),...words().slice(0,2)];
 }

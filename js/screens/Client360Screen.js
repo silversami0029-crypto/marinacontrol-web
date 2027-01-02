@@ -8,7 +8,7 @@ import { t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/screens/Client360Screen.js
 import { store } from '../store.js';
 import { expandRows } from '../ui/expandRows.js';
-import { showDocumentDetail } from './DocumentDetailSheet.js';
+import { showDocumentDetail, hasFiledAttachment } from './DocumentDetailSheet.js';
 import { showMaintenanceDetail } from './MaintenanceDetailSheet.js';
 import { showSafetyDetail } from './SafetyDetailSheet.js';
 import { showEquipmentDetail } from './EquipmentDetailSheet.js';
@@ -1163,9 +1163,28 @@ function renderActivityCard() {
 
   // Documents
   for (const d of currentDocuments) {
-    if (!d.expiryDate) continue;
+    const attached = hasFiledAttachment(d);
+    if (!d.expiryDate) {
+        const modified = new Date(Number(d.lastModified));
+        if (attached && Number(d.lastModified) > 0 && Number.isFinite(modified.getTime())) {
+            events.push({
+                source: 'document',
+                recordId: d._docId,
+                attached,
+                timestamp: modified.getTime(),
+                kind: 'info',
+                title: tr(`Document: ${d.name}`),
+                detail: [d.fileName, modified.toLocaleDateString(uiLocale(), {
+                    day:'2-digit', month:'short', year:'numeric'
+                })].filter(Boolean).join(' · '),
+                boat: d.boatName
+            });
+        }
+        continue;
+    }
     const expired = d.expiryDate < now;
     events.push({
+      attached,
       source: 'document',
       recordId: d._docId,
       timestamp: d.expiryDate,
@@ -1232,7 +1251,7 @@ function renderActivityCard() {
         <div class="c360-activity-row">
           <div class="c360-activity-dot c360-dot-${e.kind}"></div>
           <div class="c360-activity-info">
-            <button type="button" class="record-toggle c360-activity-title" data-client-${e.source}="${escapeHtml(e.recordId)}">${escapeHtml(e.title)}</button>
+            <button type="button" class="record-toggle c360-activity-title" data-client-${e.source}="${escapeHtml(e.recordId)}">${e.attached ? '<span class="doc-clip">📎</span> ' : ''}${escapeHtml(e.title)}</button>
             <div class="c360-activity-meta">
               ${e.detail ? escapeHtml(e.detail) : ''}${e.detail && e.boat ? ' · ' : ''}${e.boat ? escapeHtml(e.boat) : ''}${!e.detail && !e.boat ? formatShortDate(new Date(e.timestamp).toISOString().slice(0,10)) : ''}
             </div>
@@ -1447,7 +1466,7 @@ function renderDocumentsCard() {
           <div class="c360-activity-row">
             <div class="c360-activity-dot c360-dot-${cls}"></div>
             <div class="c360-activity-info">
-              <button type="button" class="record-toggle c360-activity-title" data-client-document="${escapeHtml(d._docId)}">${escapeHtml(d.name || itUI('Document'))}</button>
+              <button type="button" class="record-toggle c360-activity-title" data-client-document="${escapeHtml(d._docId)}">${hasFiledAttachment(d) ? '<span class="doc-clip">📎</span> ' : ''}${escapeHtml(d.name || itUI('Document'))}</button>
               <div class="c360-activity-meta">${escapeHtml(tr(d.type))} · ${escapeHtml(d.boatName)} · ${label}</div>
             </div>
           </div>

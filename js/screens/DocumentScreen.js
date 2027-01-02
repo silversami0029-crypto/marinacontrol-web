@@ -1,3 +1,4 @@
+import {savedFilesLabel} from './WhatsAppFileReview.js';
 import {workOwner} from '../util/WorkOwner.js';
 import {canManageWork} from '../util/StaffWorkApi.js';
 import {onActiveBoatRows} from '../util/BoatLifecycle.js';
@@ -8,7 +9,7 @@ import { store } from '../store.js';
 import { toast } from '../ui/toast.js';
 import { showAddDocumentSheet } from './AddDocumentSheet.js';
 import { showDocumentMenu } from './DocumentMenuSheet.js';
-import { showDocumentDetail } from './DocumentDetailSheet.js';
+import { showDocumentDetail, hasFiledAttachment } from './DocumentDetailSheet.js';
 import { showDocumentHelp } from './DocumentHelp.js';
 import {
   collection, query, where, onSnapshot, getDocs
@@ -22,6 +23,7 @@ let openDocument = null;
 let unsubscribeBoats = null;
 let documentGeneration = 0;
 let fleetScope = false;
+let savedFilesOnly = false;
 let fleetBoatNames = new Map();
 let currentBoatId = 0;
 let currentBoatName = '';
@@ -36,6 +38,7 @@ export function mountDocumentScreen() {
 
   unmountDocumentScreen();
   fleetScope = params.get('scope') === 'fleet' && !urlBoatId && !store.assignedYacht;
+    savedFilesOnly = fleetScope && canManageWork() && params.get('files') === 'whatsapp';
   currentBoatId = 0;
   currentBoatName = '';
   fleetBoatNames = new Map();
@@ -79,6 +82,7 @@ export function mountDocumentScreen() {
       <button type="button" class="search-cancel" id="docSearchCancel">${tr("Cancel")}</button>
     </div>
 
+    ${savedFilesOnly ? `<div class="nt-filters"><a class="nt-chip filter-chip" href="#/documents?scope=fleet">${tr('All')}</a><span class="nt-chip filter-chip is-active">WhatsApp · ${savedFilesLabel()}</span></div>` : ''}
     <div class="doc-list" id="docList">
       <div class="boats-loading"><div class="spinner-ring"></div></div>
     </div>
@@ -288,8 +292,10 @@ function subscribeToDocuments(clientId, boatId, current) {
 
 function getVisibleItems() {
   const q = (document.getElementById('docSearchInput')?.value || '').trim().toLowerCase();
-  if (!q) return currentItems;
-  return currentItems.filter(d =>
+    const rows = savedFilesOnly ? currentItems.filter(hasFiledAttachment) : currentItems;
+    if (!q) return rows;
+    return rows.filter(d =>
+    (d.fileName || '').toLowerCase().includes(q) ||
     (d.name || '').toLowerCase().includes(q) ||
     (d.type || '').toLowerCase().includes(q) ||
     (d.notes || '').toLowerCase().includes(q) ||
@@ -337,6 +343,7 @@ function renderList() {
           ${fleetScope && d.boatId ? `<div class="doc-notes">${tr('Boat:')} ${escapeHtml(fleetBoatNames.get(d.boatId) || tr('Unknown boat'))}</div>` : ''}
           ${d.expiryDate ? `<div class="doc-expiry" style="color:${state.dateColor};">${tr("Expires:" )} ${escapeHtml(formatDate(d.expiryDate))}</div>` : `<div class="doc-expiry doc-expiry-dim">${tr("No expiry")}</div>`}
           ${canManageWork() ? workOwner(d.jobOwners, 'doc-assigned') : ''}
+          ${savedFilesOnly && d.fileName ? `<div class="doc-notes">${escapeHtml(d.fileName)}</div>` : ''}
           ${d.notes ? `<div class="doc-notes">${escapeHtml(d.notes)}</div>` : ''}
           ${d.assignedTo ? `<div class="doc-assigned">${tr("Assigned:" )} ${escapeHtml(d.assignedTo)}</div>` : ''}
         </div>

@@ -1008,10 +1008,11 @@ if (page === 'staff') {
         ]);
         return () => {};
     };
+    let recordedText = false;
     const decisions = [];
     window.mock = async (args,name) => {
         if (name === 'listWhatsAppAttachments') return {data:{rows:[]}};
-        if (args.action === 'LIST') return {data:{rows:[{id:'general',ready:true}]}};
+        if (args.action === 'LIST') return {data:{rows:[{id:'general',ready:true,recorded:recordedText}]}};
         if (args.action === 'MEMBERS') return {data:{members:[{name:'Demo',id:'member'}]}};
         decisions.push(args);
         return {data:{ok:true}};
@@ -1070,10 +1071,20 @@ if (page === 'staff') {
     await waitFor('#bkrApprove');
     verifyInbound(document.querySelector('#bkrMore'), 'normal controls');
     for (const action of ['BOOKING','DISMISS']) {
+        recordedText = action === 'DISMISS';
         modal.replaceChildren();
         mountBookingRequestsScreen();
         (await waitFor('[data-request-doc-id="general"]')).click();
-        (await waitFor('[data-wa="'+action+'"]')).click();
+        const actionButton = await waitFor('[data-wa="'+action+'"]');
+        if (recordedText) {
+            const expected = ["Text saved to history","حُفظ النص في السجل","Texte enregistré dans l’historique","Texto guardado en el historial","Testo salvato nella cronologia","Κείμενο στο ιστορικό","Metin geçmişe kaydedildi"][['en','ar','fr','es','it','el','tr'].indexOf(window.caseData.lang)];
+            const status = root.querySelector('[data-request-doc-id="general"] .bkr-status');
+            verifyInbound(status.textContent.trim() === expected && actionButton.closest('[data-wa-message]').textContent.includes(expected),'text history status');
+            for (const key of ['fontFamily','fontSize','fontWeight','margin','textAlign','whiteSpace']) {
+                verifyInbound(getComputedStyle(status)[key] === getComputedStyle(root.querySelector('[data-request-doc-id="normal"] .bkr-status'))[key],'history status ' + key);
+            }
+        }
+        actionButton.click();
         (await waitFor('[data-confirm-action]')).click();
         await delay();
         verifyInbound(decisions.at(-1).action === action && decisions.at(-1).requestId === 'general', action);
@@ -1122,6 +1133,9 @@ if (page === 'staff') {
     const target = await waitFor('[data-wa-attachment]');
     verifyInbound(target.querySelector('.bkr-detail-message').textContent === attachment.caption &&
         !target.querySelector('em') && !document.querySelector('#bkrApprove,#bkrMore,[data-wa=RETRY]'), 'attachment caption');
+    const {resendHint} = await import('./js/screens/WhatsAppFileReview.js');
+    verifyInbound(resendHint() && target.textContent.includes(resendHint()) &&
+        !target.querySelector('[data-file="PREVIEW"],[data-file="DOWNLOAD"]'),'unsupported file recovery');
     const selected = root.querySelector('[data-request-doc-id="attachment_test"].is-selected');
     verifyInbound(selected && target.textContent.includes(selected.querySelector('.bkr-status').textContent) &&
         root.querySelector('[data-request-doc-id="attachment_' + 'a'.repeat(64) + '"]') &&
@@ -1434,6 +1448,24 @@ if (page === 'staff') {
     wireFixture(documentsPanel, () => true);
     documentsPanel.querySelector('[data-client-document]').click();
     verifyInbound(!modal.querySelector('.sheet'),'other marina activity blocked');
+    const filedPhotoKey = 'wa_' + 'a'.repeat(64);
+    const filedPhoto = {...events.documents[0], _docId:filedPhotoKey, filePath:filedPhotoKey, fileName:'Shark.jpg',
+        fileSize:2048, expiryDate:0, lastModified:Date.UTC(2026,11,28,15), name:'Filed photo'};
+    const barePolicy = {...events.documents[0], name:'Policy without attachment', filePath:''};
+    for (const markup of [activityFixture({documents:[filedPhoto,barePolicy]}), documentFixture([filedPhoto,barePolicy])]) {
+        documentsPanel.innerHTML = markup;
+        wireFixture(documentsPanel, () => true);
+        const link = documentsPanel.querySelector('[data-client-document="' + filedPhotoKey + '"]');
+        verifyInbound(link?.querySelector('.doc-clip') && documentsPanel.querySelectorAll('.doc-clip').length === 1,'filed photo indicator');
+        for (const prop of historyStyles) {
+            verifyInbound(getComputedStyle(link)[prop] === getComputedStyle(referenceCard.querySelector('button'))[prop],'photo link ' + prop);
+        }
+        link.click();
+        verifyInbound(modal.textContent.includes('Shark.jpg') && modal.querySelector('[data-file="PREVIEW"]') &&
+            modal.querySelector('[data-file="DOWNLOAD"]'),'linked photo controls');
+        modal.querySelector('.sheet-backdrop').click();
+        modal.replaceChildren();
+    }
     activityFixture({});
     referenceCard.remove();
     documentsPanel.remove();
@@ -1505,6 +1537,11 @@ if (page === 'staff') {
     mountBookingRequestsScreen();
     const dismissFile = await waitFor('[data-review-file=DISMISS]');
     const chip = mode => root.querySelector('[data-file-filter="'+mode+'"]');
+    const shortcut = root.querySelector('#savedWhatsAppFiles');
+    verifyInbound(shortcut?.getAttribute('href') === '#/documents?scope=fleet&files=whatsapp','saved file shortcut');
+    for (const prop of ['fontFamily','fontSize','fontWeight','padding','color','whiteSpace']) {
+        verifyInbound(getComputedStyle(shortcut)[prop] === getComputedStyle(chip(1))[prop],'saved link ' + prop);
+    }
     const reviewCard = '[data-request-doc-id="attachment_'+fileKey+'"]';
     verifyInbound(chip(0).getAttribute('aria-pressed') === 'true','default queue');
     dismissFile.click();
