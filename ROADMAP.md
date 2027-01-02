@@ -280,3 +280,11 @@ Use shared confirmation with berth, cancel and stale-context protection for brow
 1. Show the current repair assignee below out-of-service status in fleet and boat Safety, in Fault / repair with repair stage, and below Work details status.
 2. Refresh after assignment changes. Show confirmed unassigned repairs, omit healthy items and never infer ownership from history or failed reads. Preserve manager access boundaries and release checks.
 3. Verify seven locales at both widths with isolated prior failure and two full local runs. Deployment separate.
+
+### Browser release check timeout
+Allow all 42 sequential cases to finish beyond 90 seconds while bounding stalls and total runtime. Identify unfinished cases and preserve all release assertions. Verify timing with simulated clocks and two full runs.
+
+### Document insurance and responsibility
+1. WebApp Add/Edit Insurance Policy requires provider, policy number, inception, expiry and coverage type. Optional currency, hull value, liability limit and broker. Show structured details and validate dates on renewal. Preserve existing notes, attachments and other types. No new file storage or claims module.
+2. Show distinct active linked job assignees on fleet and boat lists and details for managers, retaining separate owners. Refresh on reassignment and completion. Respect marina/session changes.
+3. Verify actual views with mocked browser regressions across seven locales and two widths. Check original failure and run npm test twice. Live Firebase and Android round trips pending.

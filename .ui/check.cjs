@@ -36,6 +36,20 @@ const candidates = [...new Set(browsers.filter(file => file && fs.existsSync(fil
 let finished = false;
 let child;
 let timer;
+let suiteTimer;
+
+function timeout(reason) {
+    const next = cases.find((item, index) => !received.has(index));
+    if (!next) return;
+    finish(reason + ' after ' + received.size + '/' + cases.length + '. Waiting for ' +
+        next.lang + ' ' + next.width + ' ' + next.page + '.');
+}
+
+function watchProgress() {
+    clearTimeout(timer);
+    timer = setTimeout(() => timeout('No result for 45 seconds'), 45000);
+}
+
 let count = 0;
 let failures = 0;
 let portalChecks = 0;
@@ -48,6 +62,7 @@ function finish(error) {
     if (finished) return;
     finished = true;
     clearTimeout(timer);
+    clearTimeout(suiteTimer);
     clearTimeout(launchTimer);
     if (error) console.error(error);
     if (staffWorkCases !== 14) {
@@ -136,7 +151,8 @@ const server = http.createServer(async (request, response) => {
             started = true;
             clearTimeout(launchTimer);
             console.log('Local test page opened. Checking 42 screen and language combinations...');
-            timer = setTimeout(() => finish('Checks timed out after ' + received.size + ' of 42 cases.'), 90000);
+            watchProgress();
+            suiteTimer = setTimeout(() => timeout('Four-minute limit reached'), 240000);
             return send('text/html', shell());
         }
         if (name === 'frame') return send('text/html', frame(cases[index]));
@@ -147,6 +163,7 @@ const server = http.createServer(async (request, response) => {
             const item = cases[index];
             if (!item || received.has(index)) throw Error('Unexpected result');
             received.add(index);
+            watchProgress();
             if (item.page === 'staff' && Number.isInteger(result.staffWorkChecks) && result.staffWorkChecks >= 10) {
                 staffWorkCases++;
                 staffWorkChecks += result.staffWorkChecks;
@@ -234,7 +251,10 @@ const server = http.createServer(async (request, response) => {
         if (name === 'notification-store.js') {
             return send('text/javascript', `
                 export const documentId = () => '__name__';
-                export const setDoc = () => { throw Error("Unexpected write"); };
+                export const setDoc = (id, data) => {
+                    if (window.createPolicy && data.type === 'Insurance Policy') return window.createPolicy(id, data);
+                    throw Error("Unexpected write");
+                };
                 export const addDoc = () => { throw Error("Unexpected creation"); };
                 export const doc=(db,name,id)=>id,updateDoc=async(id,data)=>window.notificationUpdate(id,data),deleteDoc=()=>{throw Error("Unexpected deletion")};
                 export const collection=(db,name)=>name,where=(field,op,value)=>value,query=(name,client,job)=>({name,client,job});
@@ -242,7 +262,10 @@ const server = http.createServer(async (request, response) => {
                 export function getDoc(){throw Error("Unexpected read")}; export const getDocs=async query=>window.reportDocs(query);
                 export const orderBy=field=>field,limit=n=>n;
                 export function runTransaction(){throw Error("Unexpected write");}
-                export function serverTimestamp(){throw Error("Unexpected timestamp");}
+                export function serverTimestamp() {
+                    if (window.createPolicy) return 123456789;
+                    throw Error("Unexpected timestamp");
+                }
                 export async function getDocsFromServer(query) {
                     if (query.name === 'tasks' && query.client === 5) return window.repairDocs(query.job);
                     if (query.name === 'invoices' && query.client === 5 && query.job) return window.reportDocs(query);
@@ -252,6 +275,7 @@ const server = http.createServer(async (request, response) => {
                 }
                 export function onSnapshot(query, options, callback) {
                     const next = typeof options === 'function' ? options : callback;
+                    if (query.name === 'tasks' && window.documentTasks) return window.documentTasks(query, next);
                     if (query.name === 'invoices') window.reportUpdate = next;
                     if (window.reportDocs) next(window.reportDocs(query));
                     return () => {};
@@ -275,6 +299,16 @@ const server = http.createServer(async (request, response) => {
         if (/^js\/((screens|ui|util|models)\/)?[a-zA-Z0-9.-]+\.js$/.test(name)) {
             const code = read(name).replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-functions\.js/g, prefix + 'mock.js')
                 .replace('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js', prefix + 'notification-store.js');
+            if (name === 'js/screens/DocumentScreen.js') {
+                const screen = code.replace(/^import .* from '.*(?:BoatLifecycle|DocumentMenuSheet|db)\.js';$/gm, '');
+                return send('text/javascript', screen + `
+                    const onActiveBoatRows = (q, id, next) => window.documentRows(next);
+                    export function documentListFixture() {
+                        fleetScope = true;
+                        subscribeToDocuments(5, 0, () => true);
+                    }
+                `);
+            }
             if (name === 'js/screens/AccountDeletionSheet.js') {
                 return send('text/javascript', code.replace('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js', prefix + 'account-auth.js'));
             }

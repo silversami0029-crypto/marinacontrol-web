@@ -1,3 +1,5 @@
+import {workOwner} from '../util/WorkOwner.js';
+import {canManageWork} from '../util/StaffWorkApi.js';
 import {onActiveBoatRows} from '../util/BoatLifecycle.js';
 import { italianUI as itUI } from '../i18n.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
@@ -15,6 +17,7 @@ import { db } from '../firebase.js';
 import { listenForBoats } from '../db.js';
 
 let unsubscribe = null;
+let unsubscribeJobs = null;
 let openDocument = null;
 let unsubscribeBoats = null;
 let documentGeneration = 0;
@@ -211,6 +214,42 @@ function subscribeToDocuments(clientId, boatId, current) {
     ...(store.assignedYacht ? [where('boatId', '==', store.assignedYacht.id)] : [])
   );
 
+    let jobs = [];
+    const uid = store.authUser?.uid;
+    function updateOwners() {
+        if (!current() || !uid || store.authUser?.uid !== uid || store.marinaSwitching) return;
+        const byRecord = new Map();
+        for (const job of jobs) {
+            if (job.clientId !== clientId || job.source !== 'Documents' || !job.documentRecordId
+                || job.archived || job.deletedAt > 0 || job.status === 'COMPLETED'
+                || ['ARCHIVED','COMPLETED','DEFERRED','CANCELLED'].includes(job.staffWorkStatus)) continue;
+            const key = JSON.stringify([job.documentRecordId, Number(job.boatId || 0)]);
+            if (!byRecord.has(key)) byRecord.set(key, new Set());
+            if (job.assignedTo) byRecord.get(key).add(job.assignedTo);
+        }
+        for (const item of currentItems) {
+            const names = byRecord.get(JSON.stringify([item._docId, Number(item.boatId || 0)]));
+            item.jobOwners = names && canManageWork() ? [...names].join(', ') : undefined;
+        }
+        openDocument?.update(currentItems.find(item => item._docId === openDocument.id));
+        renderList();
+    }
+    if (uid && canManageWork()) {
+        const linked = query(
+            collection(db, 'tasks'),
+            where('clientId', '==', clientId),
+            where('source', '==', 'Documents'),
+            ...(boatId ? [where('boatId', '==', boatId)] : [])
+        );
+        unsubscribeJobs = onSnapshot(linked, {includeMetadataChanges:true}, snapshot => {
+            jobs = snapshot.metadata?.fromCache ? [] : snapshot.docs.map(row => row.data());
+            updateOwners();
+        }, error => {
+            jobs = [];
+            updateOwners();
+            console.warn('Document assignments unavailable', error.code);
+        });
+    }
   unsubscribe = onActiveBoatRows(q, clientId, (snap) => {
     if (!current()) return;
     currentItems = snap.docs
@@ -223,6 +262,7 @@ function subscribeToDocuments(clientId, boatId, current) {
           boatId: data.boatId != null ? Number(data.boatId) : null,
           name: data.name || '',
           type: data.type || '',
+          insurance: data.insurance,
           notes: data.notes || '',
           expiryDate: data.expiryDate != null ? Number(data.expiryDate) : null,
           filePath: data.filePath || '',
@@ -234,10 +274,7 @@ function subscribeToDocuments(clientId, boatId, current) {
       })
       .filter(item => !boatId || Number(item.boatId) === Number(boatId));
 
-    if (openDocument) {
-      openDocument.update(currentItems.find(item => item._docId === openDocument.id));
-    }
-    renderList();
+    updateOwners();
   }, (err) => {
     if (!current()) return;
     console.error('[documents] listen failed', err);
@@ -256,6 +293,7 @@ function getVisibleItems() {
     (d.name || '').toLowerCase().includes(q) ||
     (d.type || '').toLowerCase().includes(q) ||
     (d.notes || '').toLowerCase().includes(q) ||
+    (d.jobOwners || '').toLowerCase().includes(q) ||
     (d.assignedTo || '').toLowerCase().includes(q) ||
     (fleetBoatNames.get(d.boatId) || '').toLowerCase().includes(q)
   );
@@ -298,6 +336,7 @@ function renderList() {
           <div class="doc-type">${escapeHtml(tr(d.type || ''))}</div>
           ${fleetScope && d.boatId ? `<div class="doc-notes">${tr('Boat:')} ${escapeHtml(fleetBoatNames.get(d.boatId) || tr('Unknown boat'))}</div>` : ''}
           ${d.expiryDate ? `<div class="doc-expiry" style="color:${state.dateColor};">${tr("Expires:" )} ${escapeHtml(formatDate(d.expiryDate))}</div>` : `<div class="doc-expiry doc-expiry-dim">${tr("No expiry")}</div>`}
+          ${canManageWork() ? workOwner(d.jobOwners, 'doc-assigned') : ''}
           ${d.notes ? `<div class="doc-notes">${escapeHtml(d.notes)}</div>` : ''}
           ${d.assignedTo ? `<div class="doc-assigned">${tr("Assigned:" )} ${escapeHtml(d.assignedTo)}</div>` : ''}
         </div>
@@ -466,6 +505,8 @@ sheet.querySelector('#documentSheetClose').addEventListener('click', close);
 }
 export function unmountDocumentScreen() {
   documentGeneration++;
+    unsubscribeJobs?.();
+    unsubscribeJobs = null;
   openDocument?.update(null);
   openDocument = null;
   unsubscribe?.();

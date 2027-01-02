@@ -1,3 +1,5 @@
+import {workOwner} from '../util/WorkOwner.js';
+import {policyDetails} from '../util/InsurancePolicy.js';
 import {mountAttachment} from './WhatsAppFile.js';
 import {showDocumentWork} from './DocumentWorkSheet.js';
 import {canManageWork} from '../util/StaffWorkApi.js';
@@ -97,6 +99,8 @@ function documentDetails(item) {
       <div class="md-line"><span class="md-label">${tr("Type:")}</span> <span class="md-value">${escapeHtml(tr(item.type || '—'))}</span></div>
       <div class="md-line"><span class="md-label">${tr("Status:")}</span> <span class="md-value" style="color:${statusColor};">${escapeHtml(statusText)}</span></div>
       ${item.expiryDate ? `<div class="md-line"><span class="md-label">${tr("Expiry:")}</span> <span class="md-value">${escapeHtml(formatDate(item.expiryDate))}</span></div>` : ''}
+      ${canManageWork() ? workOwner(item.jobOwners, 'md-line') : ''}
+      ${policyDetails(item)}
       ${item.assignedTo ? `<div class="md-line"><span class="md-label">${tr("Responsible person:")}</span> <span class="md-value">${escapeHtml(item.assignedTo)}</span></div>` : ''}
       ${item.notes ? `<div class="md-spacer"></div><div class="md-line"><span class="md-label">${tr("Notes:")}</span> <span class="md-value">${escapeHtml(item.notes)}</span></div>` : ''}
   `;

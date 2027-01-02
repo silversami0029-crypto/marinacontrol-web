@@ -1,3 +1,4 @@
+import {isPolicy, dateError} from '../util/InsurancePolicy.js';
 import {showDocumentWork} from './DocumentWorkSheet.js';
 import {showDocumentHelp} from './DocumentHelp.js';
 import {canManageWork} from '../util/StaffWorkApi.js';
@@ -131,7 +132,7 @@ export function showDocumentMenu(item, { onChanged } = {}) {
 async function renewDocument(item) {
   ensureWorkInputStyles();
   const current = item.expiryDate
-    ? new Date(item.expiryDate).toISOString().slice(0, 10)
+    ? (isPolicy(item.type) ? new Date(item.expiryDate).toLocaleDateString('sv-SE') : new Date(item.expiryDate).toISOString().slice(0, 10))
     : new Date().toISOString().slice(0, 10);
 
   const backdrop = document.createElement('div');
@@ -192,6 +193,10 @@ async function renewDocument(item) {
     const v = sheet.querySelector('#rn-date').value;
     if(revealFieldErrors(sheet,!v?[[sheet.querySelector('#rn-date'),'Select a new expiry date.']]:[]))return;
 
+    if (isPolicy(item.type) && v < item.insurance?.inception) {
+        revealFieldErrors(sheet, [[sheet.querySelector('#rn-date'), dateError()]]);
+        return;
+    }
     const expiryMs = new Date(v + 'T00:00:00').getTime();
     const now = Date.now();
     const userId = String(store.userProfile?.userId || 0);

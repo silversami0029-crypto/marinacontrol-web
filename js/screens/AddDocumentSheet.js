@@ -1,3 +1,4 @@
+import {policyForm, isPolicy} from '../util/InsurancePolicy.js';
 import {ensureWorkInputStyles,revealFieldErrors} from '../util/WorkFormFeedback.js';
 import { t as tr, getLocale as uiLocale } from '../i18n.js';
 // js/screens/AddDocumentSheet.js
@@ -14,6 +15,10 @@ export function showAddDocumentSheet(opts = {}) {
   ensureWorkInputStyles();
   const { boatId, boatName, item } = opts;
   const isEdit = !!item;
+    const uid = store.authUser?.uid;
+    const client = Number(store.activeClientId);
+    const current = () => uid && store.authUser?.uid === uid && !store.marinaSwitching
+        && client === Number(store.activeClientId) && (!item?.clientId || Number(item.clientId) === client);
 
   const backdrop = document.createElement('div');
   backdrop.className = 'sheet-backdrop';
@@ -93,12 +98,13 @@ sheet.querySelector('#iv-close').addEventListener('click', close);
     sheet.querySelector('#doc-type').value = item.type || '';
     if (item.expiryDate) {
       sheet.querySelector('#doc-expiry').value =
-        new Date(item.expiryDate).toISOString().slice(0, 10);
+        isPolicy(item.type) ? new Date(item.expiryDate).toLocaleDateString('sv-SE') : new Date(item.expiryDate).toISOString().slice(0, 10);
     }
     sheet.querySelector('#doc-notes').value = item.notes || '';
   }
 
   const form = sheet.querySelector('#docForm');
+    const readPolicy = policyForm(form, item);
   const save = sheet.querySelector('#doc-save');
 
   form.addEventListener('submit', async (e) => {
@@ -109,7 +115,12 @@ sheet.querySelector('#iv-close').addEventListener('click', close);
     const expiry = sheet.querySelector('#doc-expiry').value;
     const notes  = sheet.querySelector('#doc-notes').value.trim();
 
-    const errors=[];if(!name)errors.push([sheet.querySelector('#doc-name'),'Enter a document name.']);if(!type)errors.push([sheet.querySelector('#doc-type'),'Select a document type.']);if(revealFieldErrors(sheet,errors))return;
+    if (save.disabled || !current()) return;
+    const errors = [];
+    if (!name) errors.push([sheet.querySelector('#doc-name'), 'Enter a document name.']);
+    if (!type) errors.push([sheet.querySelector('#doc-type'), 'Select a document type.']);
+    const policy = readPolicy(errors);
+    if (revealFieldErrors(sheet, errors)) return;
 
     const expiryMs = expiry ? new Date(expiry + 'T00:00:00').getTime() : null;
 
@@ -118,10 +129,10 @@ sheet.querySelector('#iv-close').addEventListener('click', close);
 
     try {
       if (isEdit) {
-        await updateDocument(item, { name, type, expiryMs, notes });
+        await updateDocument(item, { name, type, expiryMs, notes, policy });
       } else {
         if (!boatId) throw new Error(tr('No boat selected'));
-        await createDocument({ boatId, name, type, expiryMs, notes });
+        await createDocument({ boatId, name, type, expiryMs, notes, policy }, current);
       }
       close();
       toast(isEdit ? tr('Document updated') : tr('Document added'), { kind: 'success' });
@@ -140,13 +151,14 @@ sheet.querySelector('#iv-close').addEventListener('click', close);
   });
 }
 
-async function createDocument({ boatId, name, type, expiryMs, notes }) {
+async function createDocument({ boatId, name, type, expiryMs, notes, policy }, current) {
   const clientId = Number(store.activeClientId);
   if (!clientId) throw new Error(tr('No active client'));
 
   const snap = await getDocs(
     query(collection(db, 'documents'), where('clientId', '==', clientId))
   );
+    if (!current()) throw Error(tr('No active client'));
   let maxId = 0;
   snap.forEach(d => {
     const v = Number(d.data()?.id || 0);
@@ -165,6 +177,7 @@ async function createDocument({ boatId, name, type, expiryMs, notes }) {
     name,
     type,
     notes: notes || '',
+    ...policy,
     expiryDate: expiryMs,
     filePath: '',
     fileName: '',
@@ -178,7 +191,7 @@ async function createDocument({ boatId, name, type, expiryMs, notes }) {
   return nextId;
 }
 
-async function updateDocument(item, { name, type, expiryMs, notes }) {
+async function updateDocument(item, { name, type, expiryMs, notes, policy }) {
   const now = Date.now();
   const userId = String(store.userProfile?.userId || 0);
 
@@ -186,6 +199,7 @@ async function updateDocument(item, { name, type, expiryMs, notes }) {
     name,
     type,
     notes: notes || '',
+    ...policy,
     expiryDate: expiryMs,
     lastModified: now,
     lastModifiedBy: userId

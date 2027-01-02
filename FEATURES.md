@@ -86,7 +86,7 @@ Use these shortcuts for previously identified areas. Screen filenames locate mod
 | Staff, crew, shifts and tasks | StaffWorkScreen.js, CrewManagementScreen.js, ShiftScheduleScreen.js, TaskScreen.js. WebApp update under Boats → Tasks adds Urgency, Due date, Priority, Newest first and Oldest first. High is available in AddTaskSheet.js. Overdue is calculated from the local day. Completed tasks show green status in the list and detail sheet, with a local date when completedAt is available. Legacy OVERDUE priorities use the Medium display fallback and retain their stored value when edited. See TESTING.md. |
 | Accounts, permissions and user management | AccountScreen.js, PermissionsScreen.js, UserManagementScreen.js |
 | Yard, pedestals, accounting and trends | YardStorageScreen.js, PedestalFoundationScreen.js, AccountingIntegrationsScreen.js, OperationsTrendsScreen.js |
-| Documents, customers and notifications | DocumentScreen.js, CustomerDirectoryScreen.js, Client360Screen.js, NotificationsScreen.js |
+| Documents, customers and notifications | DocumentScreen.js, CustomerDirectoryScreen.js, Client360Screen.js, NotificationsScreen.js. Operations → Documents → Add/Edit Insurance Policy uses InsurancePolicy.js for policy details and validation. Fleet and boat document lists and details show active task assignees for managers and admins when online. Separate document owners remain. No new upload path. Local WebApp only, see TESTING.md under Document insurance and responsibility. |
 
 ## Member communications
 

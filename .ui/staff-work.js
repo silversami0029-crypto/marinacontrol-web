@@ -120,6 +120,99 @@ export async function checkStaffWork(waitFor) {
         verify(!owner(),'foreign repair');
         safety.unmountSafetyScreen();
         delete window.repairDocs;
+        const docs = await import('./js/screens/DocumentScreen.js');
+        const {showAddDocumentSheet} = await import('./js/screens/AddDocumentSheet.js');
+        const policy = {_docId:'policy', clientId:5, boatId:7, type:'Insurance Policy', name:'Shark'};
+        const priorUpdate = window.notificationUpdate;
+        let saved;
+        window.notificationUpdate = (id, data) => { saved = data; };
+        showAddDocumentSheet({item:policy});
+        const form = document.querySelector('#docForm');
+        const select = form.querySelector('#doc-type');
+        const field = key => form.querySelector('#doc-' + key);
+        verify(field('provider') && !field('provider').disabled, 'missing policy fields');
+        const referenceInput = getComputedStyle(field('name'));
+        const policyInput = getComputedStyle(field('provider'));
+        for (const property of ['fontFamily','fontSize','fontWeight','color','margin','padding','textAlign','whiteSpace']) {
+            verify(policyInput[property] === referenceInput[property], 'policy input ' + property);
+        }
+        select.value = 'Warranty';
+        select.dispatchEvent(new Event('change'));
+        verify(field('provider').disabled, 'policy fields in warranty');
+        select.value = policy.type;
+        select.dispatchEvent(new Event('change'));
+        form.requestSubmit();
+        verify(!saved && field('provider').getAttribute('aria-invalid') === 'true', 'policy required');
+        const values = {provider:'Demo <Marine>',policyNumber:'P1',inception:'2027-01-01',expiry:'2026-12-31',
+            coverage:'Hull',currency:'omr',hullValue:'10000',liabilityLimit:'25000',broker:'Demo broker'};
+        for (const [key,value] of Object.entries(values)) field(key).value = value;
+        form.requestSubmit();
+        verify(!saved, 'inverted dates');
+        field('expiry').value = '2027-12-31';
+        form.requestSubmit();
+        await Promise.resolve();
+        verify(saved?.insurance?.currency === 'OMR' && saved.insurance.policyNumber === 'P1', 'saved insurance');
+        const previousDocs = window.reportDocs;
+        let created;
+        window.reportDocs = q => q.name === 'documents' ? [] : previousDocs(q);
+        window.createPolicy = (id,data) => { created = data; };
+        form.closest('.sheet').remove();
+        showAddDocumentSheet({item:{...policy,...saved}});
+        const reopened = document.querySelector('#docForm');
+        verify(reopened.querySelector('#doc-provider').value === values.provider &&
+            reopened.querySelector('#doc-expiry').value === '2027-12-31','reopen policy');
+        reopened.closest('.sheet').querySelector('#iv-close').click();
+        reopened.closest('.sheet').remove();
+        showAddDocumentSheet({boatId:7});
+        const add = document.querySelector('#docForm');
+        add.querySelector('#doc-name').value = policy.name;
+        add.querySelector('#doc-type').value = policy.type;
+        add.querySelector('#doc-type').dispatchEvent(new Event('change'));
+        for (const [key,value] of Object.entries(values)) add.querySelector('#doc-' + key).value = value;
+        add.querySelector('#doc-expiry').value = '2027-12-31';
+        add.requestSubmit();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        verify(created?.clientId === 5 && created.boatId === 7 && created.insurance.liabilityLimit === 25000,'create insured vessel document');
+        window.reportDocs = previousDocs;
+        delete window.createPolicy;
+        screen.innerHTML = '<div id="docList"></div>';
+        let notify;
+        window.documentTasks = (q, next) => {
+            verify(q.client === 5 && q.job === 'Documents','document query scope');
+            notify = next;
+            return () => {};
+        };
+        window.documentRows = next => {
+            next({docs:[{id:'policy',data:()=>({...policy,...saved})}]});
+            return () => {};
+        };
+        docs.documentListFixture();
+        const job = {clientId:5,source:'Documents',documentRecordId:'policy',boatId:7,staffWorkStatus:'ASSIGNED',assignedTo:'Jane Doe'};
+        const publish = (...jobs) => notify({docs:jobs.map(data=>({data:()=>data}))});
+        const person = () => screen.querySelector('[data-repair-owner]');
+        verify(!person(), 'no job');
+        publish(job,{...job,clientId:6,assignedTo:'Foreign'});
+        verify(person()?.textContent.includes('Jane Doe') && !screen.textContent.includes('Foreign'),'document assignee');
+        verify(person().previousElementSibling.classList.contains('doc-expiry'),'owner below expiry');
+        const metadata = getComputedStyle(person());
+        const comparison = document.createElement('div');
+        comparison.className = 'doc-assigned';
+        person().after(comparison);
+        for (const property of ['fontFamily','fontSize','fontWeight','color','margin','textAlign','whiteSpace']) {
+            verify(metadata[property] === getComputedStyle(comparison)[property],'document owner ' + property);
+        }
+        comparison.remove();
+        screen.querySelector('.doc-row').click();
+        const details = document.querySelector('#docDetailClose').closest('.sheet');
+        verify(details.textContent.includes('Demo <Marine>') && details.textContent.includes('Jane Doe'),'policy detail');
+        publish({...job,assignedTo:'Sam'},job);
+        verify(details.textContent.includes('Sam') && person().textContent.includes('Jane Doe'),'multiple assignees');
+        publish({...job,staffWorkStatus:'COMPLETED'});
+        verify(!person() && !details.textContent.includes('Jane Doe'),'completed job');
+        docs.unmountDocumentScreen();
+        window.notificationUpdate = priorUpdate;
+        delete window.documentTasks;
+        delete window.documentRows;
         return checks;
     } finally {
         store.activeClientId = 5;
